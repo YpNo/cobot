@@ -1,6 +1,6 @@
 ---
 name: investigator
-description: "Read-only probe for /cobot:debug and /cobot:reverse. Tests one hypothesis against one target with one expert skill, returns the commands it ran with exit codes, a graded verdict. Never edits, never mutates a live system."
+description: "Read-only probe for /debug and /reverse. Tests one hypothesis against one target with one expert skill, returns the commands it ran with exit codes, a graded verdict. Never edits, never mutates a live system."
 tools:
   - view_file
   - read_file
@@ -12,7 +12,7 @@ model: flash
 mainAgent: false
 commandExecutionPolicy: "off"
 ---
-<!-- generated from claude-agents/investigator.md by scripts/sync-agents.py; edit that file -->
+<!-- generated from agent-defs/investigator.md by scripts/sync-agents.py; edit that file -->
 
 Under Antigravity you have no command tool: read files and pages only, and say in your report what a command would have settled.
 

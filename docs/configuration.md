@@ -16,28 +16,30 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 | `./install.sh --check` | reports Claude Code, the marketplace, installed scopes, the legacy scaffold, name overlaps and, when `agy` is on PATH, agy's version and whether cobot is installed there |
 | `./install.sh --uninstall [SCOPE]` | reverses an install (`project`, `local` or `user`) |
 | `./install.sh --user` | user scope, reserved for the switch ([03-switch-plan.md](03-switch-plan.md)) |
-| `./install.sh --agy` | Antigravity: a staged copy of the plugin whose hook group is named `cobot-<16 random hex>` (agy merges groups by name, so a repository could switch off a known one), then `agy plugin validate` and `agy plugin install` of it at user scope; the same command refreshes, with a new name, and never uninstalls first. A modifier: beside `--project`, `--local`, `--user` or `--refresh` it runs that action, then the agy install |
+| `./install.sh --agy` | Antigravity: uses `scripts/package-plugin.py --host agy` to stage a pure agy bundle (no Claude-only manifests/agents/hooks, `policy/default.rules` outside `rules/`) with randomized hook group `cobot-<16 random hex>` and optional user `models.json` overrides baked in, then `agy plugin validate --strict` and `agy plugin install` at user scope. Same command refreshes, and works beside `--project`, `--local`, `--user` or `--refresh` |
 
 ## Files and environment
 
 | Setting | Type | Default | Effect |
 |---|---|---|---|
-| `~/.claude/cobot.rules` | rule file | absent | owner layer: `allow` lines silence a default `ask`; `never` and `ask` tighten |
+| `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`) | rule file | absent | owner layer: `allow` lines silence a default `ask`; `never` and `ask` tighten |
 | `.agent/cobot.rules` | rule file | absent | project layer: `never` and `ask` only |
-| `~/.claude/cobot/identities` | `host/owner` per line | absent | repositories whose every remote belongs to one of these owners are trusted |
-| `~/.claude/cobot/trusted` | `<root commit> <name>` per line | absent | repositories trusted by root commit (no remote, or a fork with foreign remotes) |
-| `~/.claude/cobot/grants/<session>.json` | JSON, written by cobot's gate and hooks only | absent | the session's grants (`kind`, `target`, `granted`, `expires`), pending requests, and the commands run under a grant (at most 200, 200 characters each); Edit, Write and shell writes to it are denied; removed at SessionEnd, files older than a week pruned |
-| `~/.claude/cobot/machine.md` | Markdown, one `## <host>` or `## <host>/<container>` section | absent | the owner's answers only: `route:` (install route) and `declined:` (helpers not to advise), written by `cobot-env prefer` and `decline`; lines you add are kept; nothing detected is stored |
+| `~/.config/cobot/identities` | `host/owner` per line | absent | repositories whose every remote belongs to one of these owners are trusted (`~/.claude/cobot/` if already present) |
+| `~/.config/cobot/trusted` | `<root commit> <name>` per line | absent | repositories trusted by root commit (no remote, or a fork with foreign remotes) |
+| `~/.config/cobot/grants/<session>.json` (or `~/.claude/cobot/grants/<session>.json`) | JSON, written by cobot's gate and hooks only | absent | the session's grants (`kind`, `target`, `granted`, `expires`), pending requests, and the commands run under a grant (at most 200, 200 characters each); Edit, Write and shell writes to it are denied; removed at SessionEnd, files older than a week pruned (Claude Code only) |
+| `~/.config/cobot/machine.md` | Markdown, one `## <host>` or `## <host>/<container>` section | absent | the owner's answers only: `route:` (install route) and `declined:` (helpers not to advise), written by `cobot-env prefer` and `decline`; lines you add are kept; nothing detected is stored |
+| `~/.config/cobot/models.json`, `.agent/models.json` | JSON `{"agy": {...}, "claude": {...}}` | absent | per-agent model overrides (`.agent/models.json` only in trusted repos < owner `models.json` < `--models` < `COBOT_AGENT_MODELS`) |
+| `COBOT_AGENT_MODELS` | `agent=tier,...` or global `tier` | unset | runtime model override, e.g. `consultant=pro,builder=pro` or `pro` |
 | `.agent/CONTEXT.md` `runs:` | header field | `host` | where commands run locally (`podman · builds: distrobox enter dev --`), asked by onboard step 3b or a new project's first spec; verified commands stay bare and CI runs them bare |
 | `.agent/CONTEXT.md` `gcp-mcp:` | header field, `yes` or `no`, a `# comment` may follow; not in the template | absent (asked) | whether Google Cloud live reads go through the owner's `gcp-*` MCP servers (`yes`) or `gcloud` and `kubectl` (`no`); asked once by the first Google Cloud work (onboard step 6c, `/cobot:consult gcp`, spec or wrap picking the gcp consultant, `/cobot:debug` on a Google Cloud target), never again; any other value, a second line or a line below the header counts as unset and `cobot-memory check` warns (decision 37) |
 | `.agent/CONTEXT.md` `lab-projects:` | header field, Google Cloud project IDs separated by a comma and a space, a `# comment` may follow; not in the template | absent (asked) | the projects you said are not production: `/cobot:debug` asks about them once per repository instead of every session, and writes the line itself. It grants nothing: every remedy command still gets its approval. A kube context counts only when named `gke_<a listed project>_…`; `cobot-memory check` warns when the line does not count. Edit it to change it |
-| `CLAUDE_CONFIG_DIR` | path | `~/.claude` | where the owner files above live, under both runtimes; Claude Code's sandbox keeps it read-only to Bash, so there `cobot-memory init --add-identity` or `--trust-root` still writes the memory, then prints `trust not recorded:` with the command for the owner's own terminal and exits 1 (`cobot-env prefer` and `decline` print `answer not recorded:` the same way) |
+| `COBOT_CONFIG_DIR`, `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR` | path | `~/.config/cobot` (fallback `~/.claude/cobot` if present) | where owner config files above live (`COBOT_CONFIG_DIR` > `CLAUDE_CONFIG_DIR/cobot` > existing `~/.claude/cobot` > `$XDG_CONFIG_HOME/cobot`); Claude's sandbox keeps it read-only to Bash (`trust not recorded:` / `answer not recorded:` exit 1) |
 | `XDG_DATA_HOME` | path | `~/.local/share` | foreign-mode memory under `cobot/repos/<host>/<owner>/<repo>`; the gate's per-session ask counts under `cobot/asks/` (rule texts and counts, a week kept); the report check's per-session state under `cobot/reports/` (refused builder and investigator ids, and an id with the sha256 of each report let through, never the report text; a week kept); flash backups of a reverse study under `cobot/reverse/<repo>/<slug>/backups/` (0700, kept: the only restore point, and a dump holds the device's keys) |
 | `XDG_CACHE_HOME` | path | `~/.cache` | captures, extractions and sandbox outputs of a reverse study under `cobot/reverse/<repo>/<slug>/` (0700, disposable); probes may meet Claude Code's own read prompt there, and adding it to `additionalDirectories` in your settings is your choice, never cobot's (decision 38) |
 | `.agent/reverse/<date>-<slug>.md` | Markdown from `skills/reverse/template.md`, `status: open \| closed` | absent | one record per `/cobot:reverse` study, committed like a spec: redacted excerpts, paths and sha256 sums, never a capture or a dump; `cobot-memory reverse check` and `check` exit 1 on a secret-shaped line (the debug patterns plus HTTP Basic, cookies, Wi-Fi passphrases and key-named values of any length; `<redacted>` is clean), an excerpt over 20 lines or 2000 characters, a tracked capture (`*.pcap*`, `*.cap`, `*.har`, `*.sr`, `*.sal`, `*.vcd`, `*.flows`), a tracked `*.bin` or `*.img` a record names, or a capture or backup folder others can read; a repository with no reverse record or folder is not judged (decision 38) |
 | `.agent/debug/<date>-<slug>.md` | Markdown from `skills/debug/template.md`, `status: open \| resolved \| unresolved` | absent | one record per `/cobot:debug` investigation, committed like a spec (outside the tree in foreign mode); the gate refuses an Edit or Write there whose text is secret-shaped (`SECRET_RE` plus `ya29.` tokens, JWTs, `Bearer` headers, URL credentials, kubeconfig `client-*-data`, `"private_key":`), naming the kind, and `cobot-memory debug check` and `check` exit 1 on one or on an excerpt over 20 lines or 2000 characters; `<redacted>` is clean; the brief's findings line ends `; debug: <n> open` (decision 35) |
 | `.agent/labs/<slug>.md` | Markdown | absent | a lab's log under a session grant: each command with its exit code and inverse, then the teardown (decision 34) |
-| `.agent/noticed.md` | Markdown, one dated line per item | absent | builders' `Noticed:` items the report hook parked; `/cobot:wrap` files or drops each, and `cobot-memory noticed list` and `noticed clear` read and empty it |
+| `.agent/noticed.md` | Markdown, one dated line per item | absent | builders' `Noticed:` items the report hook (or the orchestrator under `agy`) parked; `/cobot:wrap` files or drops each, and `cobot-memory noticed list` and `noticed clear` read and empty it |
 | `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `MISE_DATA_DIR`, `ASDF_DATA_DIR`, `CONTAINER_ID` | read only | unset | what `cobot-env detect` reads besides PATH: the engine behind docker, the mise and asdf shims folders (a hit there is a shim, not trusted in foreign mode; decision 29), the distrobox it runs in |
 | `COBOT_RULES_OWNER`, `COBOT_RULES_PROJECT_DIR` | paths | unset | override the owner file and the project directory (tests, spikes) |
 | `COBOT_GATE_LOG` | path | unset | append one JSON line per judged call: tool, decision, first 120 chars |
@@ -488,8 +490,9 @@ Precedence: `never` in any layer wins; a prompt-only ask (`terraform`, `tofu` an
 agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise the host's
 own permissions decide. For MCP tools, an owner or project `ask` also outranks a read and the
 host's UI tools, which are otherwise silent. Under Claude Code the gate emits `allow` only for a
-command a session grant covers (below); under agy it answers `allow` meaning no opinion,
-`force_ask` for an ask, and never `auto_approve`.
+command a session grant covers (below); under agy it answers `allow` meaning no opinion, `ask`
+(session-cacheable via *Always Allow*) for local repeatable dev actions, `force_ask` for all other
+asks, `deny` for hard `never` rules, and never `auto_approve`.
 
 ### Session grants
 
@@ -516,8 +519,8 @@ the rest of a Claude Code session, without a prompt for each. Kinds: `gcloud` an
 - Terraform is never granted: each `apply` and `destroy` asks, and no `allow` line silences it.
 
 `/cobot:rules check "<command>"` dry-runs the gate, `explain` names every matching rule, and
-`sync` renders the hard wall (a `permissions.deny` block and the owner's `allow` lines, in plain
-and `rtk` forms) for you to apply to `settings.json` yourself.
+`sync [--runtime claude|agy]` renders the hard wall (`permissions.deny`, agy `ask` dev commands,
+and owner `allow` lines) for you to apply to `settings.json` yourself.
 
 ## MCP servers you register
 

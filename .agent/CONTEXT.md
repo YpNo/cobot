@@ -69,4 +69,4 @@ Carried over, not re-run; the brief leaves them out.
 - skills: workflow (onboard, spec, build, wrap, rules, learn, ship, contribute; onboard, rules, security-sweep user-only), knowledge (lang-*, fw-*, expert-*), the consult router (domains under `skills/consult/domains/`), security-sweep (router in main thread)
 - agents (10): auditor, challenger, consultant, learner, builder, rust-builder, go-builder, python-builder, typescript-builder, terraform-builder; edit `agent-defs/*.md`, then `scripts/sync-agents.py` writes `claude-agents/` and `agents/` (explicit Gemini `pro`/`flash` tiers + `models.json`/`COBOT_AGENT_MODELS` overrides)
 - people read `README.md`; developers/agents read `docs/development.md`, `docs/architecture.md`, `docs/configuration.md`
-- design & decisions: `docs/02-design.md`, `docs/01-decisions.md` (#31), `docs/adr/0008-*`, `.agent/specs/agy-agnostic.md`; open inputs: `docs/design-inputs/`; decided: `docs/history/`
+- design & decisions: `docs/02-design.md`, `docs/01-decisions.md` (#33), `docs/adr/0008-*`, `.agent/specs/agy-agnostic.md`; open inputs: `docs/design-inputs/`; decided: `docs/history/`

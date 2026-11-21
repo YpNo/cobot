@@ -571,3 +571,11 @@ Proof: ruff 0.17.6 clean; check-plugin ok; sync-agents --check in sync; markdown
 Open: the gate table in _cobot_nested.py still holds 2.1.311 (the next gate spec folds the diff in; until then Q1's unknown-option ask covers the 18); the eval and knowledge-refresh jobs are unproven on 2.1.331 until their next CI run; local Claude Code is 2.1.311.
 Next: the gate spec that folds in the 2.1.331 options.
 verified: tree 269c3d0c423cfa11cbe2527e284923f51c8b4b22 · ruff, check-plugin, sync-agents --check, markdownlint, option diff 2.1.311→2.1.331 (re-run after the rebase on 071b1c9)
+
+## 2026-11-24 — cobot-reverse spec: carried onto main 3e83cc6, re-checked, re-challenged
+Changed: .agent/specs/cobot-reverse.md (from 9cd29ad, written and challenged 2026-11-21; owner answers Q1–Q6: skills inside cobot, device writes ask with no grant, run and intercept sandboxed, captures outside the repo, backups kept with the keys exception, irreversible device operations never). Re-check after PRs 80–85: decision 38, the Home Assistant pointer line, the inspect readers join _cobot_secrets' set, tasks split into phase 1 (no cobot-rules edit) and phase 2 (the gate, after the F-63..F-65 PR).
+Why: the owner wants cobot-reverse before the release; the gate changed under the spec.
+Proof: layer 2–4 dry runs re-run on 3e83cc6 (still none; pipx run and uvx ask); check_probe_report loaded and run: Grade:/Acted: lines fake a pass today, so they wait for PROBE_SECTION_RE in T08; re-challenge UNSOUND (that BLOCKER), folded.
+Open: podman network create --internal egress unverified; decision number re-checked at the rebase.
+Next: phase 1 tasks T01–T05.
+verified: tree c5e727477f8a699d91327b83c538ea1283206ba4 · spec only, gate dry runs and a loaded check_probe_report

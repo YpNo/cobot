@@ -594,3 +594,11 @@ Proof: pytest tests/test_reverse_records.py tests/test_debug_records.py tests/te
 Open: tracked captures are judged only once a reverse record or folder exists, so a dissector repository's test pcaps pass.
 Next: T03, expert-reverse.
 verified: tree f99d67c71ea97e807716f396dbf6cedf309c2e59 · focused tests, lint
+
+## 2026-11-24 — cobot-reverse T03: expert-reverse
+Changed: plugins/cobot/skills/expert-reverse/ (SKILL.md: the four layers, host before device, irreversible operations never run from a session, rizin never a probe's tool; references/tools.md with 19 verified and 1 reported line: versions, rz-bin, rz-hash, tshark, sigrok-cli, unblob and esptool flags, eFuse facts, the podman sandbox baseline; firmware.md, signals.md, captures.md with R-5 and R-6 and the residual); expert-homeassistant gains one pointer to the replay discipline; tests/test_reverse_skills.py.
+Why: spec cobot-reverse T03.
+Proof: pytest tests/test_reverse_skills.py tests/test_cobot_knowledge.py tests/test_check_plugin.py passed; check-plugin ok (33 skills, listed 11500 of 15000 chars); cobot-memory knowledge expert-reverse: 20 lines, 1 reported; markdownlint and ruff clean. Upstream pages read 2026-11-24 by a fetch agent: rz-bin.1 and rz-hash.1 (rizin dev), tshark 4.6 man page, sigrok.org Sigrok-cli, esptool and espefuse docs (latest), unblob.org guide.
+Open: binwalk 3 flags are reported only (the Usage wiki did not render): confirm from --help before T06 writes its guard; esptool underscore spellings unconfirmed upstream; GDB, ADB, flashrom, OpenOCD carry no version line.
+Next: T04, the /cobot:reverse lead.
+verified: tree 8f10ab8e33fe10bffa4a1ff5fcae9e4d8e8f0c4e · focused tests, check-plugin, lint

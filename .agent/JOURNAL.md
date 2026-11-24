@@ -586,3 +586,11 @@ Why: spec cobot-reverse T01, owner-ideas-03 §1 (one evidence reference, two use
 Proof: pytest tests/test_debug_skill.py tests/test_debug_records.py tests/test_debug_list.py 78 passed; check-plugin ok (skills 11160 chars, unchanged: a reference file is not listed); markdownlint-cli2 0.24.2 and ruff 0.17.6 clean.
 Next: T02, the reverse records check.
 verified: tree c7728c1360473764045c3f2bcd18840b51cd6874 · focused tests, check-plugin, lint
+
+## 2026-11-24 — cobot-reverse T02: reverse records, captures and backups checked
+Changed: _cobot_common.py: REVERSE_SECRET_PATTERNS (the debug list plus HTTP Basic, cookies, Wi-Fi passphrases and key-named values at any length, the <redacted> placeholder exempt), record_secret_kind over a pattern list (debug_secret_kind unchanged for the gate), reverse_capture_root and reverse_backup_root; cobot-memory: reverse list [--open] and reverse check [FILE] (record lines and excerpts, tracked captures, tracked dumps a record names, capture or backup folders others can read), and check runs it; tests/test_reverse_records.py.
+Why: spec cobot-reverse T02, story 5 (memory side); the gate's write-time deny under reverse/ is T08.
+Proof: pytest tests/test_reverse_records.py tests/test_debug_records.py tests/test_debug_list.py tests/test_cobot_memory.py all passed; ruff 0.17.6 check and format clean; cobot-memory reverse check and check exit 0 on this repository.
+Open: tracked captures are judged only once a reverse record or folder exists, so a dissector repository's test pcaps pass.
+Next: T03, expert-reverse.
+verified: tree f99d67c71ea97e807716f396dbf6cedf309c2e59 · focused tests, lint

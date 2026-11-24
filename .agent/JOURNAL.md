@@ -602,3 +602,11 @@ Proof: pytest tests/test_reverse_skills.py tests/test_cobot_knowledge.py tests/t
 Open: binwalk 3 flags are reported only (the Usage wiki did not render): confirm from --help before T06 writes its guard; esptool underscore spellings unconfirmed upstream; GDB, ADB, flashrom, OpenOCD carry no version line.
 Next: T04, the /cobot:reverse lead.
 verified: tree 8f10ab8e33fe10bffa4a1ff5fcae9e4d8e8f0c4e · focused tests, check-plugin, lint
+
+## 2026-11-24 — cobot-reverse T04: the /cobot:reverse lead
+Changed: plugins/cobot/skills/reverse/SKILL.md (main thread, seven steps: frame with origin and sandbox, inspect, hypotheses, foreground investigator probes with expert-reverse, declare then run or intercept in the sandbox, device last with a read-back backup, a record checked by cobot-memory reverse check) and template.md (question, target and origin, sandbox block, folders, graded findings, declarations, device actions with backups, unknowns); a debug routing row for firmware studies; lead tests in tests/test_reverse_skills.py.
+Why: spec cobot-reverse T04.
+Proof: pytest tests/test_reverse_skills.py tests/test_debug_skill.py tests/test_check_plugin.py tests/test_workflow_skills.py passed; check-plugin ok (34 skills, listed 11903 of 15000 chars; protocol unchanged 3399); claude plugin validate plugins/cobot --strict passed; sync-agents --check in sync; markdownlint and ruff clean.
+Open: the lead names gate rows that phase 2 adds (T06–T08): until then its inspect reads ask in probes and device rows match nothing; the branch must not merge before phase 2.
+Next: T05, the docs.
+verified: tree 12d7ef272ed7739cf6f29e7c35db324ef080ed7d · focused tests, check-plugin, validate, lint

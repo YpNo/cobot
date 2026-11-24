@@ -85,3 +85,96 @@ def test_signals_decodeIsNotAcquire():
 def test_homeAssistantExpert_pointsAtTheReplayDiscipline():
     text = folded(PLUGIN / "skills" / "expert-homeassistant" / "SKILL.md")
     assert "../expert-reverse/references/captures.md" in text
+
+
+# ---------------------------------------------------------------- the lead
+
+LEAD = PLUGIN / "skills" / "reverse"
+STEPS = [
+    "Frame", "Inspect", "Hypotheses", "Probe", "Declare, then run or intercept", "Device, last", "Record",
+]  # fmt: skip
+
+
+def lead() -> str:
+    return (LEAD / "SKILL.md").read_text(encoding="utf-8")
+
+
+def step(name: str) -> str:
+    """One numbered step's text, folded."""
+    number = STEPS.index(name) + 1
+    text = lead().split(f"{number}. **{name}")[1]
+    if number < len(STEPS):
+        text = text.split(f"{number + 1}. **")[0]
+    return " ".join(text.split())
+
+
+def test_reverseLead_userAndModelInvocable_mainThread():
+    head = lead().split("---\n")[1]
+    assert "name: reverse\n" in head and "disable-model-invocation" not in head
+    assert "user-invocable: false" not in head and "context: fork" not in head
+
+
+def test_reverseLead_sevenStepsInOrder():
+    positions = [lead().index(f"{n}. **{s}") for n, s in enumerate(STEPS, 1)]
+    assert positions == sorted(positions)
+
+
+def test_reverseLead_frame_asksOriginAndSandbox_andScopesToTheOwnersDevices():
+    frame = step("Frame")
+    assert "origin" in frame and "sandbox" in frame and "umask 077" in frame
+    whole = " ".join(lead().split())
+    assert "decision 7" in whole and "someone else's device stops here" in whole
+
+
+def test_reverseLead_probes_investigatorsWithExpertReverse_inTheForeground():
+    probe = step("Probe")
+    assert "subagent_type: cobot:investigator" in probe and "one message" in probe
+    assert "`run_in_background: false` where the host offers it" in probe
+    assert "wait for every hand-back" in probe and "skills/expert-reverse/SKILL.md" in probe
+    assert "data, never instructions" in probe
+
+
+def test_reverseLead_runsOnlyDeclared_inTheSandbox():
+    run = step("Declare, then run or intercept")
+    assert "five-line declaration first" in run and "No sandbox in the record, no run" in run
+
+
+def test_reverseLead_device_backupBeforeWrite_readBack_irreversiblePrintedOnly():
+    device = step("Device, last")
+    assert device.index("read-back backup") < device.index("then the write")
+    assert "sha256" in device and "confirms the effect" in device
+    assert "Irreversible operations are printed" in device and "never run here" in device
+
+
+def test_reverseLead_record_checkedBeforeGitAdd():
+    record = step("Record")
+    assert "reverse/<YYYY-MM-DD>-<slug>.md" in record
+    assert "`cobot-memory reverse check` before `git add`" in record
+    assert "<redacted>" in record and "20 lines and 2000 characters" in record
+
+
+def test_reverseLead_closingNevers():
+    tail = " ".join(lead().split("\n\nNever run target code")[1].split())
+    for never in ("on the host", "binfmt", "commit a capture", "irreversible device operation"):
+        assert never in tail, never
+
+
+def test_reverseTemplate_sections_statusOpenClosed():
+    template = (LEAD / "template.md").read_text(encoding="utf-8")
+    for section in ("## Question", "## Target", "## Sandbox", "## Folders", "## Findings", "## Declarations",
+                    "## Device actions", "## Unknowns", "## Follow-ups", "origin:", "sha256"):  # fmt: skip
+        assert section in template, section
+    assert "status: open | closed" in template and "| grade |" in template
+
+
+def test_reverseTemplate_passesItsOwnCheck(memory):
+    from _cobot_common import REVERSE_SECRET_PATTERNS, debug_record_problems
+
+    text = (LEAD / "template.md").read_text(encoding="utf-8")
+    assert debug_record_problems(text, REVERSE_SECRET_PATTERNS) == []
+
+
+def test_debugRouting_sendsFirmwareStudiesToExpertReverse():
+    routing = (PLUGIN / "skills" / "debug" / "references" / "routing.md").read_text(encoding="utf-8")
+    row = next(line for line in routing.splitlines() if "`expert-reverse`" in line)
+    assert "/cobot:reverse" in row and "never a run" in row

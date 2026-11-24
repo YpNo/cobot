@@ -610,3 +610,11 @@ Proof: pytest tests/test_reverse_skills.py tests/test_debug_skill.py tests/test_
 Open: the lead names gate rows that phase 2 adds (T06–T08): until then its inspect reads ask in probes and device rows match nothing; the branch must not merge before phase 2.
 Next: T05, the docs.
 verified: tree 12d7ef272ed7739cf6f29e7c35db324ef080ed7d · focused tests, check-plugin, validate, lint
+
+## 2026-11-24 — cobot-reverse T05: decision 38 and the phase 1 docs
+Changed: decision 38 in docs/01-decisions.md (reverse as skills, four gated layers, irreversible never, the two folders, the decision 35 amendments; its enforcement column names phase 2's T06–T08); ADR-0006 amendment (cobot-reverse reserved like cobot-gcp); docs/02-design.md §3, §12 and §15; docs/architecture.md (workflow and knowledge skills, the reverse path, reverse check); docs/configuration.md (XDG_DATA_HOME backups, XDG_CACHE_HOME captures and additionalDirectories, the reverse record); README (overview, diagram, usage step 5, command table); CHANGELOG Added.
+Why: spec cobot-reverse T05; phase 1 ends here.
+Proof: full suite exit 0, coverage 98.32% (fail-under 85); markdownlint-cli2 0.24.2 clean over 154 files; check-plugin ok.
+Open: phase 2 (T06–T10) waits for the F-63..F-65 gate PR; the branch does not merge before it.
+Next: rebase on the merged gate PR, then T06.
+verified: tree 12d7ef272ed7739cf6f29e7c35db324ef080ed7d · full suite with coverage, lint, check-plugin

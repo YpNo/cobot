@@ -28,6 +28,10 @@ careful colleague would bring:
 - **A diagnosis before a fix.** When the cause is unknown (a pod that crashes, a red CI run, a
   regression), `/cobot:debug` frames it, sends read-only investigators after each hypothesis
   with the right expert, and prints the remedy for you, with its inverse: it never runs one.
+- **Reverse engineering of your own devices.** `/cobot:reverse` studies a firmware image, a
+  binary or a recording for interoperability: files first, target code only in a sandbox you
+  name, your device last, with a declaration and a backup before every write. Captures and
+  backups stay outside the repository, and nothing irreversible runs from a session.
 - **Memory per repository.** Context, verified commands, a journal and open findings live in
   `.agent/`, committed with your code (kept outside the tree in a repository you don't own), so
   each session starts where the last one stopped.
@@ -58,6 +62,7 @@ flowchart LR
     spec --> build[Builders with proof]
     lead -->|audits| experts[Read-only experts]
     lead -->|unknown cause| debug[Read-only investigators]
+    lead -->|your device| reverse[Inspect, sandbox, device last]
     gate{{Rules gate}} -.-> lead
     memory[(.agent memory)] -.-> lead
 ```
@@ -157,6 +162,9 @@ Stitch and Google Cloud: [docs/configuration.md](docs/configuration.md).
 4. **When something is broken and you don't know why:** `/cobot:debug <the symptom>`. It asks
    you to confirm a production target before probing, keeps the investigation in
    `.agent/debug/`, and leaves every fix to you or to the build path.
+5. **When you want to understand a device you own:** `/cobot:reverse <the device or file, and
+   the question>`. It asks where the target comes from and which sandbox to use, keeps the
+   study in `.agent/reverse/`, and asks before every run, capture and device write.
 
 The commands you type, shown as Claude Code names them (under agy, drop `cobot:`):
 
@@ -167,6 +175,7 @@ The commands you type, shown as Claude Code names them (under agy, drop `cobot:`
 | `/cobot:build <spec>` | builds the spec task by task, with proof |
 | `/cobot:wrap` | full checks, reviews, journal; ready for a pull request |
 | `/cobot:debug <symptom>` | diagnoses an unknown cause with read-only investigators; prints the remedy, never runs it |
+| `/cobot:reverse <device or file, question>` | studies a device you operate: files first, a sandbox for target code, the device last; prints irreversible steps for you |
 | `/cobot:rules show \| check "<cmd>" \| explain "<cmd>" \| sync` | shows the rules and what the gate would do with a command; `sync` prints a Claude Code settings block for you to apply |
 | `/cobot:learn <topic>` | researches a topic from primary sources into dated knowledge |
 | `/cobot:ship` | writes the CI/CD pipeline from your verified commands |

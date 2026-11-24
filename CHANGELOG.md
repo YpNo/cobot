@@ -8,6 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Reverse engineering of your own devices (decision 38).** `/cobot:reverse <device or file,
+  question>` leads a study in the main thread, for interoperability with equipment you operate.
+  It inspects the files first, sends read-only investigators with the new `expert-reverse`,
+  runs target code only in a rootless podman sandbox you name, and touches the device last. A
+  device write needs a five-line declaration and a read-back backup with its sha256 first, and
+  eFuse burns, secure boot and bootloader locks are printed for your own terminal, never run.
+  The study is kept in `.agent/reverse/<date>-<slug>.md`, with graded findings and an unknowns
+  ledger; captures stay in `~/.cache/cobot/reverse/` and flash backups in
+  `~/.local/share/cobot/reverse/`, both private and outside the tree. It ships inside `cobot`,
+  not as a separate plugin: no MCP server, no new agent (ADR-0006, amended).
+- **`cobot-memory reverse list` and `reverse check`.** The check fails on a record line with a
+  credential (HTTP Basic, cookies, Wi-Fi passphrases and key-named values of any length on top
+  of the debug patterns), on a capture or a named dump the repository tracks, and on a capture
+  or backup folder others can read. `cobot-memory check` runs it.
+- **One evidence reference for debug and reverse.** `skills/debug/references/evidence.md` grades
+  each claim by confidence (observed, derived, inferred) and authority (shipped artifact,
+  controlled replay, historical reference, external service, analyst inference), keeps an
+  unknowns ledger, declares every run first and bounds every negative. Debug records gain a
+  grade column and an Unknowns section.
+
 - **Google Cloud MCP, opt-in per repository (decision 37).** The first Google Cloud work in a
   repository (onboarding's gcp domain, `/cobot:consult gcp`, a spec or wrap that picks the gcp
   consultant, `/cobot:debug` on a Google Cloud target) asks you once whether to use Google's

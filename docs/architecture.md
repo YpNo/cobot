@@ -25,9 +25,9 @@ For agents and architects. The README is for people; the full design and its rea
 |---|---|---|
 | Agents | `challenger` (red team), `consultant` (read-only experts), `learner` (read-only research), `auditor` (read-only sweep unit), `investigator` (read-only debug probe, decision 35), `builder`, `rust-builder`, `go-builder`, `python-builder`, `typescript-builder`, `terraform-builder` | `plugins/cobot/claude-agents/`, listed by file in `.claude-plugin/plugin.json` |
 | Agy agents | the same eleven, written by `scripts/sync-agents.py` from `claude-agents/` (agy tool names, tiers, `mainAgent: false`; consultant, learner, auditor and investigator without a command tool) | `plugins/cobot/agents/`, read by agy through `.antigravity-plugin/plugin.json` |
-| Workflow skills | `/cobot:onboard`, `/cobot:spec`, `/cobot:build`, `/cobot:wrap`, `/cobot:debug`, `/cobot:rules`, `/cobot:learn`, `/cobot:ship`, `/cobot:contribute`, `/cobot:security-sweep`; onboard, rules and security-sweep are typed by the owner (`disable-model-invocation`) | `plugins/cobot/skills/` |
+| Workflow skills | `/cobot:onboard`, `/cobot:spec`, `/cobot:build`, `/cobot:wrap`, `/cobot:debug`, `/cobot:reverse`, `/cobot:rules`, `/cobot:learn`, `/cobot:ship`, `/cobot:contribute`, `/cobot:security-sweep`; onboard, rules and security-sweep are typed by the owner (`disable-model-invocation`) | `plugins/cobot/skills/` |
 | Consult router | `/cobot:consult [domain]` spawns one `consultant` per domain in one message (parallel); procedures for `gha`, `gitlab-ci`, `containers`, `gcp`, `kubernetes`, `service-mesh`, `ui`, `api`, `homeassistant` | `plugins/cobot/skills/consult/`, `domains/` |
-| Knowledge skills (always listed: `paths:` does not gate plugin skills, so each description carries its triggers, ≤ 350 chars) | `lang-rust`, `lang-go`, `lang-python`, `lang-typescript`, `lang-terraform`, `lang-shell`, `lang-fallback`, `fw-react`, `fw-next`, `fw-vue`, `expert-api`, `expert-gitea`, `expert-gha`, `expert-cicd`, `expert-gitlab-ci`, `expert-ui`, `expert-containers`, `expert-gcp`, `expert-kubernetes`, `expert-service-mesh`, `expert-homeassistant` | `plugins/cobot/skills/` |
+| Knowledge skills (always listed: `paths:` does not gate plugin skills, so each description carries its triggers, ≤ 350 chars) | `lang-rust`, `lang-go`, `lang-python`, `lang-typescript`, `lang-terraform`, `lang-shell`, `lang-fallback`, `fw-react`, `fw-next`, `fw-vue`, `expert-api`, `expert-gitea`, `expert-gha`, `expert-cicd`, `expert-gitlab-ci`, `expert-ui`, `expert-containers`, `expert-gcp`, `expert-kubernetes`, `expert-service-mesh`, `expert-homeassistant`, `expert-reverse` | `plugins/cobot/skills/` |
 
 Knowledge is a skill, isolation is an agent. Only the orchestrator writes memory, through
 `cobot-memory`. Builders never commit. See ADR-0001 to ADR-0003; experts as skill pairs in
@@ -43,6 +43,11 @@ checks, reviews, journal with a verified stamp). One spec is one branch and one 
 An unknown cause goes to `/cobot:debug` first: the lead frames and reproduces it, one read-only
 investigator per hypothesis probes it (at most three rounds), and the remedy is printed for the
 owner, never run; a code fix comes back to intake. The record lives in `.agent/debug/`.
+A study of a device the owner operates goes to `/cobot:reverse` (decision 38): inspect the
+files, probe with read-only investigators and `expert-reverse`, run target code only in a named
+sandbox, touch the device last with a declaration and a backup. Both paths grade their evidence
+from `skills/debug/references/evidence.md`. The record lives in `.agent/reverse/`; captures and
+backups stay outside the tree.
 
 ## Memory commands
 
@@ -62,6 +67,10 @@ plugins/cobot/bin/cobot-memory knowledge --stale
 
 ```bash
 plugins/cobot/bin/cobot-memory debug list --open
+```
+
+```bash
+plugins/cobot/bin/cobot-memory reverse check
 ```
 
 ```bash

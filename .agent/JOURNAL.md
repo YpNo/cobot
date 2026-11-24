@@ -579,3 +579,10 @@ Proof: layer 2–4 dry runs re-run on 3e83cc6 (still none; pipx run and uvx ask)
 Open: podman network create --internal egress unverified; decision number re-checked at the rebase.
 Next: phase 1 tasks T01–T05.
 verified: tree c5e727477f8a699d91327b83c538ea1283206ba4 · spec only, gate dry runs and a loaded check_probe_report
+
+## 2026-11-24 — cobot-reverse T01: the shared evidence reference
+Changed: plugins/cobot/skills/debug/references/evidence.md (R-1 confidence × authority with isolation and limitations, R-2 observations, inferences and unknowns apart, R-3 unknowns ledger, R-4 the five-line declaration, R-7 who acted, R-8 bounded negatives); debug SKILL.md step 5 grades verdicts from it; template.md gains a grade column and an Unknowns ledger; tests in tests/test_debug_skill.py.
+Why: spec cobot-reverse T01, owner-ideas-03 §1 (one evidence reference, two users).
+Proof: pytest tests/test_debug_skill.py tests/test_debug_records.py tests/test_debug_list.py 78 passed; check-plugin ok (skills 11160 chars, unchanged: a reference file is not listed); markdownlint-cli2 0.24.2 and ruff 0.17.6 clean.
+Next: T02, the reverse records check.
+verified: tree c7728c1360473764045c3f2bcd18840b51cd6874 · focused tests, check-plugin, lint

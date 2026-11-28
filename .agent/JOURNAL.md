@@ -714,3 +714,11 @@ Proof: six ask rows (and the consultant unchanged) in tests/test_reverse_gate.py
 Open: gh api repos/* GETs stay silent for every read-only agent (their path can carry text; GitHub only).
 Next: fix H, other device reaches, then the docs.
 verified: tree 434112e61576d513343dd9eba0f05a0989607235 · tests/test_reverse_gate.py, tests/test_investigator.py, tests/test_secret_reads_gate.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix H: OTA, TFTP, CoAP and httpie writes to a device
+Changed: _cobot_reverse: espota and espota.py are device tools, found behind python3 too (device_argv reads any device tool after a launcher); tftp and coap-client join the raw tools (any connection to a private host asks); httpie (http, https, xh) asks for a method word, --form or a key=value, key:=json or key@file item sent to a private host.
+Why: bypass review 2026-11-28, MINOR: espota.py -i <ip> -f fw, tftp put, coap-client -m put and http POST to a device had no decision.
+Proof: eight ask rows and three silent rows (an httpie read of a device, httpie and CoAP to a public host) in tests/test_reverse_gate.py; the file passes; ruff clean.
+Open: scp and rsync to a private host, mosquitto_sub and esphome logs: owner questions (not in the spec; no decision taken).
+Next: the docs, then the full suite.
+verified: tree 8cb5c57320da71004b3335186e8855282c790211 · tests/test_reverse_gate.py, ruff

@@ -345,6 +345,15 @@ DEVICE_ASK = [
     "podman run --group-add=keep-groups i",
     "podman run -v /dev:/dev i",
     "podman run -v /dev/bus/usb:/dev/bus/usb i",
+    # bypass review (fix H): the OTA uploader, TFTP and CoAP to a device, httpie writes to one
+    "espota.py -i 192.168.1.9 -f fw.bin",
+    "python3 espota.py -i 192.168.1.9 -f fw.bin",
+    "tftp 192.168.1.9 -c put fw.bin",
+    "coap-client -m put coap://192.168.1.9/x -e 1",
+    "http POST 192.168.1.9/rpc on=true",
+    "http 192.168.1.9/rpc on=true",
+    "http -f 192.168.1.9/upload f@fw.bin",
+    "xh PUT esp.local/x a=1",
     # bypass review (fix A): the device forms of the same launchers stay asks
     "python3 -m esptool.__main__ write_flash 0 x",
     "pio pkg exec -- esptool.py write_flash 0 x",
@@ -383,6 +392,10 @@ DEVICE_SILENT = [
     "cd build && ./app",
     "python3 scripts/x.py",
     "find squashfs-root -name '*.so'",
+    # bypass review (fix H): an httpie read of a device, httpie and CoAP to a public host
+    "http 192.168.1.9/status",
+    "http POST example.com/x a=1",
+    "coap-client -m get coap://example.com/x",
 ]
 IRREVERSIBLE_DENY = [
     "espefuse burn_efuse X 1",

@@ -45,7 +45,7 @@ ESPRESSIF = ("espsecure", "espefuse", "esptool")  # strictest first: a launcher 
 # layer 4, every form asks: flashers, debug probes, programmers, a broker publish
 DEVICE_TOOLS = frozenset(
     "esptool fastboot flashrom dfu-util avrdude openocd st-flash pyocd probe-rs stm32flash minipro "
-    "mosquitto_pub".split()
+    "mosquitto_pub espota espota.py".split()  # espota: the Arduino and ESPHome OTA uploader
 )
 ADB_READS = frozenset({"devices", "version", "help"})
 # a node that reaches a device whatever reads or writes it (opening an ESP32's port toggles DTR and
@@ -54,7 +54,10 @@ DEVICE_NODE_RE = re.compile(r"/dev/(?:tty|cu\.|serial/|sd[a-z]|mmcblk|nvme|mtd|d
 NET_NODE_RE = re.compile(r"/dev/(?:tcp|udp)/([^/\s]+)")
 NODE_LISTERS = frozenset({"ls", "stat", "readlink", "realpath", "udevadm", "test", "[", "file", "lsblk"})
 INET_ATON_RE = re.compile(r"(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){0,3}", re.I)
-RAW_TOOLS = frozenset({"nc", "ncat", "netcat", "telnet", "socat"})
+# any connection to a device's address: raw sockets, TFTP and CoAP (both write as easily as read)
+RAW_TOOLS = frozenset({"nc", "ncat", "netcat", "telnet", "socat", "tftp", "coap-client"})
+HTTPIE = frozenset({"http", "https", "xh", "xhs"})
+HTTPIE_WRITE_RE = re.compile(r"(?:POST|PUT|PATCH|DELETE)|--form|-f|[^-=:@\s][^=:@\s]*(?::?=|@).*")
 SUBCOMMAND_DEVICE = {  # the words that reach a board, per build tool
     "arduino-cli": frozenset({"upload", "burn-bootloader", "monitor"}),
     "esphome": frozenset({"upload", "run"}),
@@ -116,7 +119,8 @@ def device_argv(argv: list[str]) -> list[str]:
         if tool in names:
             at = names.index(tool) + 1
             return [tool, *argv[at + 1 :]]
-    return argv
+    found = next((at for at, name in enumerate(names, 1) if name in DEVICE_TOOLS), None)  # python3 espota.py
+    return [names[found - 1], *argv[found + 1 :]] if found else argv
 
 
 def private_host(word: str) -> bool:
@@ -250,9 +254,14 @@ READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def web_upload(head: str, words: list[str]) -> str | None:
-    """``curl`` or ``wget`` sending a body, a file or a writing method to a device's address."""
-    if head not in ("curl", "wget") or not any(map(private_host, words)):
+    """``curl``, ``wget`` or httpie sending a body, a file or a writing method to a device's
+    address (httpie: a method word, ``--form``, or a ``key=value``, ``key:=json`` or ``key@file``
+    request item)."""
+    if head not in ("curl", "wget", *HTTPIE) or not any(map(private_host, words)):
         return None
+    if head in HTTPIE:
+        items = [w for w in words if not private_host(w)]
+        return DEVICE_NOTE if any(HTTPIE_WRITE_RE.fullmatch(w) for w in items) else None
     if head == "curl" and (
         any(CURL_BODY_RE.fullmatch(w) for w in words) or writing_method(words, "-X", "--request")
     ):

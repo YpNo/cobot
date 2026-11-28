@@ -69,9 +69,12 @@ ESPTOOL_NEVER = frozenset({"write_mem"})  # an eFuse controller register write b
 FASTBOOT_LOCKS = (("oem", "lock"), ("oem", "relock"), ("flashing", "lock"), ("flashing", "lock_critical"))
 IDF_EFUSE_READS = frozenset({"efuse-summary", "efuse-dump"})
 
-EXTRACTION_DIRS = frozenset({"squashfs-root", "cpio-root", "jffs2-root", "ubifs-root", "extractions"})
+EXTRACTION_RE = re.compile(r"(?:squashfs-root|cpio-root|jffs2-root|ubifs-root|extractions)(?:-\d+)?")
 EXTRACTION_SUFFIXES = (".extracted", "_extract")
-SCRIPT_RUNNERS = frozenset({"sh", "bash", "ash", "dash", "busybox"})
+SCRIPT_RUNNER_RE = re.compile(
+    r"(?:sh|bash|ash|dash|zsh|ksh|busybox|python[0-9.]*|pypy[0-9.]*|perl|node|lua[0-9.]*|ruby|php|deno|bun|tclsh)"
+)
+FIND_RUNS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 EXECUTABLE_MODE_RE = re.compile(r"(?:[ugoa]*[+=][rwxXst]*x|[0-7]*[1357][0-7]{0,2})$")
 
 SANDBOX_RUNS = frozenset({"run", "create"})
@@ -279,28 +282,51 @@ def reverse_roots() -> tuple[Path, ...]:
     return (reverse_capture_root(Path("x")).parent, reverse_backup_root(Path("x")).parent)
 
 
-def under_root(word: str, roots: tuple[Path, ...]) -> bool:
-    """A path in a capture or backup folder, or inside an extraction (``squashfs-root/``,
-    ``_fw.bin.extracted/``, binwalk 3's ``extractions/``, unblob's ``*_extract/``)."""
-    if "/" not in word:
-        return False
-    parts = PurePosixPath(word).parts[:-1]
-    if any(p in EXTRACTION_DIRS or p.endswith(EXTRACTION_SUFFIXES) for p in parts):
-        return True
+def marked(part: str) -> bool:
+    """A folder an extraction made: ``squashfs-root`` (``-0``, ``-1`` for binwalk 2's later
+    images), ``_fw.bin.extracted``, binwalk 3's ``extractions``, unblob's ``fw.bin_extract``."""
+    return bool(EXTRACTION_RE.fullmatch(part)) or part.endswith(EXTRACTION_SUFFIXES)
+
+
+def under_root(word: str, roots: tuple[Path, ...], bases: tuple[Path, ...] = (), whole: bool = False) -> bool:
+    """A path in a capture or backup folder, or inside an extraction, read from every folder the
+    segment may run in (``bases``: after ``cd squashfs-root``, ``./bin/x`` is inside it). With
+    ``whole``, the path may name the folder itself (``chmod -R +x squashfs-root``)."""
     expanded = Path(word).expanduser()
-    return expanded.is_absolute() and any(expanded.is_relative_to(root) for root in roots)
+    if expanded.is_absolute():
+        paths = [expanded]
+    elif "/" not in word and not whole:
+        return False  # a bare program word is a PATH lookup
+    else:
+        paths = [base / word for base in bases] or [expanded]
+    for path in paths:
+        parts = path.parts if whole else path.parts[:-1]
+        if any(map(marked, parts)) or (path.is_absolute() and any(path.is_relative_to(r) for r in roots)):
+            return True
+    return False
 
 
-def target_code(argv: list[str], path: str, roots: tuple[Path, ...]) -> str | None:
-    """Layer 2 on the host: a program (``path``, its word as written), a script or a ``chmod +x``
-    under a root."""
-    if under_root(path, roots):
+def executable_mode(mode: str) -> bool:
+    """``+x``, ``u+x``, ``755``, and any clause of ``u=rwx,g=rx`` that sets an execute bit."""
+    return any(EXECUTABLE_MODE_RE.fullmatch(clause) for clause in mode.split(","))
+
+
+def target_code(
+    argv: list[str], path: str, roots: tuple[Path, ...], bases: tuple[Path, ...] = ()
+) -> str | None:
+    """Layer 2 on the host: a program (``path``, its word as written), a script an interpreter
+    runs, a ``find -exec`` over a root, or a ``chmod`` that makes one executable."""
+    head = basename(argv[0])
+    if under_root(path, roots, bases):
         return ROOT_NOTE.format(path[:60])
     operands = [w for w in argv[1:] if not w.startswith("-")]
-    if basename(argv[0]) in SCRIPT_RUNNERS and operands and under_root(operands[0], roots):
+    if SCRIPT_RUNNER_RE.fullmatch(head) and operands and under_root(operands[0], roots, bases):
         return ROOT_NOTE.format(operands[0][:60])
-    if basename(argv[0]) == "chmod" and len(operands) > 1 and EXECUTABLE_MODE_RE.fullmatch(operands[0]):
-        hit = next((w for w in operands[1:] if under_root(w, roots)), None)
+    if head == "find" and FIND_RUNS & set(argv[1:]):
+        hit = next((w for w in operands if under_root(w, roots, bases, whole=True)), None)
+        return ROOT_NOTE.format(hit[:60]) if hit else None
+    if head == "chmod" and len(operands) > 1 and executable_mode(operands[0]):
+        hit = next((w for w in operands[1:] if under_root(w, roots, bases, whole=True)), None)
         return ROOT_NOTE.format(hit[:60]) if hit else None
     return None
 
@@ -375,16 +401,17 @@ def via_exec(origin: str) -> tuple[str, str] | None:
     return (ASK, EXEC_NOTE) if PODMAN_EXEC_RE.search(origin) else None
 
 
-def layer(argv: list[str], path: str = "", roots: tuple[Path, ...] | None = None) -> tuple[str, str] | None:
+def layer(
+    argv: list[str], path: str = "", roots: tuple[Path, ...] | None = None, bases: tuple[Path, ...] = ()
+) -> tuple[str, str] | None:
     """The reverse layer's verdict on one program (``path``: its word as written, before the
-    basename), strictest first; None when none applies."""
+    basename; ``bases``: the folders it may run in), strictest first; None when none applies."""
     if not argv:
         return None
     named = device_argv(argv)
     note = irreversible(named)
     if note:
         return NEVER, note
-    note = (
-        device(named) or sandbox_flags(argv) or target_code(argv, path or argv[0], roots or reverse_roots())
-    )
+    roots = roots or reverse_roots()
+    note = device(named) or sandbox_flags(argv) or target_code(argv, path or argv[0], roots, bases)
     return (ASK, note) if note else None

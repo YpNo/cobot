@@ -674,3 +674,11 @@ Proof: each finding an ask row or a named-flag row in tests/test_reverse_gate.py
 Open: the review's remaining findings.
 Next: fix C, target code.
 verified: tree c4834f1ec65848aa4e34dc9196cb555539950fdc · tests/test_reverse_gate.py, tests/test_investigator.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix C: target code after a cd, through any interpreter, under find and chmod -R
+Changed: cobot-rules' cd_targets reads every cd and pushd target of a command as written (the walk follows only existing folders, and a fresh extraction is not on disk), and judge_bash hands them with the segment's folders to the reverse layer; _cobot_reverse.under_root reads a relative path from each of those folders, and with whole=True a path naming the folder itself; SCRIPT_RUNNER_RE takes the shells, Python, Perl, Node, Lua, Ruby, PHP, Deno, Bun and Tcl; find with -exec, -execdir, -ok or -okdir over a root asks; chmod reads each clause of a comma mode; EXTRACTION_RE reads squashfs-root-0 and its kin.
+Why: bypass review 2026-11-28: MAJORs cd squashfs-root && ./bin/busybox (and pushd, subshells, a cache root), python3/perl/node/lua on a script in a root, find squashfs-root -exec {}, chmod -R +x on the folder, comma modes; MINOR squashfs-root-0.
+Proof: each finding an ask row, reads inside a root and programs outside one silent rows, in tests/test_reverse_gate.py; it, test_cobot_rules.py and test_gate_f57.py pass; ruff clean.
+Open: order and subshells of cd are not read (an over-read, stricter only).
+Next: fix D, sandbox spellings.
+verified: tree 6f86c789ab6542da6709ca651f9bb9dc184f9450 · tests/test_reverse_gate.py, tests/test_cobot_rules.py, tests/test_gate_f57.py, ruff

@@ -192,6 +192,21 @@ RUN_ASK = [
     "chmod u+x ./_fw.bin.extracted/x",
     "chmod 755 extractions/x",
     "QEMU_LD_PREFIX=x ./run.sh",
+    # bypass review (fix C): after a cd or pushd into a root, other interpreters, find -exec over
+    # a root, chmod -R on the folder itself, comma modes, binwalk 2's second image
+    "cd squashfs-root && ./bin/busybox",
+    "cd ~/.cache/cobot/reverse/repo/fw && ./busybox",
+    "pushd squashfs-root; bin/x",
+    "(cd _fw.bin.extracted && ./x)",
+    "python3 squashfs-root/x.py",
+    "perl squashfs-root/usr/lib/x.pl",
+    "node extractions/x.js",
+    "lua squashfs-root/www/cgi.lua",
+    "find squashfs-root -exec {} \\;",
+    "chmod -R +x squashfs-root",
+    "chmod -R 755 _fw.bin.extracted",
+    "chmod u=rwx,g=rx squashfs-root/bin/x",
+    "squashfs-root-0/bin/x",
 ]
 SANDBOX_ASK = [
     "podman run --rm i",
@@ -345,6 +360,11 @@ DEVICE_SILENT = [
     "curl -d x https://example.com/x -m 30",
     "nc example.com 80",
     "echo x > /dev/null",
+    # bypass review (fix C): reads inside a root, scripts and programs outside one
+    "cd squashfs-root && ls bin",
+    "cd build && ./app",
+    "python3 scripts/x.py",
+    "find squashfs-root -name '*.so'",
 ]
 IRREVERSIBLE_DENY = [
     "espefuse burn_efuse X 1",

@@ -3596,6 +3596,17 @@ GLOB_CHARS = "*?["
 DESTROYING = frozenset({"rm", "rmdir", "unlink", "shred", "trash", "trash-put"})  # a folder vanishes
 
 
+def cd_targets(placed: list[tuple[list[str], Dirs]], holes: dict) -> list[str]:
+    """The folder each ``cd`` or ``pushd`` of the command names, as written (spec cobot-reverse,
+    bypass review): order and subshells are not read, an over-read."""
+    found = []
+    for segment, _ in placed:
+        plain = strip_wrappers(segment)
+        words = [w for w in plain[1:] if not w.startswith("-")] if plain[:1] in (["cd"], ["pushd"]) else []
+        found += [show(words[-1], holes)] if words else []
+    return found
+
+
 def program_path(segment: list[str], holes: dict) -> str:
     """The program word as written, before ``strip_wrappers`` takes its basename: a path to target
     code says where it sits (spec cobot-reverse, T07). Wrappers and assignments only come off
@@ -7073,6 +7084,9 @@ def judge_bash(
     trace: list[tuple[str, list[Rule]]] = []
     refused = written_file(reached)
     config = RepositoryConfig(Path(cwd or os.getcwd()).resolve()) if agent else None
+    # every folder a cd or pushd of the command names, existing or not (a fresh extraction is not
+    # on disk when the walk reads it): the reverse layer reads a relative program from each
+    moved_into = tuple(Path(cwd or os.getcwd()) / Path(t).expanduser() for t in cd_targets(placed, holes))
     redirected = secrets.redirect_exposure(reached.paths) if read_only_agent(agent) else None
     if redirected:
         best = Verdict(DENY, None, redirected)
@@ -7102,7 +7116,8 @@ def judge_bash(
             verdict = Verdict(ASK, None, session)
         # the reverse layers (spec cobot-reverse, T07): no allow or grant answers a device step
         shown = [show(word, holes) for word in program_of(segment)]  # ``[fe80::1]`` is no glob here
-        layer = reverse.layer(shown, program_path(segment, holes)) or reverse.via_exec(origin)
+        bases = (*(sorted(dirs) if dirs else [Path(cwd or os.getcwd())]), *moved_into)
+        layer = reverse.layer(shown, program_path(segment, holes), bases=bases) or reverse.via_exec(origin)
         if layer and RANK[DECISION_OF[layer[0]]] >= RANK[verdict.decision]:
             verdict = Verdict(DECISION_OF[layer[0]], None, layer[1])
         if origin:

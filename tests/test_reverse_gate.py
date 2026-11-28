@@ -459,3 +459,121 @@ def test_podmanGlobalOptions_knownToTheParser(rules):
 )
 def test_privateHost(rules, word, private):
     assert rules.reverse.private_host(word) is private
+
+
+# ---------------------------------------------------------------- stories 5 and 6: records and WebFetch (T08)
+
+
+def fetch(rules, url, agent):
+    loaded, _, _ = rules.load_rules(None)
+    return rules.judge("WebFetch", {"url": url, "prompt": "x"}, None, loaded, agent).decision
+
+
+@pytest.mark.parametrize("url", ["https://example.com/advisory", "http://192.168.1.9/x", ""])
+def test_webfetch_investigator_asks(rules, url):
+    assert fetch(rules, url, INVESTIGATOR) == "ask"
+
+
+@pytest.mark.parametrize("agent", [None, "cobot:consultant", "cobot:auditor", "investigator"])
+def test_webfetch_othersUnchanged(rules, agent):
+    assert fetch(rules, "https://example.com/advisory", agent) is None
+
+
+def test_webfetch_ownerNever_denies(rules):
+    loaded, _, _ = rules.load_rules(None)
+    owner = rules.Rule("never", "WebFetch", "https://bad.example/*", None, "owner", 1, "")
+    verdict = rules.judge("WebFetch", {"url": "https://bad.example/x"}, None, [owner, *loaded], None)
+    assert verdict.decision == "deny"
+
+
+def test_hooksMatcher_includesWebFetch():
+    import json
+
+    from conftest import PLUGIN
+
+    hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    matcher = hooks["hooks"]["PreToolUse"][0]["matcher"]
+    assert "WebFetch" in matcher.split("|")
+
+
+def test_gatePayload_webfetchAsInvestigator_asks(rules):
+    import json
+
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "WebFetch",
+        "agent_type": INVESTIGATOR,
+        "agent_id": "p1",
+        "tool_input": {"url": "https://example.com/x", "prompt": "x"},
+    }
+    out = json.loads(rules.gate(json.dumps(payload)))
+    assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
+
+
+FILLER = "Q7w" * 10
+
+
+def reverse_shaped(kind: str) -> str:
+    """Built from parts at run time: no fixture holds a secret-shaped literal."""
+    parts = {
+        "an HTTP Basic header": "Authorization: Bas" + "ic " + "eDp4" * 4,
+        "a cookie": "Set-Coo" + "kie: sid=" + FILLER,
+        "a Wi-Fi passphrase": "ps" + "k=" + FILLER,
+        "a key-named value": "MQTT Pass" + "word: " + "x",
+    }
+    return parts[kind]
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    import subprocess
+
+    root = tmp_path / "repo"
+    for name in ("debug", "reverse"):
+        (root / ".agent" / name).mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    return root
+
+
+def write(rules, checkout, path, content):
+    loaded, _, _ = rules.load_rules(str(checkout))
+    return rules.judge("Write", {"file_path": path, "content": content}, str(checkout), loaded, None)
+
+
+@pytest.mark.parametrize(
+    "kind", ["an HTTP Basic header", "a cookie", "a Wi-Fi passphrase", "a key-named value"]
+)
+def test_gate_reverseWriteWithASecret_isDenied_namingTheKind(rules, checkout, kind):
+    path = str(checkout / ".agent" / "reverse" / "2026-11-28-plug.md")
+    verdict = write(rules, checkout, path, "# Reverse: plug\n" + reverse_shaped(kind) + "\n")
+    assert verdict.decision == "deny"
+    assert kind in verdict.reason() and "reverse record" in verdict.reason()
+    assert reverse_shaped(kind) not in verdict.reason()
+
+
+def test_gate_reverseEdit_relativePath_isDenied(rules, checkout):
+    loaded, _, _ = rules.load_rules(str(checkout))
+    tool_input = {
+        "file_path": ".agent/reverse/x.md",
+        "old_string": "x",
+        "new_string": reverse_shaped("a cookie"),
+    }
+    assert rules.judge("Edit", tool_input, str(checkout), loaded, None).decision == "deny"
+
+
+def test_gate_reverseRedacted_passes(rules, checkout):
+    path = str(checkout / ".agent" / "reverse" / "x.md")
+    assert write(rules, checkout, path, "MQTT password: <redacted>\npsk=<redacted>\n").decision is None
+
+
+def test_gate_debugRecord_keepsItsFloor(rules, checkout):
+    """A short key-named value is a reverse-only pattern: the debug folder keeps its own list."""
+    path = str(checkout / ".agent" / "debug" / "x.md")
+    assert write(rules, checkout, path, reverse_shaped("a key-named value") + "\n").decision is None
+
+
+def test_gate_reverseFolderOutsideTheMemory_isJudgedAsToday(rules, checkout):
+    path = str(checkout / "reverse" / "notes.md")
+    assert write(rules, checkout, path, reverse_shaped("a cookie") + "\n").decision is None

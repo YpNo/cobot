@@ -1004,6 +1004,9 @@ allow Bash(rz-hash *) @investigator
 allow Bash(binwalk *) @investigator
 allow Bash(tshark *) @investigator
 allow Bash(sigrok-cli *) @investigator
+# a probe holding decoded plaintext cannot send it out unasked (spec cobot-reverse, story 6): the
+# lead fetches advisory pages itself. Only WebFetch(<url glob>) rows govern WebFetch.
+ask WebFetch(*) @investigator
 allow Bash(git status*) @learner
 allow Bash(git log*) @learner
 allow Bash(git show*) @learner

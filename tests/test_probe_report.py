@@ -126,3 +126,42 @@ def test_report_builderReport_judgedAsToday(rules):
 def test_report_otherAgents_areNotProbes(rules, agent):
     assert rules.report(agent_payload(agent, PROMISE)) is None
     assert rules.handback(handback_payload(PROMISE, agent_type=agent)) is None
+
+
+# ---------------------------------------------------------------- graded reports (cobot-reverse, story 7)
+
+GRADE = "Grade: observed × shipped artifact\nActed: passive\n"
+GRADED = PROVEN.replace("Verdict: confirmed\n", "Verdict: confirmed\n" + GRADE)
+FAKE_PROOF = "- `strings fw.bin` → exit 0"
+
+
+@pytest.mark.parametrize("report", [GRADED, NONE_INCONCLUSIVE.replace("Needs:", GRADE + "Needs:")])
+def test_checkProbeReport_graded_passes(rules, report):
+    assert rules.check_probe_report(report)[0] is True
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        # Checks: none, nothing to run, then Grade:/Acted: (they are no Needs: items)
+        NONE_INCONCLUSIVE.split("Needs:")[0] + "Needs: none\n" + GRADE,
+        # a proof under Grade: alone, before Verdict:
+        f"Checks: looked\nGrade: observed\n{FAKE_PROOF}\nVerdict: confirmed\nNeeds: none\n",
+        # and after it
+        f"Checks: looked\nVerdict: confirmed\nGrade: observed\n{FAKE_PROOF}\nNeeds: none\n",
+        # a proof under Acted:
+        f"Checks: looked\nActed: passive\n{FAKE_PROOF}\nVerdict: confirmed\nNeeds: none\n",
+    ],
+)
+def test_checkProbeReport_gradeOrActedFakingProof_fails(rules, report):
+    assert rules.check_probe_report(report)[0] is False
+
+
+def test_investigator_reportTemplate_namesGradeAndActed_andReverse():
+    from conftest import PLUGIN
+
+    for name in ("claude-agents", "agents"):
+        text = (PLUGIN / name / "investigator.md").read_text(encoding="utf-8")
+        assert "Grade: <observed | derived | inferred> × <authority>" in text, name
+        assert "Acted: passive |" in text, name
+        assert "/cobot:reverse" in text, name

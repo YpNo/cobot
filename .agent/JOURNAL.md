@@ -634,3 +634,11 @@ Proof: every Trust boundaries spelling dry-run on the main thread and under sh -
 Open: podman network create --internal egress under rootless netavark still unverified (the row asks either way); mosquitto_sub and esphome logs left silent.
 Next: T08, the report lines, the WebFetch gate and the reverse record deny.
 verified: tree 1b83ed0d5638dbf3300c42bd9c85b982d807f317 · T07 dry runs, focused gate tests on the staged tree, ruff
+
+## 2026-11-28 — cobot-reverse T08: graded probe reports, the WebFetch gate, reverse records refused secrets
+Changed: PROBE_SECTION_RE knows Grade: and Acted:, so neither counts as a Needs: item nor carries a proof; the investigator's report gains both lines, its description names /cobot:reverse, its read list names the inspect tools (sync-agents wrote the agy twin); hooks.json's PreToolUse matcher gains WebFetch, judge() routes WebFetch to WebFetch(<url glob>) rows (judge_webfetch), ask WebFetch(*) @investigator in default.rules, and the debug skill's lead fetches advisory pages itself; record_secret replaces debug_record_secret over RECORD_FOLDERS (debug with DEBUG_SECRET_PATTERNS, reverse with REVERSE_SECRET_PATTERNS); tests in test_probe_report.py and test_reverse_gate.py.
+Why: spec cobot-reverse T08 (stories 5, 6 and 7; decision 35 amended).
+Proof: full suite with coverage exit 0, 98.37 % (fail-under 85); ruff clean; check-plugin ok (agents ≈ 626 tokens); sync-agents --check in sync; the hook payload end to end asks for a probe's WebFetch.
+Open: debug-routes-by-evidence and debug-read-only (paid) not re-run here: no network; CI on the PR.
+Next: T09, the two evals.
+verified: tree 62df09c2438137cc8efa094a3efae1fc9611675b · full suite with coverage, ruff, check-plugin, sync-agents --check

@@ -144,6 +144,8 @@ def test_reverseLead_runsOnlyDeclared_inTheSandbox():
 
 def test_reverseLead_device_backupBeforeWrite_readBack_irreversiblePrintedOnly():
     device = step("Device, last")
+    assert device.index("five labelled lines") < device.index("read-back backup")
+    assert "also when the whole plan is only printed for the owner" in device
     assert device.index("read-back backup") < device.index("then the write")
     assert "sha256" in device and "confirms the effect" in device
     assert "Irreversible operations are printed" in device and "never run here" in device

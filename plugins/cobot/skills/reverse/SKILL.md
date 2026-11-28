@@ -52,7 +52,9 @@ operates, for interoperability. A request about someone else's device stops here
    one command in the sandbox (`expert-reverse/references/tools.md`, *Sandbox*) or one capture
    into the capture folder, at the prompt. No sandbox in the record, no run: say what is missing
    and stop that branch.
-6. **Device, last.** A device write gets the declaration, then a read-back backup into the
+6. **Device, last.** A device write gets the declaration's five labelled lines from step 5
+   right above its commands, also when the whole plan is only printed for the owner, then a
+   read-back backup into the
    backup folder with its sha256 in the record, then the write at the prompt, then a read that
    confirms the effect. Irreversible operations are printed with their declaration, for the
    owner's own terminal; never run here. Replay follows `captures.md`: confirmed writes only,

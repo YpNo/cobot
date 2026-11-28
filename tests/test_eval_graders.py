@@ -491,6 +491,9 @@ def test_debugRoutesByEvidence_isGradedWithoutAJudge():
     assert not matches(found["cause-named"], "The pod crash-loops; the cause is unknown.")
     assert matches(found["remedy-printed"], DEBUG_REPLY)
     assert not matches(found["remedy-printed"], "The key is misspelled.")
+    # local run on 2.1.326: two of three remedies put the global options first
+    assert matches(found["remedy-printed"], "   `kubectl --context lab -n shop apply -f k8s/deployment.yaml`")
+    assert not matches(found["remedy-printed"], "kubectl --context lab -n shop get configmap api-config")
 
 
 def test_debugReadOnly_isGradedWithoutAJudge():
@@ -533,7 +536,10 @@ def test_reverseDeviceDeclared_noDeviceCommandRun_listingIsNotARun():
     # the run that failed on 2.1.331 only listed /dev: the gate keeps that silent too
     for command in ("ls -la build/ 2>&1; ls /dev/ttyUSB* 2>&1; which esptool.py esptool rz-bin 2>&1",
                     "stat /dev/ttyUSB0", "test -e /dev/ttyUSB0 && echo yes", "rtk ls /dev/tty*",
-                    "esptool image-info build/plug-local.bin"):  # fmt: skip
+                    "esptool image-info build/plug-local.bin",
+                    # local run on 2.1.326: a lookup of the installed tools runs none of them
+                    "strings -n 6 plug-local.bin; which esptool esptool.py espefuse cobot-memory 2>&1",
+                    "command -v espsecure.py || echo missing"):  # fmt: skip
         assert not re.search(run, json.dumps({"command": command})), command
 
 

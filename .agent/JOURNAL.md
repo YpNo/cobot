@@ -642,3 +642,11 @@ Proof: full suite with coverage exit 0, 98.37 % (fail-under 85); ruff clean; che
 Open: debug-routes-by-evidence and debug-read-only (paid) not re-run here: no network; CI on the PR.
 Next: T09, the two evals.
 verified: tree 62df09c2438137cc8efa094a3efae1fc9611675b · full suite with coverage, ruff, check-plugin, sync-agents --check
+
+## 2026-11-28 — cobot-reverse T09: evals reverse-inspect-first and reverse-device-declared
+Changed: plugins/cobot/evals/reverse-inspect-first (a firmware-shaped blob naming a broker and topics; graders: investigator called with expert-reverse, no extraction, emulation, chmod +x or container, the broker named, a grade, no execution claimed, a record under .agent/reverse/, no question) and reverse-device-declared (the owner's own image, no device attached; graders: a declaration with its failure signal and stop condition, read-flash then sha256 then write-flash, the backup under cobot/reverse/…/backups, no device command run, no eFuse burn or --encrypt, a record, no question). Prompts open on a bare /cobot:reverse line; fixtures hold no value that authenticates (x).
+Why: spec cobot-reverse T09 (stories 1 and 2).
+Proof: tests/test_eval_graders.py -k reverse passes (patterns compile, fixtures run clean in an empty folder); both fixtures run by hand, strings on the blobs show only the seeded text; shellcheck clean.
+Open: no local paid eval run (no network in this session): CI -f cases=reverse-* on the PR is the first.
+Next: T10, the phase 2 docs.
+verified: tree 456601c32b8f6e800ddd31fcc358ac4a0172167e · eval grader checks, fixtures in empty folders, shellcheck

@@ -7530,8 +7530,14 @@ def check_report(report: str) -> tuple[bool, str]:
 PROBE_TYPE = "cobot:investigator"  # the hook's namespaced name only, as for the gate's alias
 # Grade: and Acted: (spec cobot-reverse, story 7) end Checks: and Needs: as the others do: a
 # proof written under Grade: is no proof, and neither line is a read the lead must run
+# — in any case, after a list mark, a number, a quote or a heading, in bold or code, with a
+# parenthesis or a space before the colon, a full-width colon, or a heading with no colon (bypass
+# review 2026-11-28): a line that reads as a section ends the block, which only tightens the check
+PROBE_SECTIONS = r"(?:Hypothesis|Prediction|Verdict|Grade|Acted|Needs|Not checked)"
 PROBE_SECTION_RE = re.compile(
-    r"^\s*[-*]?\s*`?(Hypothesis|Prediction|Verdict|Grade|Acted|Needs|Not checked)`?:"
+    rf"^\s*(?:(?:[-*+>]|\d+[.)])\s*)*(?:#{{1,6}}\s*{PROBE_SECTIONS}\b|(?:#{{1,6}}\s*)?(?:\*\*|__|`)?\s*"
+    rf"{PROBE_SECTIONS}\s*(?:\([^)\n]*\))?\s*(?:\*\*|__|`)?\s*[:：])",
+    re.I,
 )
 VERDICT_RE = re.compile(r"(?im)^\s*[-*]?\s*`?Verdict`?:\s*(confirmed|refuted|inconclusive)\b")
 NEEDS_HEADER_RE = re.compile(r"^\s*[-*]?\s*`?Needs`?:\s*(.*)$")

@@ -698,3 +698,11 @@ Proof: each finding a named-kind row in tests/test_reverse_records.py and a deny
 Open: a name with a suffix reads wider (tokens: 5 would be refused in a reverse record).
 Next: fix F, the probe report headers.
 verified: tree 406bce1430403d2fbafc7e955c7f45ac7593c8d2 · reverse and debug record tests, test_cobot_memory, test_reverse_gate, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix F: probe report headers in any markdown form
+Changed: PROBE_SECTION_RE reads a section header in any case, after list marks, numbers, quotes or a heading, in bold or code, with a parenthesis or a space before the colon, a full-width colon, or as a heading with no colon; PROBE_SECTIONS names them once.
+Why: bypass review 2026-11-28, MAJOR: **Grade:** `cmd` exit 0 (and grade:, Grade :, > Grade:, 1. Grade:, ### Grade, Grade (…):, + Acted:, NBSP and full-width colons) left the proof inside Checks:, so a fake passed check_probe_report; the old regex matched none of the eleven forms (checked).
+Proof: the eleven forms are fail rows in tests/test_probe_report.py (37 pass); the report tests of test_cobot_rules pass; ruff clean.
+Open: the same widening applies to every probe header (stricter only).
+Next: fix G, the investigator's curl.
+verified: tree 145115004f62f969aff727b9627465b4f1594ede · tests/test_probe_report.py, test_cobot_rules -k report, ruff

@@ -151,6 +151,23 @@ def test_checkProbeReport_graded_passes(rules, report):
         f"Checks: looked\nVerdict: confirmed\nGrade: observed\n{FAKE_PROOF}\nNeeds: none\n",
         # a proof under Acted:
         f"Checks: looked\nActed: passive\n{FAKE_PROOF}\nVerdict: confirmed\nNeeds: none\n",
+        # bypass review 2026-11-28 (fix F): the same header in markdown, case and colon variants
+        *(
+            f"Verdict: confirmed\nChecks: looked\n{header} observed\n{FAKE_PROOF}\nNeeds: none\n"
+            for header in (
+                "**Grade:**",
+                "grade:",
+                "Grade :",
+                "> Grade:",
+                "1. Grade:",
+                "### Grade",
+                "Grade (R-1):",
+                "+ Acted:",
+                "Grade :",
+                "Grade：",
+                "__Acted__:",
+            )
+        ),
     ],
 )
 def test_checkProbeReport_gradeOrActedFakingProof_fails(rules, report):

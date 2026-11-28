@@ -38,7 +38,7 @@ resolved.
 
 | item | source | waits on | done looks like |
 |---|---|---|---|
-| **`reverse-inspect-first` grades in the reply**: on CI 2.1.331 (run 46170320106, main deb733e) it passed 1 of 3; the two others answered well but gave their value table file offsets, not a grade column, because the reverse skill asks for grades in the record only (`debug-routes-by-evidence` 3/3 in run 46169945298 and `reverse-device-declared` 3/3 passed) | CI runs 46170320106, 46169945298 | a small PR | the reverse skill's answer carries a grade per claim, as evidence.md R-1 says; the case passes 3 of 3 |
+| **`reverse-inspect-first` on CI after 0.4.0**: it passed 1 of 3 on 2.1.331 (run 46170320106) before the reverse skill's *Answer* step was added in the 0.4.0 release PR; the other two cases passed 3 of 3 (runs 46169945298 and 46170320106) | CI run 46170320106 | a CI run on main after the merge | 3 of 3 on CI |
 | **Harness table**: no row for the CI pin 2.1.331; the 2.1.322 row is mostly `not run`; under agy, agents, `w1`, `m1` and S4 not run | docs/harnesses.md | named runs | each cell filled from a run |
 | **Nested bypass-mode spike**: the gate inside a nested `--dangerously-skip-permissions` or `--restricted` claude | spec gate-f58 | the owner's terminal | run and journaled |
 | **cobot-reverse facts**: `podman network create --internal` egress under rootless netavark; binwalk 3 flags against `--help`; `tshark -z` options | spec cobot-reverse | a machine with those tools | each verified, the allowlists widened or kept |

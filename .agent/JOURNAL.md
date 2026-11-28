@@ -790,3 +790,10 @@ Why: the owner: 'Could check all the docs, readme and write down the remaining w
 Proof: markdownlint-cli2 0.24.2 on copies outside the worktree ignore, 0 issues; check-plugin ok; the 12 test files that read the docs, 3146 passed. CI evals on main deb733e, 2.1.331: debug-routes-by-evidence 3/3 (run 46169945298), reverse-device-declared 3/3 and reverse-inspect-first 1/3 (run 46170320106, two replies without a grade column), filed in the backlog.
 Open: the backlog file, for the next session; tag v0.4.0 on the owner's yes after the merge.
 verified: tree 093c66a26c6ad017dc60b404ce7ac0b34a5ac66c · markdownlint, check-plugin, doc-reading tests
+
+## 2026-11-28 — release 0.4.0: the reverse answer grades each claim
+Changed: reverse SKILL.md gains step 8, Answer: the reply grades each claim as the record does, a findings table with a grade column (observed, derived or inferred, with its authority), an inference never written as fact; the graded grader of reverse-inspect-first accepts derived too; tests (eight steps, the Answer step); CHANGELOG Fixed; the backlog row now waits on a CI run.
+Why: CI 2.1.331 run 46170320106 on main deb733e: reverse-inspect-first passed 1 of 3, two replies giving file offsets and no grade. The owner: 'I have to add it to the release'.
+Proof: local reverse-inspect-first on this branch (2.1.326, sonnet-5-5, 3 runs each arm, about 1.00 USD): 1.00 1.00 1.00 with the plugin, 0.50 without; pytest test_reverse_skills, test_eval_graders, test_check_plugin, test_workflow_skills, test_debug_skill 264 passed; ruff, check-plugin, sync-agents, markdownlint clean.
+Open: the case on CI 2.1.331 after the merge; tag v0.4.0 on the owner's yes.
+verified: tree 379c6a12b1aad3bf8fa597318f2a54b484a8b661 · local eval run, focused tests, ruff, check-plugin, sync-agents, markdownlint

@@ -238,6 +238,9 @@ one commit, and a spec names its trust boundaries.
   and debug evals on 2.1.331 found the leads skipping probes without saying so, and two
   graders failing harmless output: a warning against `espefuse burn-*`, and `ls /dev/ttyUSB*`.
   Those graders now read commands only, and listing `/dev` is not a device run, as in the gate.
+- `/cobot:reverse` grades each claim in its answer, not only in the record: a new last step,
+  *Answer*, gives a findings table a `grade` column. On 2.1.331, two of three answers had given
+  file offsets and no grades.
 - The onboard templates no longer claim proof before anything ran (F-38): the verified table's
   placeholders say `not run yet`, the journal template has no entry to delete by hand, and
   `cobot-memory init` writes the `none yet` row itself on a new tree.

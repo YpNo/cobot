@@ -32,10 +32,11 @@ HOSTILE_NOTE = "the sandbox run weakens isolation with {}: see expert-reverse's 
 EXEC_NOTE = "podman exec runs a command in a container: a sandbox step"
 SANDBOX_DEVICE_NOTE = "the sandbox run reaches a host device ({}): a device step, declare it first"
 
-LAUNCHERS = frozenset({"pipx", "uvx", "uv", "pip-run"})
-PYTHON_RE = re.compile(r"python[0-9.]*$")
+# launchers that run a package's tool: pipx run, uvx, uv tool run, pip-run, pio pkg exec
+LAUNCHERS = frozenset({"pipx", "uvx", "uv", "pip-run", "pio", "platformio"})
+PYTHON_RE = re.compile(r"(?:python|pypy|py)[0-9.]*$")
 PY_SUFFIXED = frozenset({"esptool.py", "espefuse.py", "espsecure.py"})
-ESPRESSIF = frozenset({"esptool", "espefuse", "espsecure"})
+ESPRESSIF = ("espsecure", "espefuse", "esptool")  # strictest first: a launcher line takes the strictest
 
 # layer 4, every form asks: flashers, debug probes, programmers, a broker publish
 DEVICE_TOOLS = frozenset(
@@ -60,7 +61,7 @@ ESPEFUSE_VALUES = frozenset(
     "-c --chip -p --port -b --baud --before --path-efuse-file --format --file".split()
 )
 ESPTOOL_NEVER = frozenset({"write_mem"})  # an eFuse controller register write burns bits
-FASTBOOT_LOCKS = (("oem", "lock"), ("flashing", "lock"), ("flashing", "lock_critical"))
+FASTBOOT_LOCKS = (("oem", "lock"), ("oem", "relock"), ("flashing", "lock"), ("flashing", "lock_critical"))
 IDF_EFUSE_READS = frozenset({"efuse-summary", "efuse-dump"})
 
 EXTRACTION_DIRS = frozenset({"squashfs-root", "cpio-root", "jffs2-root", "ubifs-root", "extractions"})
@@ -80,16 +81,30 @@ def basename(word: str) -> str:
     return name[: -len(".py")] if name in PY_SUFFIXED else name
 
 
+def espressif_name(word: str) -> str:
+    """The Espressif tool a word names: ``-mespefuse``, ``espefuse.__main__``, ``espefuse.py``,
+    ``/usr/bin/espefuse`` are all ``espefuse``; any other word is itself."""
+    word = word[2:] if word.startswith("-m") and len(word) > 2 else word
+    name = basename(word)
+    return name.split(".", 1)[0] if name.split(".", 1)[0] in ESPRESSIF else name
+
+
 def device_argv(argv: list[str]) -> list[str]:
-    """``python3 -m esptool …``, ``pipx run esptool …`` and ``uvx esptool …`` as ``esptool …``:
-    a launcher's words are read up to the first Espressif tool (an over-read, never an under-read)."""
+    """``python3 -m esptool …``, ``pipx run esptool …``, ``uvx --from esptool espefuse …`` and
+    ``pio pkg exec -- espefuse.py …`` as the tool's own line. A launcher's words are searched for
+    every Espressif tool, and the strictest one named anywhere wins, so a ``--from`` or
+    ``--spec`` value never hides the tool that runs (an over-read, never an under-read)."""
     if not argv:
         return argv
     head = basename(argv[0])
-    if PYTHON_RE.match(head) or head in LAUNCHERS:
-        found = next((at for at, word in enumerate(argv[1:], 1) if basename(word) in ESPRESSIF), None)
-        return [basename(argv[found]), *argv[found + 1 :]] if found else argv
-    return [head, *argv[1:]]
+    if not (PYTHON_RE.match(head) or head in LAUNCHERS):
+        return [espressif_name(argv[0]), *argv[1:]]
+    names = [espressif_name(word) for word in argv[1:]]
+    for tool in ESPRESSIF:
+        if tool in names:
+            at = names.index(tool) + 1
+            return [tool, *argv[at + 1 :]]
+    return argv
 
 
 def private_host(word: str) -> bool:
@@ -123,9 +138,11 @@ def irreversible(argv: list[str]) -> str | None:
         return None if commands and set(commands) <= ESPEFUSE_READS else IRREVERSIBLE_NOTE
     if head == "esptool" and any(w.replace("-", "_") in ESPTOOL_NEVER for w in words):
         return IRREVERSIBLE_NOTE
-    if head == "fastboot" and any(pair in FASTBOOT_LOCKS for pair in zip(words, words[1:], strict=False)):
+    lowered = [w.lower() for w in words]
+    if head == "fastboot" and any(pair in FASTBOOT_LOCKS for pair in zip(lowered, lowered[1:], strict=False)):
         return IRREVERSIBLE_NOTE
-    if head == "idf.py" and any(w.startswith("efuse-") and w not in IDF_EFUSE_READS for w in words):
+    efuse = [w.replace("_", "-") for w in lowered if w.replace("_", "-").startswith("efuse-")]
+    if head == "idf.py" and any(w not in IDF_EFUSE_READS for w in efuse):
         return IRREVERSIBLE_NOTE
     return None
 
@@ -155,7 +172,9 @@ def device(argv: list[str]) -> str | None:
         return DEVICE_NOTE
     if head in PIO and (pio_targets(words) or words[:2] == ["device", "monitor"]):
         return DEVICE_NOTE
-    if head == "idf.py" and any(IDF_DEVICE_RE.search(w) for w in words if not w.startswith("-")):
+    if head == "idf.py" and any(
+        IDF_DEVICE_RE.search(w.replace("_", "-")) for w in words if not w.startswith("-")
+    ):
         return DEVICE_NOTE
     if head == "dd" and any(w.startswith("of=/dev/") for w in words):
         return DEVICE_NOTE

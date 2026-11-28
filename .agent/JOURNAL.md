@@ -658,3 +658,11 @@ Proof: markdownlint-cli2 0.24.2 0 issues over 154 files; check-plugin ok; the fu
 Open: podman network create --internal egress under rootless netavark, binwalk 3 flags against a --help run, the paid evals (CI on the PR).
 Next: the owner's go for the push and the PR.
 verified: tree 456601c32b8f6e800ddd31fcc358ac4a0172167e · markdownlint, check-plugin, full suite with coverage
+
+## 2026-11-28 — cobot-reverse bypass fix A: irreversible operations behind launchers
+Changed: _cobot_reverse.device_argv reads every Espressif name in a launcher line and takes the strictest (espsecure, espefuse, esptool), so a --from or --spec value never hides the tool that runs; espressif_name reads -mespefuse, espefuse.__main__, espefuse.py and paths; pio and platformio (pkg exec) join the launchers, py and pypy the Python names; fastboot locks are read in any case and oem relock joins them; idf.py reads efuse_ spellings as efuse-.
+Why: bypass review of T06–T08 (independent agent on the 2c98226..HEAD gate diff, 2026-11-28): BLOCKERs python3 -mespefuse, -m espefuse.__main__ and pio pkg exec -- espefuse.py had no decision; MAJOR uvx --from esptool espefuse burn-efuse only asked; MINORs py/pypy3, fastboot OEM LOCK and relock, idf.py efuse_burn.
+Proof: each finding a deny row (twelve) or ask row (four) in tests/test_reverse_gate.py; the file passes; ruff clean.
+Open: the review's other findings, one fix per commit.
+Next: fix B, device nodes and private hosts.
+verified: tree 22352e2b06473646d845311d9fae50ade49ccbd3 · tests/test_reverse_gate.py, ruff

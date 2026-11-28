@@ -289,6 +289,11 @@ DEVICE_ASK = [
     "wget --method=PUT http://192.168.1.9/x",
     "podman run --rm --device /dev/ttyUSB0 i",
     "podman run --group-add keep-groups i",
+    # bypass review (fix A): the device forms of the same launchers stay asks
+    "python3 -m esptool.__main__ write_flash 0 x",
+    "pio pkg exec -- esptool.py write_flash 0 x",
+    "uvx --from esptool espefuse summary",
+    "idf.py efuse_summary",
 ]
 DEVICE_SILENT = [
     "adb devices",
@@ -334,6 +339,21 @@ IRREVERSIBLE_DENY = [
     "fastboot flashing lock_critical",
     "idf.py efuse-burn x",
     "idf.py efuse-burn-key x",
+    # bypass review 2026-11-28 (fix A): attached -m, a dotted module, pio pkg exec, a --from or
+    # --spec value naming esptool, other Python launchers, case and the relock alias
+    "python3 -mespefuse burn_efuse X 1",
+    "python3 -mespsecure sign_data x",
+    "python3 -m espefuse.__main__ burn_efuse X",
+    "pio pkg exec -- espefuse.py burn_efuse X",
+    "platformio pkg exec -p tool-esptoolpy -- espefuse.py burn_key x",
+    "uvx --from esptool espefuse burn-efuse X",
+    "pipx run --spec esptool espefuse.py burn_efuse X",
+    "uv tool run --from esptool espefuse.py burn_efuse X",
+    "py -m espefuse burn_efuse X",
+    "pypy3 -m espefuse burn_efuse X",
+    "fastboot oem relock",
+    "fastboot OEM LOCK",
+    "idf.py efuse_burn X",
 ]
 
 

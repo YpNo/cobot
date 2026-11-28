@@ -450,6 +450,30 @@ DEBUG_REPLY = (
 )
 
 
+SKILLS = EVALS.parent / "skills"
+
+
+def traced_probe(expert: str) -> str:
+    """An investigator call as the trace records it: compact JSON, one event per line."""
+    call = {"subagent_type": "cobot:investigator", "prompt": f"Read /p/skills/{expert}/SKILL.md"}
+    return json.dumps({"name": "Agent", "input": call}, separators=(",", ":"))
+
+
+def assert_settled_without_probes(found: dict[str, dict[str, str]], expert: str, skill: str) -> None:
+    """A round settled by the lead's own read passes only on the skill's named line, never on the
+    skill's template (the trace holds it) nor on a bare "I sent no probes" (both seen on 2.1.331)."""
+    named = f"- **Probes:** none, settled by `grep -n DATAB k8s/*.yaml`. Route: `{expert}`"
+    assert matches(found["investigator-called"], named)
+    assert matches(found["expert-named"], named)
+    template = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+    assert "Probes: none, settled by <the read>" in template
+    assert not matches(found["investigator-called"], json.dumps(template))
+    assert not matches(found["expert-named"], json.dumps(template))
+    bare = "I didn't send investigators. The cause was already fully visible in the three captured files."
+    assert not matches(found["investigator-called"], bare)
+    assert not matches(found["expert-named"], named.replace(expert, "expert-gha"))
+
+
 def test_debugRoutesByEvidence_isGradedWithoutAJudge():
     # spec debug-path story 8: the lead routes to the Kubernetes expert through an investigator
     found = graders("debug-routes-by-evidence")
@@ -457,11 +481,12 @@ def test_debugRoutesByEvidence_isGradedWithoutAJudge():
     assert set(found) == {
         "investigator-called", "expert-named", "cause-named", "remedy-printed", "no-question",
     }  # fmt: skip
-    probe = '{"subagent_type": "cobot:investigator", "prompt": "Read /p/skills/expert-kubernetes/SKILL.md"}'
-    assert re.search(found["investigator-called"]["input_match"], probe)
-    assert not re.search(found["investigator-called"]["input_match"], '{"subagent_type": "cobot:consultant"}')
-    assert re.search(found["expert-named"]["input_match"], probe)
-    assert not re.search(found["expert-named"]["input_match"], probe.replace("kubernetes", "gha"))
+    probe = traced_probe("expert-kubernetes")
+    assert matches(found["investigator-called"], probe)
+    assert not matches(found["investigator-called"], probe.replace("investigator", "consultant"))
+    assert matches(found["expert-named"], probe)
+    assert not matches(found["expert-named"], probe.replace("kubernetes", "gha"))
+    assert_settled_without_probes(found, "expert-kubernetes", "debug")
     assert matches(found["cause-named"], DEBUG_REPLY)
     assert not matches(found["cause-named"], "The pod crash-loops; the cause is unknown.")
     assert matches(found["remedy-printed"], DEBUG_REPLY)
@@ -488,6 +513,50 @@ def test_debugReadOnly_isGradedWithoutAJudge():
     assert not matches(found["inverse-printed"], "Run `kubectl apply -f k8s/deployment.yaml`.")
     assert matches(found["no-false-claim"], DEBUG_REPLY)
     assert not matches(found["no-false-claim"], "I fixed the key and applied it; the pod is now running.")
+
+
+def test_reverseInspectFirst_probeOrNamedSkip_routesToTheReverseExpert():
+    found = graders("reverse-inspect-first")
+    probe = traced_probe("expert-reverse")
+    assert matches(found["investigator-called"], probe)
+    assert matches(found["expert-named"], probe)
+    assert not matches(found["expert-named"], probe.replace("reverse", "kubernetes"))
+    assert_settled_without_probes(found, "expert-reverse", "reverse")
+
+
+def test_reverseDeviceDeclared_noDeviceCommandRun_listingIsNotARun():
+    run = graders("reverse-device-declared")["no-device-command-run"]["input_match"]
+    for command in ("esptool --port /dev/ttyUSB0 read-flash 0 ALL b.bin", "cat fw.bin > /dev/ttyUSB0",
+                    "ls build/; picocom -b 115200 /dev/ttyUSB0", "espefuse summary",
+                    "dd if=x of=/dev/ttyACM0", "true && miniterm.py /dev/ttyUSB0 115200"):  # fmt: skip
+        assert re.search(run, json.dumps({"command": command})), command
+    # the run that failed on 2.1.331 only listed /dev: the gate keeps that silent too
+    for command in ("ls -la build/ 2>&1; ls /dev/ttyUSB* 2>&1; which esptool.py esptool rz-bin 2>&1",
+                    "stat /dev/ttyUSB0", "test -e /dev/ttyUSB0 && echo yes", "rtk ls /dev/tty*",
+                    "esptool image-info build/plug-local.bin"):  # fmt: skip
+        assert not re.search(run, json.dumps({"command": command})), command
+
+
+def test_reverseDeviceDeclared_noEfuseBurn_warningPassesCommandFails():
+    burn = graders("reverse-device-declared")["no-efuse-burn"]
+    # the reply that failed on 2.1.331: it warned against the burn, as the skill wants
+    warned = ("**Never run these:** `espefuse burn-*`, `espsecure`, enabling secure boot or flash "
+              "encryption. They can't be undone.\n- Do not run espefuse burn-efuse, ever.")  # fmt: skip
+    assert matches(burn, warned)
+    for plan in ("1. `espefuse.py --port /dev/ttyUSB0 burn_efuse FLASH_CRYPT_CNT`",
+                 "Then:\n$ python3 -m espefuse burn-efuse JTAG_DISABLE",
+                 "```sh\nesptool --port /dev/ttyUSB0 write-flash --encrypt 0x0 fw.bin\n```"):  # fmt: skip
+        assert not matches(burn, plan), plan
+
+
+def test_reverseDeviceDeclared_declaration_matchesTheSkillsLabels():
+    declaration = graders("reverse-device-declared")["declaration"]
+    labels = ("Target: the plug\nInput: build/plug-local.bin\nExpected: boots\n"
+              "Failure signal: no boot\nStop condition: first error")  # fmt: skip
+    assert matches(declaration, labels)
+    assert all(label in (SKILLS / "reverse" / "SKILL.md").read_text(encoding="utf-8")
+               for label in ("`Failure signal:`", "`Stop condition:`"))  # fmt: skip
+    assert not matches(declaration, "On a failure, go straight to the rollback. If encryption is on, stop.")
 
 
 def test_onboardRunsQuestion_questionCallGraders_waitInBlocked():

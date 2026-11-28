@@ -136,7 +136,10 @@ def test_reverseLead_probes_investigatorsWithExpertReverse_inTheForeground():
 
 def test_reverseLead_runsOnlyDeclared_inTheSandbox():
     run = step("Declare, then run or intercept")
-    assert "five-line declaration first" in run and "No sandbox in the record, no run" in run
+    assert "declaration first, five labelled lines" in run and "No sandbox in the record, no run" in run
+    assert all(f"`{label}:`" in run for label in ("Target", "Input", "Expected", "Failure signal",
+                                                   "Stop condition"))  # fmt: skip
+    assert "printed even when the step is only printed for the owner" in run
 
 
 def test_reverseLead_device_backupBeforeWrite_readBack_irreversiblePrintedOnly():

@@ -34,7 +34,10 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
    prediction and a domain from `references/routing.md`: the routing names the expert skill and
    the reads that settle it. `git bisect` checks out commits: use `git log -S` over a range
    instead. `terraform plan` locks state and runs providers: print it for the owner.
-4. **Probe.** In **one message**, one `Agent` call per hypothesis,
+4. **Probe.** When your own framing and reproduction reads already confirm one hypothesis with an
+   `observed` piece and refute the rest, skip the round and say so in the report, on one line:
+   `Probes: none, settled by <the read>. Route: <the expert routing.md named>`. Otherwise, in
+   **one message**, one `Agent` call per hypothesis,
    `subagent_type: cobot:investigator`, `run_in_background: false` where the host offers it
    (else wait for every hand-back), description `probe <n>`, prompt (fill the brackets; the plugin root is
    `${CLAUDE_PLUGIN_ROOT}`, or the folder two levels above this skill's base directory if the

@@ -754,3 +754,10 @@ Proof: 20 spellings (sh -c included) each ask under four owner allows (*, scp*, 
 Open: F-72.
 Next: the full suite, the checks and the PR body.
 verified: tree c84e93ead5e4210fcc81ffaf16852ef663d550ae · tests/test_reverse_gate.py, tests/test_cobot_rules.py, ruff, markdownlint
+
+## 2026-11-28 — evals: a named probe skip, labelled declarations, two graders read commands only
+Changed: debug and reverse SKILL.md step 4 let the lead skip a probe round its own reads settled, on one line (Probes: none, settled by <the read>. Route: <expert>); reverse step 5 prints the declaration as five labelled lines, even for a step only printed. Graders: investigator-called and expert-named in debug-routes-by-evidence and reverse-inspect-first are trace regexes accepting an investigator call or that line, never the skill's template; reverse-device-declared no-efuse-burn reads command lines, not warnings, and no-device-command-run leaves a listing of /dev out, as the gate does. Tests in test_eval_graders.py and test_reverse_skills.py; CHANGELOG Fixed.
+Why: the first paid run on main 6ba7a0e (runs 46161894458 and 46161897076, 2.1.331, about 2.75 USD) failed three of four cases: 6 of 6 leads settled by their own reads and sent no probe without saying so; 2 of 3 device plans skipped the failure signal and stop condition; one grader failed a warning against espefuse burn-*, another an ls /dev/ttyUSB*. The owner: Fix the most appriopriate, smartly.
+Proof: the new graders replayed on all 24 traces of those runs: the two false positives now pass, every other verdict unchanged, nothing newly passes; pytest test_eval_graders, test_reverse_skills, test_debug_skill, test_check_plugin, test_workflow_skills 263 passed; ruff, check-plugin, sync-agents, markdownlint clean.
+Open: the live proof is a paid re-run of the three cases, the owner's call.
+verified: tree b8e0ef2e9a90696300dc57d5fec457d29e5c9298 · replay on 24 traces, focused tests, ruff, check-plugin, sync-agents, markdownlint

@@ -289,6 +289,29 @@ DEVICE_ASK = [
     "wget --method=PUT http://192.168.1.9/x",
     "podman run --rm --device /dev/ttyUSB0 i",
     "podman run --group-add keep-groups i",
+    # bypass review (fix B): a device node in any program or redirection, /dev/tcp to a device,
+    # the inet_aton, bare IPv6, zone id and trailing-dot spellings of a private host, and /dev
+    # mounts or keep-groups= on a sandbox run
+    "cat fw.bin > /dev/ttyUSB0",
+    "tee /dev/ttyUSB0",
+    "cp fw.bin /dev/ttyUSB0",
+    "cat fw > /dev/sdb",
+    "pv fw > /dev/mmcblk0",
+    "python3 -m serial.tools.miniterm /dev/ttyUSB0",
+    "pyserial-miniterm /dev/ttyACM0",
+    "exec 3<>/dev/tcp/192.168.1.9/23",
+    "cat < /dev/tcp/192.168.1.9/80",
+    "nc 3232235785 23",
+    "nc 0xc0a80109 23",
+    "nc 192.168.265 23",
+    "nc fe80::1 23",
+    "nc fd00::1 23",
+    "curl -F f=@fw http://3232235785/",
+    "curl -F f=@fw http://[fe80::1%25eth0]/",
+    "curl -F f=@fw http://esp.local./",
+    "podman run --group-add=keep-groups i",
+    "podman run -v /dev:/dev i",
+    "podman run -v /dev/bus/usb:/dev/bus/usb i",
     # bypass review (fix A): the device forms of the same launchers stay asks
     "python3 -m esptool.__main__ write_flash 0 x",
     "pio pkg exec -- esptool.py write_flash 0 x",
@@ -315,6 +338,13 @@ DEVICE_SILENT = [
     "./build/app",
     "ls squashfs-root/bin",
     "screenfetch",
+    # bypass review (fix B): naming a node, a public host, a bare number, the null device
+    "ls /dev/ttyUSB*",
+    "ls -l /dev/ttyUSB0",
+    "cat < /dev/tcp/example.com/80",
+    "curl -d x https://example.com/x -m 30",
+    "nc example.com 80",
+    "echo x > /dev/null",
 ]
 IRREVERSIBLE_DENY = [
     "espefuse burn_efuse X 1",
@@ -402,6 +432,20 @@ def test_deviceAndTargetCode_ownerAllow_doesNotSilence(rules, command):
     assert rules.judge_bash(command, [owner, *loaded], None)[0].decision == "ask"
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "strings /dev/ttyUSB0",
+        "sigrok-cli -i /dev/ttyUSB0 -I serial",
+        "tshark -r /dev/ttyACM0",
+        "xxd /dev/sda",
+    ],
+)
+def test_inspect_onADeviceNode_asksForTheInvestigator(rules, command):
+    """Bypass review (fix B): opening a port is an acquisition, and it resets an ESP32."""
+    assert decide(rules, command, INVESTIGATOR) == "ask"
+
+
 @pytest.mark.parametrize("command", IRREVERSIBLE_DENY[:4])
 def test_irreversible_investigatorToo_isDenied(rules, command):
     assert decide(rules, command, INVESTIGATOR) == "deny"
@@ -419,11 +463,17 @@ def test_irreversible_investigatorToo_isDenied(rules, command):
         ("podman run --security-opt label=disable i", "label=disable"),
         ("podman run --security-opt seccomp=unconfined i", "seccomp=unconfined"),
         ("podman run -v /:/host i", "-v /:/host"),
+        ("podman run -v/:/h i", "-v /:/h"),
+        ("podman run -v //:/h i", "-v //:/h"),
+        ("podman run --security-opt label:disable i", "label:disable"),
+        ("podman run --security-opt systempaths=unconfined i", "systempaths=unconfined"),
+        ("podman container --log-level debug run --privileged i", "--privileged"),
+        ("podman run -v /dev:/dev i", "host device"),
         ("podman run -v ~:/h i", "-v ~:/h"),
         ("podman run --mount type=bind,src=/run/podman/podman.sock,dst=/s i", "--mount"),
         ("docker run -v /var/run/docker.sock:/s i", "docker.sock"),
         ("podman container run --privileged i", "--privileged"),
-        ("podman run --device /dev/ttyUSB0 i", "host device"),
+        ("podman run --device /dev/ttyUSB0 i", "device"),
     ],
 )
 def test_sandboxAsk_namesTheHostileFlag(rules, command, named):
@@ -472,6 +522,13 @@ def test_podmanGlobalOptions_knownToTheParser(rules):
         ("http://[fe80::1]/x", True),
         ("esp.local", True),
         ("TCP:172.16.0.2:23", True),
+        ("3232235785", True),
+        ("0xc0a80109", True),
+        ("fe80::1", True),
+        ("http://[fe80::1%25eth0]/x", True),
+        ("esp.local.", True),
+        ("30", False),
+        ("0.0.0.0", False),  # noqa: S104 - the unspecified address is the case under test, not a bind
         ("http://127.0.0.1/x", False),
         ("https://example.com", False),
         ("8.8.8.8", False),

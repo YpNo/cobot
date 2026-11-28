@@ -666,3 +666,11 @@ Proof: each finding a deny row (twelve) or ask row (four) in tests/test_reverse_
 Open: the review's other findings, one fix per commit.
 Next: fix B, device nodes and private hosts.
 verified: tree 22352e2b06473646d845311d9fae50ade49ccbd3 · tests/test_reverse_gate.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix B: device nodes, device sockets and private-host spellings
+Changed: _cobot_reverse: a serial port, block device, USB or HID node in any program's words is a device step (ls, stat, readlink, realpath, udevadm, test, file and lsblk only name it), so tee, cp, pv, miniterm and the inspect tools on a port ask; redirect_reason, called from judge_bash over every redirection target, asks for > /dev/ttyUSB0 and bash's /dev/tcp or /dev/udp to a private host; private_host reads inet_aton forms (3232235785, 0xc0a80109, 192.168.265), bare IPv6, a zone id and a trailing dot, and never a bare number (0.0.0.0/8); a sandbox run's option values are read in every form (-v/:/h, //, --group-add=keep-groups), a /dev mount is a device step, label:disable and systempaths=unconfined are weakening, and the run verb is found past global options.
+Why: bypass review 2026-11-28: MAJORs redirections and tee/cp to a port or disk, miniterm, inet_aton and IPv6 spellings, /dev/tcp, keep-groups= and /dev mounts (all none); MINORs the inspect tools on /dev nodes, the hostile-flag spellings and the container --log-level verb parse.
+Proof: each finding an ask row or a named-flag row in tests/test_reverse_gate.py, the silent neighbours too (ls /dev/ttyUSB*, a public /dev/tcp, -m 30, > /dev/null); test_reverse_gate.py and test_investigator.py pass; ruff clean.
+Open: the review's remaining findings.
+Next: fix C, target code.
+verified: tree c4834f1ec65848aa4e34dc9196cb555539950fdc · tests/test_reverse_gate.py, tests/test_investigator.py, ruff

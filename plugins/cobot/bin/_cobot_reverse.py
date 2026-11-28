@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from pathlib import Path, PurePosixPath
 
 from _cobot_common import reverse_backup_root, reverse_capture_root
@@ -44,8 +45,12 @@ DEVICE_TOOLS = frozenset(
     "mosquitto_pub".split()
 )
 ADB_READS = frozenset({"devices", "version", "help"})
-SERIAL_TOOLS = frozenset({"picocom", "minicom", "screen", "stty", "cu", "tio"})
-SERIAL_RE = re.compile(r"/dev/(?:tty|cu\.|serial/)")
+# a node that reaches a device whatever reads or writes it (opening an ESP32's port toggles DTR and
+# resets it); the listers only name the node. /dev/tcp and /dev/udp count to a private host only
+DEVICE_NODE_RE = re.compile(r"/dev/(?:tty|cu\.|serial/|sd[a-z]|mmcblk|nvme|mtd|disk/|bus/usb|hidraw|usb/)")
+NET_NODE_RE = re.compile(r"/dev/(?:tcp|udp)/([^/\s]+)")
+NODE_LISTERS = frozenset({"ls", "stat", "readlink", "realpath", "udevadm", "test", "[", "file", "lsblk"})
+INET_ATON_RE = re.compile(r"(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){0,3}", re.I)
 RAW_TOOLS = frozenset({"nc", "ncat", "netcat", "telnet", "socat"})
 SUBCOMMAND_DEVICE = {  # the words that reach a board, per build tool
     "arduino-cli": frozenset({"upload", "burn-bootloader", "monitor"}),
@@ -70,8 +75,9 @@ SCRIPT_RUNNERS = frozenset({"sh", "bash", "ash", "dash", "busybox"})
 EXECUTABLE_MODE_RE = re.compile(r"(?:[ugoa]*[+=][rwxXst]*x|[0-7]*[1357][0-7]{0,2})$")
 
 SANDBOX_RUNS = frozenset({"run", "create"})
+SANDBOX_VERBS = SANDBOX_RUNS | {"exec"}
 HOST_NAMESPACES = frozenset({"--pid", "--network", "--net", "--ipc", "--uts", "--cgroupns"})
-WEAK_SECURITY_RE = re.compile(r"label=disable|seccomp=unconfined|apparmor=unconfined|unmask=")
+WEAK_SECURITY_RE = re.compile(r"label[:=]disable|(?:seccomp|apparmor|systempaths)[:=]unconfined|unmask[:=]")
 MOUNT_OPTIONS = frozenset({"-v", "--volume", "--mount"})
 PODMAN_EXEC_RE = re.compile(r"(?:^|[\s/'\"])podman\s.*\bexec\b")
 
@@ -109,20 +115,38 @@ def device_argv(argv: list[str]) -> list[str]:
 
 def private_host(word: str) -> bool:
     """A word naming a private, link-local or ``.local`` host: ``http://192.168.1.9/x``,
-    ``esp.local``, ``TCP:10.0.0.5:23``."""
-    bracketed = re.findall(r"\[([0-9a-fA-F:.]+)\]", word)  # an IPv6 literal in a URL
-    unbracketed = re.sub(r"\[[^\]]*\]", " ", re.sub(r"^[a-z][a-z0-9+.-]*://", "", word, flags=re.I))
-    for candidate in [*bracketed, *re.split(r"[/:@\s]+", unbracketed)]:
-        host = candidate.strip("[]").lower()
-        if host.endswith((".local", ".lan", ".home.arpa")):
-            return True
-        try:
-            address = ipaddress.ip_address(host)
-        except ValueError:
-            continue
-        if (address.is_private or address.is_link_local) and not address.is_loopback:
-            return True
-    return False
+    ``esp.local.``, ``TCP:10.0.0.5:23``, ``fe80::1``, ``[fe80::1%25eth0]``, and the inet_aton
+    forms a resolver accepts (``3232235785``, ``0xc0a80109``, ``192.168.265``)."""
+    text = re.sub(r"^[a-z][a-z0-9+.-]*://", "", word, flags=re.I)
+    bracketed = re.findall(r"\[([^\]]+)\]", text)  # an IPv6 literal, a zone id kept
+    authority = text.split("/", 1)[0].rsplit("@", 1)[-1]  # a bare IPv6 address, whole
+    parts = re.split(r"[/:@\s,=]+", re.sub(r"\[[^\]]*\]", " ", text))
+    return any(map(private_name, [*bracketed, authority, *parts]))
+
+
+def private_name(candidate: str) -> bool:
+    host = candidate.strip("[]").lower().rstrip(".").split("%", 1)[0]
+    if host.endswith((".local", ".lan", ".home.arpa")):
+        return True
+    address = host_address(host)
+    if address is None or address.is_loopback or address.is_unspecified:
+        return False
+    if address.version == 4 and address.packed[0] == 0:  # a bare port or count is no host
+        return False
+    return address.is_private or address.is_link_local
+
+
+def host_address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    if not INET_ATON_RE.fullmatch(host):
+        return None
+    try:
+        return ipaddress.ip_address(socket.inet_aton(host))
+    except OSError:
+        return None
 
 
 def irreversible(argv: list[str]) -> str | None:
@@ -178,11 +202,24 @@ def device(argv: list[str]) -> str | None:
         return DEVICE_NOTE
     if head == "dd" and any(w.startswith("of=/dev/") for w in words):
         return DEVICE_NOTE
-    if head in SERIAL_TOOLS and any(SERIAL_RE.search(w) for w in words):
-        return DEVICE_NOTE
+    if head not in NODE_LISTERS and any(map(device_node, words)):
+        return DEVICE_NOTE  # a serial port, a disk or a device socket, whatever the program
     if head in RAW_TOOLS and any(map(private_host, words)):
         return DEVICE_NOTE
     return web_upload(head, words)
+
+
+def device_node(word: str) -> bool:
+    """A serial port, a block device, a USB or HID node, or bash's ``/dev/tcp`` to a device."""
+    if DEVICE_NODE_RE.search(word):
+        return True
+    socket_path = NET_NODE_RE.search(word)
+    return bool(socket_path) and private_host(socket_path.group(1))
+
+
+def redirect_reason(targets: list[str]) -> str | None:
+    """A redirection to a device node: ``cat fw > /dev/ttyUSB0``, ``exec 3<>/dev/tcp/<host>/23``."""
+    return DEVICE_NOTE if any(map(device_node, targets)) else None
 
 
 def pio_targets(words: list[str]) -> bool:
@@ -273,26 +310,38 @@ def sandbox_flags(argv: list[str]) -> str | None:
     if basename(argv[0]) not in ("podman", "docker"):
         return None
     words = argv[1:]
-    verb = next((w for w in words if not w.startswith("-")), "")
-    if verb == "container":
-        words = words[words.index("container") + 1 :]
-        verb = words[0] if words else ""
+    # the first verb word, read past global options and their values (an over-read)
+    verb = next((w for w in words if w in SANDBOX_VERBS), "")
     if verb == "exec" and basename(argv[0]) == "podman":
         return EXEC_NOTE  # its inner command is judged too; the exec itself asks (story 3)
     if verb not in SANDBOX_RUNS:
         return None
-    devices = [w for w in words if w.split("=", 1)[0] == "--device" or w == "keep-groups"]
+    options = list(option_values(words))
+    devices = [f"{n} {v}" for n, v in options if n == "--device" or v.endswith("keep-groups")]
+    devices += [f"{n} {v}" for n, v in options if n in MOUNT_OPTIONS and mount_source(v).startswith("/dev")]
     if devices:
         return SANDBOX_DEVICE_NOTE.format(devices[0][:40])
-    hostile = hostile_flags(words)
+    hostile = hostile_flags(options)
     return HOSTILE_NOTE.format(", ".join(hostile[:3])[:80]) if hostile else None
 
 
-def hostile_flags(words: list[str]) -> list[str]:
-    found = []
+def option_values(words: list[str]):
+    """Each option word with its value: ``--x=v``, ``--x v``, and an attached short value
+    (``-v/:/h``)."""
     for at, word in enumerate(words):
-        name, eq, value = word.partition("=")
-        value = value if eq else (words[at + 1] if at + 1 < len(words) else "")
+        following = words[at + 1] if at + 1 < len(words) else ""
+        if word.startswith("--"):
+            name, eq, value = word.partition("=")
+            yield name, value if eq else following
+        elif word.startswith("-v") and len(word) > 2:
+            yield "-v", word[2:].removeprefix("=")
+        elif word.startswith("-"):
+            yield word, following
+
+
+def hostile_flags(options: list[tuple[str, str]]) -> list[str]:
+    found = []
+    for name, value in options:
         if name in ("--privileged", "--cap-add") or (name in HOST_NAMESPACES and value == "host"):
             found.append(name)
         elif name == "--userns" and (value in ("host", "keep-id") or value.startswith("keep-id:")):
@@ -304,13 +353,19 @@ def hostile_flags(words: list[str]) -> list[str]:
     return found
 
 
-def wide_mount(value: str) -> bool:
-    """A mount of ``/``, the home folder or a socket."""
+def mount_source(value: str) -> str:
+    """A ``-v`` or ``--mount`` value's host side, slashes collapsed (``//`` is ``/``)."""
     source = value.split(":", 1)[0]
     if source.startswith(("type=", "src=", "source=")) or "," in source:
         source = next((p.split("=", 1)[1] for p in value.split(",") if p.startswith(("src=", "source="))), "")
-    home = str(Path.home())
-    return source in ("/", "~", "$HOME", home, home + "/") or source.endswith(".sock") or "/run/" in source
+    source = re.sub(r"/+", "/", source)
+    return source.rstrip("/") or source
+
+
+def wide_mount(value: str) -> bool:
+    """A mount of ``/``, the home folder or a socket."""
+    source, home = mount_source(value), str(Path.home())
+    return source in ("/", "~", "$HOME", home) or source.endswith(".sock") or "/run/" in source
 
 
 def via_exec(origin: str) -> tuple[str, str] | None:

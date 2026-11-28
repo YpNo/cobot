@@ -7113,6 +7113,10 @@ def judge_bash(
             asks.append(verdict)
         if outranks(verdict, best):
             best = verdict
+    node = reverse.redirect_reason([show(path, holes) for path in reached.paths])  # cobot-reverse
+    if node:
+        asks.append(Verdict(ASK, None, node))
+        best = asks[-1] if outranks(asks[-1], best) else best
     sourcing = shell_start_variable(command)
     if sourcing.decision == ASK:
         asks.append(sourcing)

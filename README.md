@@ -37,12 +37,12 @@ careful colleague would bring:
   each session starts where the last one stopped.
 - **A rules gate.** Every shell command, file edit and MCP call passes `never`, `ask` and
   `allow` rules: force pushes, publishing and forge deletions never run on their own, and each
-  `terraform apply` asks you. Account and settings changes ask, credential printers and state
-  surgery are denied, and files are written with the host's edit tools, whose diff you see, not
+  `terraform apply` asks you. Account and settings changes ask, credential printers ask or are
+  refused, state surgery is refused, and files are written with the host's edit tools, whose diff you see, not
   through the shell. For a lab, you can grant the main thread one kind of write (gcloud,
   kubectl, helm) on one project or context for the session.
 - **Experts on call.** GitHub Actions, GitLab CI, Gitea, CI/CD, containers, Google Cloud,
-  Kubernetes, service mesh, UI and API experts; the audits read your files and change nothing.
+  Kubernetes, service mesh, UI, API, Home Assistant and reverse-engineering experts; the audits read your files and change nothing.
 
 cobot is a plugin. It runs inside one of two supported hosts, from the same checkout:
 
@@ -75,8 +75,8 @@ flowchart LR
 - **Skills and agents.** Workflow skills (onboard, spec, build, wrap, ship, …), knowledge skills
   per language and domain, and eleven agents: a challenger, a read-only consultant, learner,
   security auditor and debug investigator, and six builders.
-- **The tools behind them.** `cobot-memory`, `cobot-rules`, `cobot-env`, `cobot-deps` and
-  `cobot-session` in `plugins/cobot/bin/`: Python standard library only, tested, called by the
+- **The tools behind them.** `cobot-memory`, `cobot-rules`, `cobot-env`, `cobot-deps`,
+  `cobot-session` and `cobot-usage` in `plugins/cobot/bin/`: Python standard library only, tested, called by the
   hooks and skills.
 
 Small requests are done directly. Bigger ones go spec → build → wrap, one pull request each.
@@ -170,18 +170,18 @@ The commands you type, shown as Claude Code names them (under agy, drop `cobot:`
 
 | Command | What it does |
 |---|---|
-| `/cobot:onboard [what a new project is for]` | first contact with a repository: trust, where things run, verified commands, memory |
+| `/cobot:onboard [--foreign] [what a new project is for]` | first contact with a repository: trust, where things run, verified commands, memory |
 | `/cobot:spec <what>` | writes the spec and has it challenged |
 | `/cobot:build <spec>` | builds the spec task by task, with proof |
-| `/cobot:wrap` | full checks, reviews, journal; ready for a pull request |
+| `/cobot:wrap [spec slug]` | full checks, reviews, journal; ready for a pull request |
 | `/cobot:debug <symptom>` | diagnoses an unknown cause with read-only investigators; prints the remedy, never runs it |
 | `/cobot:reverse <device or file, question>` | studies a device you operate: files first, a sandbox for target code, the device last; prints irreversible steps for you |
 | `/cobot:rules show \| check "<cmd>" \| explain "<cmd>" \| sync` | shows the rules and what the gate would do with a command; `sync` prints a Claude Code settings block for you to apply |
-| `/cobot:learn <topic>` | researches a topic from primary sources into dated knowledge |
-| `/cobot:ship` | writes the CI/CD pipeline from your verified commands |
-| `/cobot:contribute` | prepares a pull request to someone else's project, under their rules |
-| `/cobot:security-sweep` | audits the whole repository, read-only |
-| `/cobot:consult [domain]` | expert audits in parallel: `gha`, `gitlab-ci`, `containers`, `gcp`, `kubernetes`, `service-mesh`, `ui`, `api`, `homeassistant`; with no domain, every one found here |
+| `/cobot:learn <skill or topic> [question]` | researches a topic from primary sources into dated knowledge |
+| `/cobot:ship [ci \| release \| image \| all]` | writes the CI/CD pipeline from your verified commands |
+| `/cobot:contribute [spec slug or branch]` | prepares a pull request to someone else's project, under their rules |
+| `/cobot:security-sweep [path or subsystem]` | audits the whole repository, read-only |
+| `/cobot:consult [domain ...] [path ...]` | expert audits in parallel: `gha`, `gitlab-ci`, `containers`, `gcp`, `kubernetes`, `service-mesh`, `ui`, `api`, `homeassistant`; with no domain, every one found here |
 
 Language skills, experts and builders load on their own when your files need them.
 
@@ -225,7 +225,7 @@ graded against expected behaviour) are in [docs/development.md](docs/development
 
 ## CI/CD
 
-`ci.yml` runs every check on each push and pull request behind one required check, `ci-ok`; the
+`ci.yml` runs every check on each pull request and each push to `main`, behind one required check, `ci-ok`; the
 evals run on manual dispatch. A `vX.Y.Z` tag runs `release.yml`, which publishes the GitHub
 release from this changelog. `knowledge-refresh.yml` opens a weekly pull request that refreshes
 the stalest knowledge. Details: [docs/development.md](docs/development.md#cicd).

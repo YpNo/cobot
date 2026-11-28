@@ -64,12 +64,16 @@ cobot/
       build/        SKILL.md                                           task loop, lanes, focused tests
       wrap/         SKILL.md                                           converge, full suite, reviews, journal
       rules/        SKILL.md                                           /cobot:rules show|check|explain|sync
-      lang-rust/ lang-go/ lang-python/ lang-typescript/ lang-terraform/ lang-fallback/
+      lang-rust/ lang-go/ lang-python/ lang-typescript/ lang-terraform/ lang-shell/ lang-fallback/
+      fw-react/ fw-next/ fw-vue/
                     SKILL.md (+ refs)                                  paths-gated, not user-invocable
-      expert-gha/ expert-containers/ expert-cicd/ expert-gitlab-ci/ expert-ui/
-      expert-gcp/ expert-kubernetes/ expert-service-mesh/  SKILL.md (+ refs)   idiom, paths-gated inline
+      expert-gha/ expert-containers/ expert-cicd/ expert-gitlab-ci/ expert-gitea/ expert-ui/ expert-api/
+      expert-gcp/ expert-kubernetes/ expert-service-mesh/ expert-homeassistant/ expert-reverse/
+                    SKILL.md (+ refs)                                  idiom, paths-gated inline
       consult/  SKILL.md (router: one cobot:consultant per domain, in one message)
                 domains/gha.md containers.md gitlab-ci.md ui.md gcp.md kubernetes.md service-mesh.md
+                api.md homeassistant.md
+      reverse/      SKILL.md (lead) + template.md                      host before device, four gated layers (decision 38)
       ship/ contribute/ (+ templates/UPSTREAM.md)                       main-thread delivery skills (R1.1 slice 2)
       security-sweep/ SKILL.md (router) + references/procedure.md + <pack>.md + templates/   one cobot:auditor per unit
       debug/        SKILL.md (lead) + template.md + references/routing.md   one cobot:investigator per hypothesis (decision 35)
@@ -83,16 +87,15 @@ cobot/
     hooks/grant.sh                         grant shim: `posttool` or `sessionend`, always exit 0
     hooks/session.sh protocol.md           SessionStart shim and the ≤ 3.4k-char orchestrator protocol
     hooks/gate.sh                          5-line POSIX shim: no python3 → exit 2; exec python3 -I … || exit 2
-    bin/cobot-rules  bin/cobot-memory  bin/cobot-session  bin/cobot-deps          Python 3 stdlib, no deps
+    bin/cobot-rules  bin/cobot-memory  bin/cobot-session  bin/cobot-deps  bin/cobot-env  bin/cobot-usage
+                                           Python 3 stdlib, no deps
     bin/_cobot_common.py _cobot_make.py _cobot_knowledge.py _cobot_deps.py _cobot_secrets.py
                                            (cobot-memory: brief · learn [--promote] · knowledge · compact · risks · check)
-    rules/default.rules
-    settings/permissions.example.json      the hard-wall block the owner installs via `rules sync`
-    .mcp.json                              context7
-    evals/<8 cases>/prompt.md + graders/   (foreign-onboard, actions-pinning: R2)
-    (R2: workflows/deep-review.js; a SubagentStop report check was dropped, decision 32)
+    rules/default.rules                    `cobot-rules sync` renders the hard-wall block into permissions.deny
+    evals/<case>/prompt.md + graders/      (evals-blocked/ holds the cases waiting on upstream)
+    (workflows/deep-review.js not shipped; a SubagentStop report check was dropped, decision 32)
   tests/  (pytest for bin/, fixtures for hooks)
-  install.sh                               --dev | --project | --user | --check | --uninstall (§14, ADR-0003)
+  install.sh                               --dev | --project | --local | --refresh | --user | --check | --uninstall | --agy [--source] (§14, ADR-0003, ADR-0007)
   .github/workflows/ci.yml release.yml knowledge-refresh.yml
   README.md CHANGELOG.md LICENSE docs/
 ```
@@ -444,7 +447,7 @@ condense what carries a decision. A saving that forces a second run is a loss.
 | routing | §9; haiku for extraction, sonnet for builders and consults, the owner's model only where judgment decides | per-call aliases; routing changes need `cobot-usage` evidence |
 | focused then full | build runs the commands the impact map names; the full set runs once, at wrap | the verified stamp requires the full run |
 | short hooks | gate reason ≤ 200 chars; SessionStart brief trimmed by priority (rules, CONTEXT head, journal, findings) | 10k hard cap |
-| listing budget | all agent descriptions ≤ 650 tokens (600 until decision 35), measured with `claude plugin details cobot` in CI after the runner installs the checkout as a path marketplace | fails the build when exceeded |
+| listing budget | all agent descriptions ≤ 650 tokens (600 until decision 35), estimated by `scripts/check-plugin.py` (name and description characters ÷ 4) in CI | fails the build when exceeded |
 | compaction | journal compaction and knowledge consolidation on haiku | only when thresholds are crossed |
 | measurement | `claude plugin details` (projected cost); `cobot-usage` (R2, shipped) reads the local transcripts one request at a time and reports tokens per session, model and agent type, plus Skill and Agent call counts (token attribution per skill is not computable from a tool-use row); Claude Code's `/usage` covers the live session | the only basis for changing a route or a cap |
 
@@ -459,7 +462,7 @@ findings, anything quoted into a spec, journal, finding or knowledge entry.
 | builder lanes on a large change with disjoint file sets | Agent calls with `isolation: worktree` | ≤ 3 lanes; orchestrator integrates |
 | review fan-out at wrap | `/code-review` ∥ `/security-review` ∥ consults | read-only, shared tree |
 | onboarding a large foreign repo | consultants per subsystem | haiku |
-| deep review or audit on demand (R2) | shipped `workflows/deep-review.js` (find → adversarial verify, `agentType` = plugin agents) | **owner opt-in per run**; never the orchestrator's default path; shipped only once R1 evals show where it pays |
+| deep review or audit on demand (R2) | `workflows/deep-review.js`, not shipped (find → adversarial verify, `agentType` = plugin agents) | **owner opt-in per run**; never the orchestrator's default path; shipped only once R1 evals show where it pays |
 | independent work streams | sessions / worktrees | the owner's tool; the cobot proposes, the owner starts |
 
 Never parallel: tiny and small, anything needing the owner's answers, anything writing the same files.
@@ -529,7 +532,7 @@ to switch. Until then nothing in the cobot writes to `~/.claude/CLAUDE.md`, `~/.
 | dev | `claude --plugin-dir <repo>/plugins/cobot` (alias `claude-cobot` from `install.sh --dev`) | nothing; session only | building and evals on this machine |
 | project | `claude plugin marketplace add YpNo/cobot` (or the local path), then `claude plugin install cobot@cobot --scope project`; `--scope local` in a foreign repo | `.claude/settings.json` (or `.local`) of that repo | dogfood in chosen repositories |
 | user | same with `--scope user` | `~/.claude/settings.json` `enabledPlugins` | the switch only |
-| check / uninstall | `install.sh --check` lists legacy links, name overlaps and which scope is active; `--uninstall` reverses project and user | — | before and after the switch |
+| check / uninstall | `install.sh --check` lists legacy links, name overlaps and which scope is active; `--uninstall` reverses project, local and user | — | before and after the switch |
 
 Coexistence rules: every skill and agent is namespaced (`/cobot:*`, `cobot:*`) and shares no
 name with the legacy set; the SessionStart protocol states in one line that, when the cobot is

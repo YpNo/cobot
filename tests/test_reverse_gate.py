@@ -229,6 +229,24 @@ SANDBOX_ASK = [
     "virt-install --name x",
     "vagrant up",
     "docker run i",
+    # bypass review (fix D): restart, attach, pods, compose, docker's container forms, buildah's
+    # global options, other runtimes and root-filesystem launchers
+    "podman restart c",
+    "podman container restart c",
+    "podman attach c",
+    "podman pod start p",
+    "podman compose up",
+    "podman-compose up",
+    "docker container run i",
+    "docker compose up",
+    "docker compose run x sh",
+    "buildah --storage-driver vfs run c sh",
+    "nerdctl run i",
+    "systemd-nspawn -D squashfs-root",
+    "proot -r squashfs-root /bin/sh",
+    "runc run x",
+    "crun run x",
+    "podman run --rootfs squashfs-root sh",
 ]
 INTERCEPT_ASK = [
     "tshark -i eth0",

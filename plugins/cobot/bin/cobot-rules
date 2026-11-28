@@ -400,6 +400,15 @@ GLOBAL_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         ),
         frozenset({"-r", "--remote", "--syslog", "--transient-store"}),
     ),
+    # buildah(1) global options, docs.podman.io/buildah, read 2026-11-28 (bypass review)
+    "buildah": (
+        frozenset(
+            "--cgroup-manager --log-level --registries-conf --registries-conf-dir --root --runroot "
+            "--short-name-alias-conf --storage-driver --storage-opt --userns-gid-map "
+            "--userns-uid-map".split()
+        ),
+        frozenset({"--debug"}),
+    ),
     # cargo --help 1.99.0, read 2026-11-13; a leading ``+<toolchain>`` is rustup's proxy selector
     "cargo": (
         frozenset({"--color", "-C", "--config", "-Z", "--explain"}),

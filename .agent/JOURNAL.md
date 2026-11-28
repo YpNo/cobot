@@ -682,3 +682,11 @@ Proof: each finding an ask row, reads inside a root and programs outside one sil
 Open: order and subshells of cd are not read (an over-read, stricter only).
 Next: fix D, sandbox spellings.
 verified: tree 6f86c789ab6542da6709ca651f9bb9dc184f9450 · tests/test_reverse_gate.py, tests/test_cobot_rules.py, tests/test_gate_f57.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix D: every container and root-filesystem spelling asks
+Changed: default.rules asks podman restart, attach (both container forms), pod start and restart, podman compose, podman-compose, docker container run and create, docker compose up and run, nerdctl, systemd-nspawn, proot, runc and crun; buildah's global options (buildah(1)) join GLOBAL_OPTIONS so buildah --storage-driver vfs run meets its row.
+Why: bypass review 2026-11-28, MAJOR: these started or entered a container with no decision, against the trust table's every podman and VM spelling.
+Proof: each spelling an ask row in tests/test_reverse_gate.py (podman ps, buildah images, docker compose ps stay silent by dry run); the file passes.
+Open: none for this class.
+Next: fix E, the reverse record patterns.
+verified: tree f2fa376ccc42e88822894fc2740ae17ff052da51 · tests/test_reverse_gate.py

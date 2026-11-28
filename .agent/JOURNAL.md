@@ -776,3 +776,10 @@ Proof: cobot-memory learn --dry-run then learn and learn --promote --in-place --
 Open: F-75, two security-sweep checks (AX Task spec.debug: true; an exposed ax-server Service), owner-approved for their own spec and PR. Substrate threat-model.md and extensibility.md unread. Re-check the AX version lines when v0.4.0 final ships.
 Next: the owner's go for the push and the PR, then spec sweep-ax-checks.
 verified: tree 495bf05c9190f16288f78bc359c437f9fd0a092e · cobot-memory learn and promote, check-plugin, ruff, markdownlint, pytest -k learn/knowledge/skill (check-plugin and ruff re-run after the rebase on 9bfeb1d)
+
+## 2026-11-28 — release 0.4.0 cut
+Changed: version 0.4.0 in both plugin manifests and the marketplace; CHANGELOG ## [0.4.0] - 2026-11-28 with a summary, and the AX and Agent Substrate knowledge entry PR 90 left out; README clones v0.4.0.
+Why: the owner: 'Prepare the 0.4.0 release meanwhile', then 'Push and open the release PR'. 0.4.0 holds decisions 30 to 38 and every gate PR since 0.3.0, through F-73.
+Proof: the release workflow's checks run locally (three versions agree, the heading exists, notes 477 lines); claude plugin validate --strict on the plugin and the marketplace (2.1.326); check-plugin, sync-agents, markdownlint clean; pytest -k version/manifest/marketplace/plugin 48 passed. CI eval run 46169945298 (debug-routes-by-evidence, 2.1.331, main deb733e) passed.
+Open: the full suite with coverage was still running at commit time; the reverse-* CI eval run 46170320106 was running. Currency gaps reported, not fixed: Claude Code 2.1.332 (CI pins 2.1.331), markdownlint-cli2-action v25.1.0 (v25.0.0), zizmor-action v0.9.2 (v0.8.1). Tag and GitHub release only on the owner's yes.
+verified: tree 093c66a26c6ad017dc60b404ce7ac0b34a5ac66c · release checks, plugin validate --strict x2, check-plugin, sync-agents, markdownlint, focused pytest

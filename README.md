@@ -103,7 +103,7 @@ Read further:
 Clone cobot once, at a release tag:
 
 ```bash
-git clone --branch v0.3.0 https://github.com/YpNo/cobot.git
+git clone --branch v0.4.0 https://github.com/YpNo/cobot.git
 ```
 
 **Claude Code**, in the repository you work on:

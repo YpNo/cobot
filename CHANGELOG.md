@@ -239,6 +239,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- **Reverse engineering is gated layer by layer (decision 38).**
+  - The investigator inspects firmware, binaries and recordings silently with `strings`, `xxd`,
+    `readelf`, `objdump`, `nm`, `rz-bin`, `binwalk`, `tshark -r` and `sigrok-cli -i`, each under
+    an allowlist of options; anything outside it asks. The consultant and the auditor keep
+    asking for all of them, and the new readers are refused Home Assistant's secrets files.
+  - Emulators, extractors, every podman and VM spelling, live captures and scans ask. A program
+    under a capture, backup or extraction folder asks with no allow to answer it, and a sandbox
+    run's ask names the flag that weakens it.
+  - Every device write asks in every spelling (`python -m esptool`, `pipx run`, `uvx`, serial
+    ports, uploads to a private address), and no session grant covers one. eFuse burns,
+    `espsecure`, `esptool write_mem` and bootloader locks are refused: the lead prints them for
+    your own terminal.
+  - A probe's `WebFetch` asks, so decoded plaintext cannot leave unasked; a reverse record that
+    would hold a credential is refused at write time; a probe report's `Grade:` or `Acted:` line
+    no longer passes as proof.
 - **Newlines are read as bash reads them (F-64, raised to HIGH).** An escaped backslash before a
   newline hid the next line from the `never` rows (`echo a\\<newline>rm -rf /` had no decision).
   It is refused now. A quoted newline stays in its word, so an awk comment no longer swallows the

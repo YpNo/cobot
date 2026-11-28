@@ -568,12 +568,57 @@ one unless a pathspec excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*'`), or
 URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
 consult's procedure carries the rule there.
 
+## Reverse engineering
+
+`/cobot:reverse` works in four layers (decision 38, R-10). The gate holds each one:
+
+- **Inspect**, silent for `cobot:investigator` only (`@investigator` rows): `strings`, `xxd`,
+  `hexdump`, `od`, `readelf`, `objdump`, `nm`, `rz-bin`, `rz-hash`, `binwalk`, `tshark` and
+  `sigrok-cli`, each under an allowlist of options (`_cobot_inspect.py`). An option outside it
+  asks: an abbreviation, a cluster with an unknown letter, a `@file`, `xxd -r` or a second `xxd`
+  operand, an `rz-bin` URI (`http://`, `gdb://`), `binwalk -e|-M|-c|-d`, `tshark` without `-r`
+  or with `-X`, `-o`, `-C`, `-w`, `-N` or `-z`, `sigrok-cli` without `-i` or with `-d`,
+  `--scan`, `-o` or `--config`. `rizin` (a command language) always asks. The consultant and the
+  auditor keep asking for all of them, and these readers are refused Home Assistant's
+  `secrets.yaml` and `.storage/` as `cat` is.
+- **Run**, asked: `qemu-*`, `frida*`, `analyzeHeadless`, `unblob`, `binwalk`, every podman
+  spelling that starts or enters a container (`podman run|create|start|exec`, the `container`
+  forms, `kube play`, `machine ssh`, `network create`, after any global option), `buildah run`,
+  `virsh`, `virt-install` and `vagrant`; `gdb`, `gdbserver` and `frida` were already opaque. A
+  program, a script (`sh <path>`) or a `chmod +x` under a capture or backup folder, or inside an
+  extraction (`squashfs-root/`, `*.extracted/`, `extractions/`, `*_extract/`), asks, and no allow
+  answers it. A sandbox run's ask names what weakens it: `--privileged`, `--cap-add`, a host
+  namespace, `--userns=host|keep-id`, `label=disable` or `seccomp=unconfined`, a mount of `/`,
+  the home folder or a socket. `QEMU_*`, `WIRESHARK_*`, `RZ_*` and `SIGROKDECODE_DIR` set in a
+  command ask.
+- **Intercept**, asked: `tshark` (a recording too, on the main thread), `dumpcap`, `tcpdump`,
+  `mitmproxy`, `mitmdump`, `mitmweb`, `nmap` and `sigrok-cli`.
+- **Device**, asked on every form, with no allow and no grant kind (decision 34 unchanged):
+  `esptool` (`esptool.py`, `python* -m esptool`, `pipx run`, `uvx`), `adb` but `devices` and
+  `version`, `fastboot`, `flashrom`, `dfu-util`, `avrdude`, `openocd`, `st-flash`, `pyocd`,
+  `probe-rs`, `stm32flash`, `minipro`, `mosquitto_pub`, `pio -t upload|program`,
+  `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
+  `esphome upload|run`, `dd of=/dev/*`, `picocom`, `minicom`, `screen`, `stty`, `cu` and `tio`
+  on `/dev/tty*`, `nc`, `telnet` and `socat` to a private or `.local` host, `curl` and `wget`
+  sending a body, a file or a writing method to one, and `--device` or `keep-groups` on a
+  sandbox run.
+- **Irreversible**, refused in every scope: `espefuse` but `summary` and `dump`, `espsecure`,
+  `esptool write_mem`, `fastboot oem lock` and `flashing lock`, `idf.py efuse-*` writes. The
+  lead prints them with their declaration for your own terminal.
+
+`WebFetch` is governed by `WebFetch(<url glob>)` rows only; the default asks for
+`cobot:investigator` (`ask WebFetch(*) @investigator`), so a probe holding decoded plaintext
+cannot send it out unasked. Your main thread's fetches stay ungoverned. A write under
+`.agent/reverse/` whose text holds a credential is refused at write time with the reverse
+patterns (key-named values at any length, HTTP Basic, cookies, Wi-Fi passphrases);
+`<redacted>` passes.
+
 ## Cloud read lists
 
 The security sweep's `cobot:auditor` and the debug path's `cobot:investigator` read with the
 consultant's list: every `@consultant` row applies to them, and to no other agent name (an agent
-of your own called `auditor` or `investigator` keeps no scope). A session grant never reaches
-them.
+of your own called `auditor` or `investigator` keeps no scope). The investigator alone also gets
+the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them.
 
 For the read-only agents (consultant, learner, auditor, investigator), `gcloud … list|describe`,
 `kubectl get|describe|logs|diff`, `helm template|lint`, `kustomize build`, `kubeconform` and

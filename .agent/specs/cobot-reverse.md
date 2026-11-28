@@ -297,4 +297,23 @@ decision 38 re-checked at the rebase. No question for the owner.
 
 ## Converge
 
-pending
+Phase 1 (T01–T05) built 2026-11-24; phase 2 (T06–T10) built 2026-11-28 on main 2c98226, after
+PRs 86 and 87. Decision 38 was still free at the rebase.
+
+- T06: `_cobot_inspect.py` holds one allowlist per inspect tool (flags from binutils 2.44 and
+  util-linux `--help`, rizin's man pages, binwalk 3's `cliparser.rs`, tshark(1) 4.6 and
+  sigrok-cli(1) 0.7.2). `tshark -z` is left out, because its full list was not read. Rows are
+  written `tool *`, so `nm` never covers `nmap`.
+- T07: the device, irreversible, target-code and hostile-flag checks are code
+  (`_cobot_reverse.py`), and no allow answers them. Run, sandbox and intercept tools are ask rows.
+  Built on F-63: `gdb`, `gdbserver` and `frida` were already opaque. `podman exec` asks through
+  its runner chain. `QEMU_` joins F-65's prefixes.
+- T08: the report lines, the regex, `ask WebFetch(*) @investigator` with the hook matcher, and
+  the record-secret deny over `("debug", "reverse")`.
+- T09: two evals. Their fixtures run clean, and the grader checks pass. The paid local run did
+  not happen: this session has no network. It is left to CI `-f cases=reverse-*` on the PR.
+- T10: configuration's *Reverse engineering* section, decision 38's gate column, the README
+  residual, CHANGELOG Security.
+
+Unverified: `podman network create --internal` egress under rootless netavark (the row asks
+either way); the binwalk 3 flags against a `--help` run.

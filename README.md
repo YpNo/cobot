@@ -238,6 +238,10 @@ the stalest knowledge. Details: [docs/development.md](docs/development.md#cicd).
 - cobot never edits your host's settings. `/cobot:rules sync` prints the Claude Code
   settings block for you to apply.
 - The memory of a repository you don't trust is never loaded into the session.
+- A reverse study's limits: a probe's transcript holds what it decoded (the Read and Grep tools
+  are not gated), the record check is a pattern list and not a scanner, `git add .` is not
+  gated (run `cobot-memory reverse check` first), and a hostile file can still exploit a parser
+  bug in an inspect tool: inspect a target of unknown origin inside the sandbox.
 - The gate matches commands and patterns: it stops honest and careless mistakes, not a
   determined attacker. Its model and limits: [docs/architecture.md](docs/architecture.md#security-model).
 

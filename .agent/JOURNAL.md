@@ -650,3 +650,11 @@ Proof: tests/test_eval_graders.py -k reverse passes (patterns compile, fixtures 
 Open: no local paid eval run (no network in this session): CI -f cases=reverse-* on the PR is the first.
 Next: T10, the phase 2 docs.
 verified: tree 456601c32b8f6e800ddd31fcc358ac4a0172167e · eval grader checks, fixtures in empty folders, shellcheck
+
+## 2026-11-28 — cobot-reverse T10: the phase 2 docs
+Changed: docs/configuration.md gains a Reverse engineering section (the four layers as gated, the WebFetch rows, the reverse record deny) and the cloud read lists name the @investigator rows; decision 38's enforcement column names what phase 2 built; README Security states the study's residual (probe transcripts, a pattern list, git add ., parser bugs); CHANGELOG Security entry; the spec's Converge section records T06–T10 and what stays unverified.
+Why: spec cobot-reverse T10; the branch is complete.
+Proof: markdownlint-cli2 0.24.2 0 issues over 154 files; check-plugin ok; the full suite with coverage (98.37 %) ran on the T08 code.
+Open: podman network create --internal egress under rootless netavark, binwalk 3 flags against a --help run, the paid evals (CI on the PR).
+Next: the owner's go for the push and the PR.
+verified: tree 456601c32b8f6e800ddd31fcc358ac4a0172167e · markdownlint, check-plugin, full suite with coverage

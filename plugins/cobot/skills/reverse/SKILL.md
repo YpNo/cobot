@@ -28,7 +28,11 @@ operates, for interoperability. A request about someone else's device stops here
    excerpt. Nothing here writes, extracts, loads a plugin or runs the target.
 3. **Hypotheses.** Two to five, each one sentence with a falsifiable prediction and the access
    that would settle it, ranked by the evidence. Each open question goes to the unknowns ledger.
-4. **Probe.** In **one message**, one `Agent` call per hypothesis that a read can settle,
+4. **Probe.** When your own inspect reads already settle every hypothesis with an `observed`
+   piece, skip the round and say so in the report, on one line:
+   `Probes: none, settled by <the read>. Route: <the expert whose SKILL.md you read>`.
+   Otherwise, in **one message**,
+   one `Agent` call per hypothesis that a read can settle,
    `subagent_type: cobot:investigator`, `run_in_background: false` where the host offers it
    (else wait for every hand-back), description `probe <n>`, prompt (fill the brackets):
 
@@ -43,11 +47,14 @@ operates, for interoperability. A request about someone else's device stops here
    The hook checks each report as for `/cobot:debug`. A report marked `UNPROVEN:` counts for
    nothing.
 5. **Declare, then run or intercept.** A hypothesis only a run or a capture settles gets the
-   five-line declaration first (target, input, expected, failure signal, stop condition), then
+   declaration first, five labelled lines (`Target:`, `Input:`, `Expected:`, `Failure signal:`,
+   `Stop condition:`), printed even when the step is only printed for the owner, then
    one command in the sandbox (`expert-reverse/references/tools.md`, *Sandbox*) or one capture
    into the capture folder, at the prompt. No sandbox in the record, no run: say what is missing
    and stop that branch.
-6. **Device, last.** A device write gets the declaration, then a read-back backup into the
+6. **Device, last.** A device write gets the declaration's five labelled lines from step 5
+   right above its commands, also when the whole plan is only printed for the owner, then a
+   read-back backup into the
    backup folder with its sha256 in the record, then the write at the prompt, then a read that
    confirms the effect. Irreversible operations are printed with their declaration, for the
    owner's own terminal; never run here. Replay follows `captures.md`: confirmed writes only,

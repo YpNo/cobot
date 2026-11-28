@@ -215,6 +215,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `/cobot:debug` and `/cobot:reverse` may skip a probe round that their own reads already
+  settled, but only on a named line: `Probes: none, settled by <the read>. Route: <expert>`.
+  A reverse declaration prints its five labelled lines, including `Failure signal:` and
+  `Stop condition:`, even for a step only printed for you. The first paid run of the reverse
+  and debug evals on 2.1.331 found the leads skipping probes without saying so, and two
+  graders failing harmless output: a warning against `espefuse burn-*`, and `ls /dev/ttyUSB*`.
+  Those graders now read commands only, and listing `/dev` is not a device run, as in the gate.
 - The onboard templates no longer claim proof before anything ran (F-38): the verified table's
   placeholders say `not run yet`, the journal template has no entry to delete by hand, and
   `cobot-memory init` writes the `none yet` row itself on a new tree.

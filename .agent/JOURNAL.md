@@ -618,3 +618,11 @@ Proof: full suite exit 0, coverage 98.32% (fail-under 85); markdownlint-cli2 0.2
 Open: phase 2 (T06–T10) waits for the F-63..F-65 gate PR; the branch does not merge before it.
 Next: rebase on the merged gate PR, then T06.
 verified: tree 12d7ef272ed7739cf6f29e7c35db324ef080ed7d · full suite with coverage, lint, check-plugin
+
+## 2026-11-28 — cobot-reverse T06: the inspect layer for the investigator
+Changed: plugins/cobot/bin/_cobot_inspect.py (new: an allowlist per inspect tool — strings, xxd, hexdump, od, readelf, objdump, nm, rz-bin, rz-hash, binwalk, tshark, sigrok-cli; unknown options, abbreviations, response files, a second xxd operand and rz-bin URIs refused; tshark needs -r, sigrok-cli needs -i); READ_GUARDS takes one guard per tool; SCOPE_ALIASES maps an agent to its scopes, and @investigator (ALIAS_ONLY_SCOPES) matches cobot:investigator only; twelve allow rows @investigator in default.rules, written 'tool *' so nm never covers nmap; _cobot_secrets' TEXT_READERS gain the inspect readers; tests/test_reverse_gate.py (new), the investigator's corpus test is now the consultant's decisions plus the inspect tools.
+Why: spec cobot-reverse T06 (story 4, decision 36's refusal kept); rebased on main 2c98226 (PRs 86, 87) first, decision 38 still free.
+Proof: binutils 2.44 and util-linux flags checked against the installed --help; rz-bin and rz-hash man pages (rizin dev), binwalk 3 cliparser.rs, tshark(1) 4.6 and sigrok-cli(1) 0.7.2 read upstream 2026-11-28; dry runs as investigator, consultant and main thread; tests/test_reverse_gate.py, test_investigator.py, test_secret_reads_gate.py, test_cobot_rules.py and the gate differential pass; ruff clean.
+Open: tshark -z left out (its full list unread); binwalk 3 flags from source, not a --help run; no inspect tool beyond binutils installed locally.
+Next: T07, the run, intercept, device and irreversible rows.
+verified: tree 7c9f23f59d9b4d51fec59aaf9d22fdf6cd5da770 · inspect dry runs, focused gate tests, ruff

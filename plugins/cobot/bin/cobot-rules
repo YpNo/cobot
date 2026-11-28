@@ -57,6 +57,7 @@ except ModuleNotFoundError:  # pragma: no cover - older interpreters: mise tasks
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I drops the script dir
 import _cobot_agy as agy  # noqa: E402
 import _cobot_inline as inline  # noqa: E402
+import _cobot_inspect as inspect  # noqa: E402
 import _cobot_make  # noqa: E402
 import _cobot_nested as nested  # noqa: E402
 import _cobot_secrets as secrets  # noqa: E402
@@ -1369,6 +1370,8 @@ READ_GUARDS: dict[str, Guard] = {
     "helm template": Guard(long=_words("output-dir dependency-update")),  # helm.sh docs
     "kubeconform": Guard(single=_words("cache")),  # yannh/kubeconform README
     "curl": Guard(check=curl_unsafe),  # curl 8.14.1
+    # spec cobot-reverse, T06: the investigator's inspect rows, an allowlist each (_cobot_inspect)
+    **{name: Guard(check=inspect.check_for(name), why=inspect.WHY) for name in inspect.ALLOWLISTS},
 }
 
 
@@ -3455,18 +3458,23 @@ def candidates(tokens: list[str]) -> list[str]:
     return [written, *middle, last] if middle or written != last else [written]
 
 
-# one read list, three agents (specs security-auditor and debug-path)
-SCOPE_ALIASES = {"cobot:auditor": "consultant", "cobot:investigator": "consultant"}
+# one read list, three agents (specs security-auditor and debug-path); the investigator alone
+# also gets the inspect rows of ``@investigator`` (spec cobot-reverse, T06)
+SCOPE_ALIASES = {"cobot:auditor": ("consultant",), "cobot:investigator": ("consultant", "investigator")}
+ALIAS_ONLY_SCOPES = frozenset({"investigator"})  # reached through SCOPE_ALIASES and nothing else
 
 
 def agent_matches(scope: str, agent: str | None) -> bool:
     """``@consultant`` matches ``consultant`` and ``cobot:consultant``, and ``cobot:auditor`` and
     ``cobot:investigator`` (the hook's namespaced names only: a user's own agent called
-    ``auditor`` or ``investigator`` keeps no scope)."""
+    ``auditor`` or ``investigator`` keeps no scope). ``@investigator`` matches
+    ``cobot:investigator`` only."""
     if not agent:
         return False
     if agent in SCOPE_ALIASES:
-        return scope.split(":")[-1] == SCOPE_ALIASES[agent]
+        return scope.split(":")[-1] in SCOPE_ALIASES[agent]
+    if scope.split(":")[-1] in ALIAS_ONLY_SCOPES:
+        return False
     return scope in (agent, agent.split(":")[-1]) or agent in (scope, scope.split(":")[-1])
 
 

@@ -57,10 +57,14 @@ def test_investigator_forgeCredentialPrinters_neverSilent(rules, command):
 
 
 def test_investigator_sameDecisionsAsTheConsultant_overTheCorpus(rules):
+    """The consultant's decisions plus the inspect rows (spec cobot-reverse, T06): a command may
+    differ only when its program is one of the investigator's inspect tools."""
+    inspect_tools = rules.inspect.INSPECT_READERS
     differ = [
         command
         for command in corpus_commands()
         if decide(rules, command).decision != decide(rules, command, "cobot:consultant").decision
+        and command.split()[0] not in inspect_tools
     ]
     assert not differ, differ
 

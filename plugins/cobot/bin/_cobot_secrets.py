@@ -17,6 +17,7 @@ from pathlib import Path
 
 import _cobot_shell as shell
 from _cobot_common import git
+from _cobot_inspect import INSPECT_READERS
 
 SECRET_FILE_NAMES = frozenset({"secrets.yaml"})
 SECRET_FOLDERS = frozenset({".storage"})
@@ -24,7 +25,8 @@ SECRET_NAMES = SECRET_FILE_NAMES | SECRET_FOLDERS
 WALK_LIMIT = 20_000  # entries walked per command; past it the tree counts as holding both
 SKIPPED_DIRS = frozenset({".git"})
 
-TEXT_READERS = frozenset("cat head tail less more sort uniq diff cut".split())
+# the investigator's inspect tools read what they name too (spec cobot-reverse, T06)
+TEXT_READERS = frozenset("cat head tail less more sort uniq diff cut".split()) | INSPECT_READERS
 PATTERN_READERS = frozenset("grep egrep fgrep rg jq yq awk".split())  # first operand: a pattern
 GREPS = frozenset({"grep", "egrep", "fgrep"})
 PATTERN_OPTIONS = frozenset({"-e", "--regexp", "-f", "--file", "--from-file"})

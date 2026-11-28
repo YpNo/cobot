@@ -954,6 +954,22 @@ allow Bash(diff*) @consultant
 allow Bash(sha256sum*) @consultant
 allow Bash(curl -s*) @consultant
 allow Bash(curl --silent*) @consultant
+# the investigator's inspect layer (spec cobot-reverse, T06): hostile firmware, binaries and
+# recordings, read by tools with no command language, each under an allowlist of options
+# (_cobot_inspect). @investigator matches cobot:investigator only; the consultant and the
+# auditor keep asking. rizin itself (a command language) asks.
+allow Bash(strings *) @investigator
+allow Bash(xxd *) @investigator
+allow Bash(hexdump *) @investigator
+allow Bash(od *) @investigator
+allow Bash(readelf *) @investigator
+allow Bash(objdump *) @investigator
+allow Bash(nm *) @investigator
+allow Bash(rz-bin *) @investigator
+allow Bash(rz-hash *) @investigator
+allow Bash(binwalk *) @investigator
+allow Bash(tshark *) @investigator
+allow Bash(sigrok-cli *) @investigator
 allow Bash(git status*) @learner
 allow Bash(git log*) @learner
 allow Bash(git show*) @learner

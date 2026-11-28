@@ -608,8 +608,10 @@ consult's procedure carries the rule there.
   (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
   it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or
   `.local` host (decimal, hex and IPv6 spellings too); `curl`, `wget` and httpie sending a body, a
-  file or a writing method to one; and `--device`, `keep-groups` or a `/dev` mount on a sandbox
-  run.
+  file or a writing method to one; `scp` and `rsync` to or from one (`user@host:path`,
+  `host:path`, `host::module`, `rsync://`, or a `-J`/`ProxyJump` jump host, in any position),
+  while a local copy or a copy to a public host stays as it is; and `--device`, `keep-groups` or
+  a `/dev` mount on a sandbox run.
 - **Irreversible**, refused in every scope: `espefuse` but `summary` and `dump`, `espsecure`,
   `esptool write_mem`, `fastboot oem lock|relock` and `flashing lock`, `idf.py efuse-*` writes,
   behind any launcher (the strictest tool a `uvx --from esptool espefuse …` line names wins). The

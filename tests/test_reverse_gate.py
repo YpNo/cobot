@@ -521,6 +521,49 @@ def test_q7_subscribeAndLogs_noOwnerAllowAnswersThem(rules, command, pattern):
     assert rules.judge_bash(command, [owner, *loaded], None)[0].decision == "ask"
 
 
+COPY_WITH_DEVICE = [
+    "scp fw.bin root@192.168.1.9:/tmp/",
+    "scp root@192.168.1.9:/etc/config .",
+    "scp fw.bin 192.168.1.9:/tmp/",
+    "scp fw.bin esp.local:",
+    "scp -P 2222 fw.bin root@[fe80::1]:/tmp",
+    "scp fw.bin root@3232235785:/tmp",
+    "scp -3 a@10.0.0.5:/x b@10.0.0.6:/y",
+    "scp -J jump@10.0.0.1 fw.bin root@example.com:/tmp",
+    "scp -o ProxyJump=10.0.0.1 fw.bin root@example.com:/tmp",
+    "scp -oProxyJump=jump@10.0.0.1 fw.bin root@example.com:/tmp",
+    "scp fw.bin root@192.168.1.9:/tmp -v",
+    "rsync -av backups/ root@192.168.1.9:/data/",
+    "rsync -av root@192.168.1.9:/data/ backups/",
+    "rsync -av backups/ rsync://192.168.1.9/module/",
+    "rsync -av backups/ 192.168.1.9::module",
+    "rsync fw nas.lan:/x",
+    "/usr/bin/rsync -a x 10.0.0.5:/y",
+]
+COPY_STAYS = [
+    "scp fw.bin root@example.com:/tmp",
+    "rsync -av src/ dst/",
+    "rsync -av ./10.0.0.5/ dst/",
+    "scp a.txt b.txt",
+    "rsync -av src/ user@github.com:/x",
+]
+
+
+@pytest.mark.parametrize(
+    "command", COPY_WITH_DEVICE + [f"sh -c {shlex_quote(c)}" for c in COPY_WITH_DEVICE[:3]]
+)
+@pytest.mark.parametrize("pattern", ["*", "scp*", "rsync*", "scp * root@192.168.1.9:*"])
+def test_copyWithADevice_asks_noOwnerAllowAnswersIt(rules, command, pattern):
+    """The owner's answer, 2026-11-28, verbatim: "Ask on both" (scp and rsync with a device)."""
+    loaded, _, _ = rules.load_rules(None)
+    owner = rules.Rule("allow", "Bash", pattern, None, "owner", 1, "")
+    assert rules.judge_bash(command, [owner, *loaded], None)[0].decision == "ask"
+
+
+def test_copyLocalOrPublic_staysAsItIs(rules):
+    assert_all(rules, COPY_STAYS, None)
+
+
 @pytest.mark.parametrize("command", ["esphome config x.yaml", "esphome compile x.yaml"])
 def test_q7_esphomeWithoutTheDevice_staysSilent(rules, command):
     assert decide(rules, command) is None

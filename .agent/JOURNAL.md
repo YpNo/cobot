@@ -746,3 +746,11 @@ Proof: nine ask rows (paths, options, python -m, -mesphome, pipx run), each with
 Open: scp and rsync to a private host.
 Next: the full suite and the checks, then the owner's go for the push.
 verified: tree fd5f107bf19f278207ff61bc939d06034aa3198f · tests/test_reverse_gate.py, ruff, markdownlint
+
+## 2026-11-28 — cobot-reverse Q8: scp and rsync with a device ask, for the owner
+Changed: _cobot_reverse.copies_with_device: scp and rsync ask as device steps when a remote operand (user@host:path, host:path, [v6]:path, host::module, rsync://) or a jump host (-J, -Jhost, -o ProxyJump=, -oProxyJump=) names a private host (private_host: numeric, IPv6, .local), in any position; local copies and copies to a public host are unchanged; the spec's trust table and Q8, docs/configuration.md and CHANGELOG Security record it.
+Why: the owner, relayed verbatim, 2026-11-28: "Ask on both" (scp and rsync to or from a device). F-72 (rsync -e, RSYNC_RSH) stays its own finding.
+Proof: 20 spellings (sh -c included) each ask under four owner allows (*, scp*, rsync*, a literal match), five local or public copies silent, in tests/test_reverse_gate.py; it and test_cobot_rules.py pass; ruff and markdownlint clean.
+Open: F-72.
+Next: the full suite, the checks and the PR body.
+verified: tree c84e93ead5e4210fcc81ffaf16852ef663d550ae · tests/test_reverse_gate.py, tests/test_cobot_rules.py, ruff, markdownlint

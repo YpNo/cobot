@@ -61,6 +61,9 @@ INET_ATON_RE = re.compile(r"(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){0,3}", 
 # any connection to a device's address: raw sockets, TFTP and CoAP (both write as easily as read)
 RAW_TOOLS = frozenset({"nc", "ncat", "netcat", "telnet", "socat", "tftp", "coap-client"})
 HTTPIE = frozenset({"http", "https", "xh", "xhs"})
+COPIERS = frozenset({"scp", "rsync"})
+# a remote operand: a URL, or a host before the first colon with no slash ahead of it
+REMOTE_OPERAND_RE = re.compile(r"(?:rsync|scp|sftp)://|[^-/][^/]*:", re.I)
 HTTPIE_WRITE_RE = re.compile(r"(?:POST|PUT|PATCH|DELETE)|--form|-f|[^-=:@\s][^=:@\s]*(?::?=|@).*")
 SUBCOMMAND_DEVICE = {  # the words that reach a board, per build tool
     "arduino-cli": frozenset({"upload", "burn-bootloader", "monitor"}),
@@ -221,7 +224,29 @@ def device(argv: list[str]) -> str | None:
         return DEVICE_NOTE  # a serial port, a disk or a device socket, whatever the program
     if head in RAW_TOOLS and any(map(private_host, words)):
         return DEVICE_NOTE
+    if head in COPIERS and copies_with_device(words):
+        return DEVICE_NOTE
     return web_upload(head, words)
+
+
+def copies_with_device(words: list[str]) -> bool:
+    """scp or rsync to or from a device (the owner's answer, 2026-11-28: "Ask on both"): a remote
+    operand (``user@host:path``, ``host:path``, ``[fe80::1]:path``, ``host::module``,
+    ``rsync://host/``) or a jump host (``-J``, ``-o ProxyJump=``) naming a private host, in any
+    position. A local path is no remote operand, so a local copy stays as it is."""
+    for at, word in enumerate(words):
+        following = words[at + 1] if at + 1 < len(words) else ""
+        if word == "-J" or (word == "-o" and following.lower().startswith("proxyjump")):
+            named = following  # the jump host, the next word
+        elif word.startswith("-J") or (word.startswith("-o") and "proxyjump" in word.lower()):
+            named = word[2:]  # attached: -Jhost, -oProxyJump=host
+        elif REMOTE_OPERAND_RE.match(word):
+            named = word
+        else:
+            continue
+        if private_host(named):
+            return True
+    return False
 
 
 def device_node(word: str) -> bool:

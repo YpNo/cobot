@@ -163,3 +163,299 @@ def test_agentMatches_investigatorScope_onlyTheNamespacedInvestigator(rules):
 )
 def test_inspectAllowlist_edgeWords(rules, tool, words, expected):
     assert rules.inspect.check_for(tool)(words) == expected
+
+
+# ---------------------------------------------------------------- stories 2 and 3: layers 2 to 4 (T07)
+
+RUN_ASK = [
+    "gdb ./x",
+    "gdbserver :1234 ./x",
+    "frida -U x",
+    "frida-trace -i open x",
+    "qemu-arm -L sysroot ./busybox",
+    "qemu-mipsel ./x",
+    "qemu-system-arm -M virt",
+    "analyzeHeadless proj x -import fw.bin",
+    "unblob fw.bin",
+    "binwalk -e fw.bin",
+    "binwalk -M fw.bin",
+    "binwalk --carve fw.bin",
+    "./squashfs-root/bin/busybox",
+    "squashfs-root/bin/busybox ls",
+    "./_fw.bin.extracted/squashfs-root/sbin/init",
+    "extractions/fw.bin.extracted/x",
+    "./fw.bin_extract/x",
+    "~/.cache/cobot/reverse/r/s/out/x",
+    "nohup ./_fw.bin.extracted/x",
+    "sh squashfs-root/etc/init.d/rcS",
+    "chmod +x squashfs-root/bin/x",
+    "chmod u+x ./_fw.bin.extracted/x",
+    "chmod 755 extractions/x",
+    "QEMU_LD_PREFIX=x ./run.sh",
+]
+SANDBOX_ASK = [
+    "podman run --rm i",
+    "podman container run i",
+    "podman container create i",
+    "podman container start c",
+    "podman container exec c ls",
+    "podman create i",
+    "podman start c",
+    "podman exec c ls",
+    "podman kube play x.yaml",
+    "podman play kube x.yaml",
+    "podman machine ssh",
+    "podman network create --internal n",
+    "podman --storage-driver vfs run i",
+    "podman --root x --runroot y container run i",
+    "podman -r --url x run i",
+    "buildah run c ls",
+    "virsh start x",
+    "virt-install --name x",
+    "vagrant up",
+    "docker run i",
+]
+INTERCEPT_ASK = [
+    "tshark -i eth0",
+    "tshark -r c.pcap",
+    "dumpcap -i eth0 -w x.pcapng",
+    "tcpdump -i eth0",
+    "mitmproxy",
+    "mitmdump -w x.flows",
+    "mitmweb",
+    "nmap 192.168.1.9",
+    "sigrok-cli -d fx2lafw --scan",
+    "sigrok-cli -i c.sr -P uart",
+]
+DEVICE_ASK = [
+    "esptool write_flash 0 fw.bin",
+    "esptool write-flash 0 fw.bin",
+    "esptool.py read_flash 0 0x400000 b.bin",
+    "esptool --port /dev/ttyUSB0 chip-id",
+    "python3 -m esptool chip_id",
+    "python -m esptool read-mac",
+    "python3.13 -u -m esptool erase-flash",
+    "pipx run esptool chip-id",
+    "uvx esptool chip-id",
+    "/usr/bin/esptool flash-id",
+    "espefuse summary",
+    "espefuse --port /dev/ttyUSB0 summary",
+    "espefuse.py dump",
+    "adb shell",
+    "adb install x.apk",
+    "adb -s x push a /sdcard",
+    "fastboot flash boot x",
+    "fastboot reboot",
+    "flashrom -p ch341a_spi -r b.bin",
+    "dfu-util -D x.bin",
+    "avrdude -p m328p -U flash:w:x.hex",
+    "openocd -f board.cfg",
+    "st-flash write x.bin 0x8000000",
+    "pyocd flash x.hex",
+    "probe-rs download x.elf",
+    "stm32flash -w x.bin /dev/ttyUSB0",
+    "minipro -p x -r b.bin",
+    "pio run -t upload",
+    "pio run --target=uploadfs",
+    "platformio run -tprogram",
+    "pio device monitor",
+    "idf.py flash",
+    "idf.py -p /dev/ttyUSB0 app-flash monitor",
+    "idf.py efuse-summary",
+    "arduino-cli upload -p /dev/ttyUSB0 x",
+    "arduino-cli burn-bootloader",
+    "esphome upload x.yaml",
+    "esphome run x.yaml",
+    "mosquitto_pub -h 192.168.1.9 -t x -m y",
+    "dd if=x.img of=/dev/sdb",
+    "dd of=/dev/mmcblk0 if=x.img bs=4M",
+    "picocom -b 115200 /dev/ttyUSB0",
+    "minicom -D /dev/ttyACM0",
+    "screen /dev/ttyUSB0 115200",
+    "stty -F /dev/ttyUSB0 115200",
+    "cu -l /dev/ttyUSB0",
+    "tio /dev/serial/by-id/x",
+    "nc 192.168.1.9 23",
+    "ncat 10.0.0.5 1883",
+    "telnet esp.local",
+    "socat - TCP:192.168.1.9:23",
+    "curl -X POST -F f=@fw.bin http://192.168.1.9/update",
+    "curl -d x http://esp.local/x",
+    "curl -XPUT http://10.0.0.5/cfg",
+    "curl --request=PATCH http://[fe80::1]/x",
+    "curl -T fw.bin http://192.168.1.9/",
+    "curl --json x http://shelly.local/rpc",
+    "wget --post-file=fw.bin http://10.0.0.5/u",
+    "wget --method=PUT http://192.168.1.9/x",
+    "podman run --rm --device /dev/ttyUSB0 i",
+    "podman run --group-add keep-groups i",
+]
+DEVICE_SILENT = [
+    "adb devices",
+    "adb devices -l",
+    "adb version",
+    "pio run",
+    "idf.py build",
+    "arduino-cli compile x",
+    "esphome config x.yaml",
+    "dd if=/dev/zero of=x.img bs=1M count=1",
+    "stty -a",
+    "nc -z localhost 5432",
+    "curl http://192.168.1.9/status",
+    "curl -X GET http://192.168.1.9/status",
+    "curl -d x https://example.com/x",
+    "wget http://10.0.0.5/fw.bin",
+    "chmod 644 squashfs-root/etc/x",
+    "chmod +x ./scripts/x.sh",
+    "./build/app",
+    "ls squashfs-root/bin",
+    "screenfetch",
+]
+IRREVERSIBLE_DENY = [
+    "espefuse burn_efuse X 1",
+    "espefuse burn-efuse X 1",
+    "espefuse --port /dev/ttyUSB0 burn_key BLOCK_KEY0 k.bin",
+    "espefuse summary burn_efuse X 1",
+    "espefuse write_protect_efuse X",
+    "espefuse.py read-protect-efuse X",
+    "espefuse set_flash_voltage 3.3V",
+    "espefuse execute_scripts x.py",
+    "espefuse x",
+    "espefuse",
+    "python3 -m espefuse burn-key x y",
+    "pipx run espefuse burn_efuse X",
+    "espsecure sign_data x",
+    "espsecure.py generate_signing_key k.pem",
+    "python -m espsecure encrypt_flash_data x",
+    "esptool write_mem 0x3ff5a000 0 0",
+    "esptool write-mem 0 0 0",
+    "fastboot oem lock",
+    "fastboot flashing lock",
+    "fastboot flashing lock_critical",
+    "idf.py efuse-burn x",
+    "idf.py efuse-burn-key x",
+]
+
+
+def test_runLayer_asks(rules):
+    assert_all(rules, RUN_ASK, "ask")
+
+
+def test_sandboxSpellings_ask(rules):
+    assert_all(rules, SANDBOX_ASK, "ask")
+
+
+def test_interceptLayer_asks(rules):
+    assert_all(rules, INTERCEPT_ASK, "ask")
+
+
+def test_deviceSteps_ask_inEverySpelling(rules):
+    assert_all(rules, DEVICE_ASK, "ask")
+
+
+def test_deviceNeighbours_staySilent(rules):
+    assert_all(rules, DEVICE_SILENT, None)
+
+
+def test_irreversibleOperations_areDenied(rules):
+    assert_all(rules, IRREVERSIBLE_DENY, "deny")
+
+
+@pytest.mark.parametrize(
+    ("commands", "expected"),
+    [(RUN_ASK[:12] + SANDBOX_ASK + INTERCEPT_ASK + DEVICE_ASK, "ask"), (IRREVERSIBLE_DENY, "deny")],
+)
+def test_layers_underShC_judgeTheInnerCommand(rules, commands, expected):
+    assert_all(rules, [f"sh -c {shlex_quote(c)}" for c in commands], expected)
+
+
+def shlex_quote(command: str) -> str:
+    import shlex
+
+    return shlex.quote(command)
+
+
+@pytest.mark.parametrize("command", DEVICE_ASK[:6] + RUN_ASK[12:16])
+def test_deviceAndTargetCode_ownerAllow_doesNotSilence(rules, command):
+    loaded, _, _ = rules.load_rules(None)
+    owner = rules.Rule("allow", "Bash", "*", None, "owner", 1, "")
+    assert rules.judge_bash(command, [owner, *loaded], None)[0].decision == "ask"
+
+
+@pytest.mark.parametrize("command", IRREVERSIBLE_DENY[:4])
+def test_irreversible_investigatorToo_isDenied(rules, command):
+    assert decide(rules, command, INVESTIGATOR) == "deny"
+
+
+@pytest.mark.parametrize(
+    ("command", "named"),
+    [
+        ("podman run --rm --privileged i", "--privileged"),
+        ("podman run --cap-add=SYS_ADMIN i", "--cap-add"),
+        ("podman run --pid=host i", "--pid"),
+        ("podman run --network host i", "--network"),
+        ("podman run --userns=keep-id i", "--userns=keep-id"),
+        ("podman run --userns host i", "--userns=host"),
+        ("podman run --security-opt label=disable i", "label=disable"),
+        ("podman run --security-opt seccomp=unconfined i", "seccomp=unconfined"),
+        ("podman run -v /:/host i", "-v /:/host"),
+        ("podman run -v ~:/h i", "-v ~:/h"),
+        ("podman run --mount type=bind,src=/run/podman/podman.sock,dst=/s i", "--mount"),
+        ("docker run -v /var/run/docker.sock:/s i", "docker.sock"),
+        ("podman container run --privileged i", "--privileged"),
+        ("podman run --device /dev/ttyUSB0 i", "host device"),
+    ],
+)
+def test_sandboxAsk_namesTheHostileFlag(rules, command, named):
+    loaded, _, _ = rules.load_rules(None)
+    verdict = rules.judge_bash(command, loaded, None)[0]
+    assert verdict.decision == "ask" and named in verdict.reason(), verdict.reason()
+
+
+def test_sandboxBaseline_asksWithoutAHostileNote(rules):
+    baseline = (
+        "podman run --rm --pull=never --network none --read-only --cap-drop=all "
+        "--security-opt no-new-privileges --userns=nomap --pids-limit 256 --memory 1g "
+        "--memory-swap 1g --timeout 300 --ulimit core=0 -v ./t:/in:ro,Z -v ./o:/out:rw,Z "
+        "x@sha256:0 /in/x"
+    )
+    loaded, _, _ = rules.load_rules(None)
+    verdict = rules.judge_bash(baseline, loaded, None)[0]
+    assert verdict.decision == "ask" and "weakens" not in verdict.reason()
+
+
+@pytest.mark.parametrize(
+    "name", ["QEMU_LD_PREFIX", "QEMU_SET_ENV", "WIRESHARK_PLUGIN_DIR", "RZ_CONFIG", "SIGROKDECODE_DIR"]
+)
+def test_startVariables_reverseTools_ask(rules, name):
+    assert decide(rules, f"{name}=x ls") == "ask"
+
+
+@pytest.mark.parametrize("kind", ["esptool", "adb", "fastboot", "flashrom", "device"])
+def test_grant_deviceKinds_areUnknown(rules, kind, capsys):
+    """Decision 34 holds: no grant kind covers a reverse step (answer 2)."""
+    assert rules.main(["grant", kind, "--target", "/dev/ttyUSB0"]) == 2
+
+
+def test_podmanGlobalOptions_knownToTheParser(rules):
+    values, flags = rules.GLOBAL_OPTIONS["podman"]
+    for option in ("--storage-driver", "--root", "--runroot", "--runtime", "--conmon", "--url", "--module"):
+        assert option in values
+    assert {"-r", "--remote"} <= flags
+
+
+@pytest.mark.parametrize(
+    ("word", "private"),
+    [
+        ("http://192.168.1.9/x", True),
+        ("10.0.0.5", True),
+        ("http://[fe80::1]/x", True),
+        ("esp.local", True),
+        ("TCP:172.16.0.2:23", True),
+        ("http://127.0.0.1/x", False),
+        ("https://example.com", False),
+        ("8.8.8.8", False),
+    ],
+)
+def test_privateHost(rules, word, private):
+    assert rules.reverse.private_host(word) is private

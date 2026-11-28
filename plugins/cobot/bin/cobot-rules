@@ -60,6 +60,7 @@ import _cobot_inline as inline  # noqa: E402
 import _cobot_inspect as inspect  # noqa: E402
 import _cobot_make  # noqa: E402
 import _cobot_nested as nested  # noqa: E402
+import _cobot_reverse as reverse  # noqa: E402
 import _cobot_secrets as secrets  # noqa: E402
 import _cobot_shell as shell  # noqa: E402
 from _cobot_common import (  # noqa: E402
@@ -385,7 +386,17 @@ GLOBAL_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         frozenset({"-H", "--host", "--context", "--config", "-l", "--log-level"}),
         frozenset({"-D", "--debug"}),
     ),
-    "podman": (frozenset({"--url", "--connection", "-c", "--log-level", "--root"}), frozenset()),
+    # podman 5.4.2 --help, read 2026-11-28 (spec cobot-reverse, T07): every global option, so
+    # ``podman --storage-driver vfs run`` meets the run rows
+    "podman": (
+        frozenset(
+            "--url --connection -c --log-level --root --cgroup-manager --config --conmon "
+            "--events-backend --hooks-dir --identity --imagestore --module --network-cmd-path "
+            "--network-config-dir --out --runroot --runtime --runtime-flag --ssh --storage-driver "
+            "--storage-opt --tmpdir --volumepath".split()
+        ),
+        frozenset({"-r", "--remote", "--syslog", "--transient-store"}),
+    ),
     # cargo --help 1.99.0, read 2026-11-13; a leading ``+<toolchain>`` is rustup's proxy selector
     "cargo": (
         frozenset({"--color", "-C", "--config", "-Z", "--explain"}),
@@ -3580,6 +3591,14 @@ GLOB_CHARS = "*?["
 
 
 DESTROYING = frozenset({"rm", "rmdir", "unlink", "shred", "trash", "trash-put"})  # a folder vanishes
+
+
+def program_path(segment: list[str], holes: dict) -> str:
+    """The program word as written, before ``strip_wrappers`` takes its basename: a path to target
+    code says where it sits (spec cobot-reverse, T07). Wrappers and assignments only come off
+    the front, so the word sits where the stripped argv starts."""
+    stripped = strip_wrappers(segment)
+    return show(segment[len(segment) - len(stripped)], holes) if stripped else ""
 
 
 def program_of(segment: list[str]) -> list[str]:
@@ -7078,6 +7097,11 @@ def judge_bash(
         session = nested.nested_reason(program_of(segment), folders)  # a nested Claude Code (gate-f58)
         if session and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
             verdict = Verdict(ASK, None, session)
+        # the reverse layers (spec cobot-reverse, T07): no allow or grant answers a device step
+        shown = [show(word, holes) for word in program_of(segment)]  # ``[fe80::1]`` is no glob here
+        layer = reverse.layer(shown, program_path(segment, holes)) or reverse.via_exec(origin)
+        if layer and RANK[DECISION_OF[layer[0]]] >= RANK[verdict.decision]:
+            verdict = Verdict(DECISION_OF[layer[0]], None, layer[1])
         if origin:
             verdict = replace(verdict, via=origin[:MAX_ORIGIN])
         form = show(" ".join(strip_wrappers(segment)), holes)
@@ -7122,6 +7146,8 @@ START_VARIABLES = (
     "GIO_EXTRA_MODULES GIO_MODULE_DIR GTK_MODULES GTK_PATH QT_PLUGIN_PATH GST_PLUGIN_PATH "
     "GST_PLUGIN_SYSTEM_PATH VK_LAYER_PATH VK_ICD_FILENAMES LIBGL_DRIVERS_PATH GDK_PIXBUF_MODULE_FILE "
     "OPENSSL_MODULES OPENSSL_ENGINES DOTNET_ADDITIONAL_DEPS "
+    # the Python decoders sigrok-cli loads (spec cobot-reverse, T07)
+    "SIGROKDECODE_DIR "
     # a command git or less runs, or a config or command folder git reads instead of its own (spec
     # gate-f63-f65, story 6, F-70); GIT_CONFIG_KEY_<n> and _VALUE_<n> by their prefix. The pagers
     # are left out: none runs without a terminal (Q5)
@@ -7158,6 +7184,9 @@ COMPUTED_EXPORT_RE = re.compile(
 START_PREFIXES = (
     *("CLAUDE_CODE_", "LD_", "DYLD_", "CORECLR_PROFILER", "COR_PROFILER", "LUA_INIT_"),
     *("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"),
+    # qemu-user's loader prefix, environment and gdb stub; Wireshark's plugin and data folders;
+    # rizin's plugins and config (spec cobot-reverse, T07, after F-65)
+    *("QEMU_", "WIRESHARK_", "RZ_"),
 )
 # the search paths a prefix would name are left to their value reading (search_path_reason)
 PREFIX_EXCLUDED = "|".join(sorted(SEARCH_PATHS))

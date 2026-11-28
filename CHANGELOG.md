@@ -251,9 +251,14 @@ All notable changes to this project are documented here. The format follows
     ports, uploads to a private address), and no session grant covers one. eFuse burns,
     `espsecure`, `esptool write_mem` and bootloader locks are refused: the lead prints them for
     your own terminal.
-  - A probe's `WebFetch` asks, so decoded plaintext cannot leave unasked; a reverse record that
-    would hold a credential is refused at write time; a probe report's `Grade:` or `Acted:` line
-    no longer passes as proof.
+  - A probe's `WebFetch`, `curl` and `wget` ask, so decoded plaintext cannot leave unasked; a
+    reverse record that would hold a credential is refused at write time, short and
+    JSON-quoted values included; a probe report's `Grade:` or `Acted:` line, in any markdown
+    form, no longer passes as proof.
+  - A bypass review before the release found that a launcher (`python3 -mespefuse`,
+    `pio pkg exec`, `uvx --from`), a redirection to a serial port, a `cd` into an extraction and
+    a decimal IP address each escaped their layer. All of them, and the other gaps it found, are
+    closed, one test row each.
 - **Newlines are read as bash reads them (F-64, raised to HIGH).** An escaped backslash before a
   newline hid the next line from the `never` rows (`echo a\\<newline>rm -rf /` had no decision).
   It is refused now. A quoted newline stays in its word, so an awk comment no longer swallows the

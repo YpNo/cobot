@@ -191,6 +191,11 @@ meet Claude Code's read prompt outside the project (`additionalDirectories`, the
   **answer: a)**.
 - Q6 (after the challenge) Irreversible device operations? → a) `never`, the owner's terminal
   only · b) ask, like other writes → **answer: a)**.
+- Q7 (after the bypass review, 2026-11-28) Should `mosquitto_sub` (subscribing to the device's
+  broker, usually with its credentials), `esphome logs` (over the network or the serial port)
+  and `scp` or `rsync` to a private host ask as device steps? → a) the first two ask, `scp` and
+  `rsync` stay silent (a NAS is a common target) · b) all three ask · c) all stay silent →
+  recommended a) → **open**.
 
 ## Plan
 
@@ -317,3 +322,23 @@ PRs 86 and 87. Decision 38 was still free at the rebase.
 
 Unverified: `podman network create --internal` egress under rootless netavark (the row asks
 either way); the binwalk 3 flags against a `--help` run.
+
+**Bypass review (2026-11-28).** An independent agent got the gate diff 2c98226..HEAD and this
+spec, but not the build's conclusions. Verdict: four BLOCKERs, twelve MAJORs and eight MINORs,
+all folded except one, one fix per commit (A to H):
+
+- the Espressif tools behind launchers (`-mespefuse`, `espefuse.__main__`, `pio pkg exec`,
+  `uvx --from esptool espefuse`);
+- device nodes in any program or redirection, `/dev/tcp`, and every spelling of a private
+  address;
+- target code after a `cd`, run by any interpreter, under `find -exec` or `chmod -R`;
+- the remaining container and root-filesystem launchers;
+- the record patterns after `_` and inside JSON quotes;
+- the probe headers in any markdown form;
+- the investigator's `curl` and `wget`, which also amends decision 35;
+- OTA, TFTP, CoAP and httpie writes.
+
+Not folded: `WebSearch`, because the investigator has no such tool.
+
+Open for the owner (Q7): `mosquitto_sub`, `esphome logs`, and `scp` or `rsync` to a private
+host. The trust table does not name them, and they stay silent until answered.

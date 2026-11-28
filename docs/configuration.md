@@ -584,33 +584,44 @@ consult's procedure carries the rule there.
 - **Run**, asked: `qemu-*`, `frida*`, `analyzeHeadless`, `unblob`, `binwalk`, every podman
   spelling that starts or enters a container (`podman run|create|start|exec`, the `container`
   forms, `kube play`, `machine ssh`, `network create`, after any global option), `buildah run`,
-  `virsh`, `virt-install` and `vagrant`; `gdb`, `gdbserver` and `frida` were already opaque. A
-  program, a script (`sh <path>`) or a `chmod +x` under a capture or backup folder, or inside an
-  extraction (`squashfs-root/`, `*.extracted/`, `extractions/`, `*_extract/`), asks, and no allow
-  answers it. A sandbox run's ask names what weakens it: `--privileged`, `--cap-add`, a host
-  namespace, `--userns=host|keep-id`, `label=disable` or `seccomp=unconfined`, a mount of `/`,
-  the home folder or a socket. `QEMU_*`, `WIRESHARK_*`, `RZ_*` and `SIGROKDECODE_DIR` set in a
-  command ask.
+  `virsh`, `virt-install` and `vagrant`; `podman restart|attach`, `podman pod start|restart`,
+  `podman compose`, `podman-compose`, `docker container run|create`, `nerdctl`, `systemd-nspawn`, `proot`, `runc` and `crun`; `gdb`, `gdbserver` and `frida` were
+  already opaque. A program, a script an interpreter runs (a shell, Python, Perl, Node, Lua,
+  Ruby, PHP), a `find -exec` over one, or a `chmod` that sets an execute bit (`-R` on the folder
+  too) under a capture or backup folder, or inside an extraction (`squashfs-root/`,
+  `squashfs-root-0/`, `*.extracted/`, `extractions/`, `*_extract/`), asks, and no allow answers
+  it; a relative program after a `cd` or `pushd` into one counts. A sandbox run's ask names what
+  weakens it: `--privileged`, `--cap-add`, a host namespace, `--userns=host|keep-id`,
+  `label=disable`, `seccomp`, `apparmor` or `systempaths=unconfined`, a mount of `/`, the home
+  folder or a socket. `QEMU_*`, `WIRESHARK_*`, `RZ_*` and `SIGROKDECODE_DIR` set in a command
+  ask.
 - **Intercept**, asked: `tshark` (a recording too, on the main thread), `dumpcap`, `tcpdump`,
   `mitmproxy`, `mitmdump`, `mitmweb`, `nmap` and `sigrok-cli`.
 - **Device**, asked on every form, with no allow and no grant kind (decision 34 unchanged):
-  `esptool` (`esptool.py`, `python* -m esptool`, `pipx run`, `uvx`), `adb` but `devices` and
-  `version`, `fastboot`, `flashrom`, `dfu-util`, `avrdude`, `openocd`, `st-flash`, `pyocd`,
-  `probe-rs`, `stm32flash`, `minipro`, `mosquitto_pub`, `pio -t upload|program`,
-  `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
-  `esphome upload|run`, `dd of=/dev/*`, `picocom`, `minicom`, `screen`, `stty`, `cu` and `tio`
-  on `/dev/tty*`, `nc`, `telnet` and `socat` to a private or `.local` host, `curl` and `wget`
-  sending a body, a file or a writing method to one, and `--device` or `keep-groups` on a
-  sandbox run.
+  `esptool` (`esptool.py`, `python* -m esptool`, `-mesptool`, `pipx run`, `uvx`, `uv tool run`,
+  `pio pkg exec`), `adb` but `devices` and `version`, `fastboot`, `flashrom`, `dfu-util`,
+  `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`,
+  `mosquitto_pub`, `espota`, `pio -t upload|program`, `pio device monitor`, `idf.py` flash,
+  monitor and erase targets, `arduino-cli upload`, `esphome upload|run`; any program, a
+  redirection included, that names a serial port, a block device or a USB or HID node
+  (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
+  it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or
+  `.local` host (decimal, hex and IPv6 spellings too); `curl`, `wget` and httpie sending a body, a
+  file or a writing method to one; and `--device`, `keep-groups` or a `/dev` mount on a sandbox
+  run.
 - **Irreversible**, refused in every scope: `espefuse` but `summary` and `dump`, `espsecure`,
-  `esptool write_mem`, `fastboot oem lock` and `flashing lock`, `idf.py efuse-*` writes. The
+  `esptool write_mem`, `fastboot oem lock|relock` and `flashing lock`, `idf.py efuse-*` writes,
+  behind any launcher (the strictest tool a `uvx --from esptool espefuse …` line names wins). The
   lead prints them with their declaration for your own terminal.
 
 `WebFetch` is governed by `WebFetch(<url glob>)` rows only; the default asks for
-`cobot:investigator` (`ask WebFetch(*) @investigator`), so a probe holding decoded plaintext
-cannot send it out unasked. Your main thread's fetches stay ungoverned. A write under
-`.agent/reverse/` whose text holds a credential is refused at write time with the reverse
-patterns (key-named values at any length, HTTP Basic, cookies, Wi-Fi passphrases);
+`cobot:investigator` (`ask WebFetch(*) @investigator`), and so does the investigator's `curl`
+or `wget` in any form, so a probe holding decoded plaintext cannot send it out unasked. The
+consultant's and the auditor's `curl -s` stay silent, and your main thread's fetches stay
+ungoverned. A probe report's `Grade:` or `Acted:` header ends its `Checks:` in any markdown
+form (bold, a heading, a list, any case). A write under `.agent/reverse/` whose text holds a
+credential is refused at write time with the reverse patterns (key-named values at any length,
+after a prefix such as `mqtt_` or inside JSON quotes, HTTP Basic, cookies, Wi-Fi passphrases);
 `<redacted>` passes.
 
 ## Cloud read lists

@@ -730,3 +730,11 @@ Proof: both tests and tests/test_reverse_gate.py pass; ruff clean.
 Open: the docs and the review verdict, then the owner's Q7 answer.
 Next: the docs commit.
 verified: tree b791670f1aefb903a985f3fb98ef5bc46090565b · the two failing tests, tests/test_reverse_gate.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass review: verdict and docs
+Changed: the spec's Converge records the bypass review and Q7; docs/configuration.md's Reverse engineering section names what fixes A–H closed (launchers, device nodes and /dev/tcp, private-host spellings, target code after a cd and through any interpreter, the container spellings, the probe's curl and wget, the header forms, the prefixed and quoted record names); decision 38 amends decision 35 for curl and wget; CHANGELOG Security entry.
+Why: bypass review of T06–T08 by an independent agent (the 2c98226..HEAD gate diff and the spec, not the build's conclusions), 2026-11-28. Verdict: 4 BLOCKER, 12 MAJOR, 8 MINOR; folded in eight commits plus one regression follow-up, each finding a test row; WebSearch not folded (the investigator has no such tool); mosquitto_sub, esphome logs and scp/rsync to a device put to the owner as Q7.
+Proof: markdownlint-cli2 0.24.2 0 issues; the full suite before the follow-up: everything but the two regressions passed, coverage 98.36 %.
+Open: Q7.
+Next: the owner's answer to Q7, then the full suite.
+verified: tree b791670f1aefb903a985f3fb98ef5bc46090565b · markdownlint, the full suite (two regressions fixed in the commit before)

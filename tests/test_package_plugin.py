@@ -42,6 +42,7 @@ def test_packagePlugin_agy_producesPureBundleWithRandomHookGroup(tmp_path: Path)
         "agent-defs",
         "hooks/hooks.json",
         "hooks/gate.sh",
+        "hooks/grant.sh",
         "hooks/report.sh",
         "hooks/session.sh",
         "evals",

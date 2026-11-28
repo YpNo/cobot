@@ -811,8 +811,56 @@ def test_swarmGemini4Models_routesNeonBuildersCarbonAdvisorsHydrogenReads():
     assert models["challenger"] == "gemini-4-carbon-high"
     assert models["auditor"] == "gemini-4-carbon-high"
     assert models["consultant"] == "gemini-4-hydrogen-medium"
+    assert models["investigator"] == "gemini-4-hydrogen-medium"
     assert models["builder"] == "gemini-4-hydrogen-medium"
     assert models["learner"] == "gemini-4-argon-high"
+
+
+def test_updateSteps_allowedAndListedInAgyTools(rules, workspace):
+    assert "update_steps" in agy_module().AGY_TOOLS
+    assert (
+        decide(rules, "update_steps", {"steps": [{"title": "Run checks", "status": "done"}]}, [workspace])
+        == "allow"
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "terraform apply plan.tfplan",
+        "terraform destroy",
+        "hass-cli service call light.turn_on",
+        "claude mcp add gcp https://example.test",
+    ],
+)
+def test_runCommand_v040CriticalAsks_stayForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cobot-rules grant gcloud --target demo-project",
+        "agy plugin disable --all",
+        "agy plugin disable -a",
+        "agy plugin remove cobot",
+    ],
+)
+def test_runCommand_v040AndAgy1519HardWalls_denied(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "deny"
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        ".agents/skills/evil/SKILL.md",
+        ".config/cobot/grants/session.json",
+    ],
+)
+def test_fileEdit_agyGlobalSkillsAndXdgGrants_denied(rules, workspace, agy_home, rel_path):
+    target = str(agy_home / rel_path)
+    assert decide(rules, "edit_file", {"Path": target}, [workspace], cwd=workspace) == "deny"
+    assert decide(rules, "write_file", {"Path": target}, [workspace], cwd=workspace) == "deny"
 
 
 def test_swarm_modelSwitchAndUnknownActions_forceAsk(rules, workspace):

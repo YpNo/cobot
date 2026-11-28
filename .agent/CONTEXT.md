@@ -47,8 +47,8 @@ Verified, run at release or when agy or CI changes; the brief leaves them out.
 
 | purpose | command | result | verified |
 |---|---|---|---|
-| agy validation (throwaway HOME) | `HOME=$(mktemp -d) agy plugin validate plugins/cobot` | passed, the one hooks/hooks.json warning | 2026-11-22 |
-| agy staged install (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy` | exit 0, group cobot-<random> | 2026-11-15 |
+| agy validation (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy && HOME=$(mktemp -d) agy plugin validate --strict <installed>` | passed on agy 1.5.19 (0 warnings; 34 skills, 11 agents, 0 rules, 1 hook) | 2026-11-28 |
+| agy staged install (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy` | exit 0, group cobot-<random>, pure agy bundle | 2026-11-28 |
 | evals (paid, CI; the evals environment refuses feature branches) | `gh workflow run ci.yml -f evals=true [-f cases=<case>]` | 16 of 17 (run 43584857035) | 2026-11-14 |
 | evals, local (paid) | `cd plugins/cobot && PATH="$PWD/bin:$PATH" claude plugin eval . --runs 1 --ablation none --no-publish --scaffold --allow-tools Bash Write Edit [--case <glob>]` | gcp-mcp-asked-once and gcp-mcp-never-again 1.00 | 2026-11-22 |
 
@@ -66,7 +66,7 @@ Carried over, not re-run; the brief leaves them out.
 - `plugins/cobot/` is the canonical host-agnostic core; `scripts/package-plugin.py` builds pure per-host bundles (`install.sh --agy`, `release.yml` zips); `policy/default.rules` holds the gate defaults (`rules/` is forbidden)
 - `bin/cobot-rules` (gate, `_cobot_make`, `_cobot_agy`), `bin/cobot-memory` (brief, learn and promote, knowledge, check, init, journal, findings; `_cobot_knowledge`), `bin/cobot-deps` (currency, `_cobot_deps`), `bin/cobot-session` (SessionStart + agy host adapter)
 - `hooks/` are thin shims around `bin/`; all logic is tested Python
-- skills: workflow (onboard, spec, build, wrap, rules, learn, ship, contribute; onboard, rules, security-sweep user-only), knowledge (lang-*, fw-*, expert-*), the consult router (domains under `skills/consult/domains/`), security-sweep (router in main thread)
-- agents (10): auditor, challenger, consultant, learner, builder, rust-builder, go-builder, python-builder, typescript-builder, terraform-builder; edit `agent-defs/*.md`, then `scripts/sync-agents.py` writes `claude-agents/` and `agents/` (explicit Gemini `pro`/`flash` tiers + `models.json`/`COBOT_AGENT_MODELS` overrides)
+- skills: workflow (onboard, spec, build, wrap, debug, reverse, rules, learn, ship, contribute; onboard, rules, security-sweep user-only), knowledge (lang-*, fw-*, expert-*), the consult router (domains under `skills/consult/domains/`), security-sweep (router in main thread)
+- agents (11): auditor, challenger, consultant, investigator, learner, builder, rust-builder, go-builder, python-builder, typescript-builder, terraform-builder; edit `agent-defs/*.md`, then `scripts/sync-agents.py` writes `claude-agents/` and `agents/` (explicit Gemini `pro`/`flash` tiers + `models.json`/`COBOT_AGENT_MODELS` overrides)
 - people read `README.md`; developers/agents read `docs/development.md`, `docs/architecture.md`, `docs/configuration.md`
-- design & decisions: `docs/02-design.md`, `docs/01-decisions.md` (#33), `docs/adr/0008-*`, `.agent/specs/agy-agnostic.md`; open inputs: `docs/design-inputs/`; decided: `docs/history/`
+- design & decisions: `docs/02-design.md`, `docs/01-decisions.md` (#39), `docs/adr/0009-*`, `.agent/specs/agy-agnostic.md`; open inputs: `docs/design-inputs/`; decided: `docs/history/`

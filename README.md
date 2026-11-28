@@ -95,7 +95,7 @@ Read further:
 | install options, rule syntax, files, environment, MCP servers | [docs/configuration.md](docs/configuration.md) |
 | checks, evals, CI/CD, releasing, contributing | [docs/development.md](docs/development.md) |
 | what ran on which host and version | [docs/harnesses.md](docs/harnesses.md) |
-| the design and its decisions | [docs/02-design.md](docs/02-design.md), [docs/01-decisions.md](docs/01-decisions.md), [docs/adr/](docs/adr/) (notably [ADR-0008](docs/adr/0008-host-agnostic-core-and-agy-modes.md)) |
+| the design and its decisions | [docs/02-design.md](docs/02-design.md), [docs/01-decisions.md](docs/01-decisions.md), [docs/adr/](docs/adr/) (notably [ADR-0008](docs/adr/0008-session-grants.md) and [ADR-0009](docs/adr/0009-host-agnostic-core-and-agy-modes.md)) |
 | the host-agnostic & `agy` implementation plan | [`.agent/specs/agy-agnostic.md`](.agent/specs/agy-agnostic.md) |
 | this repository's own working context | [`.agent/CONTEXT.md`](.agent/CONTEXT.md) |
 
@@ -221,8 +221,9 @@ The gate, the session brief, the skills and the eleven agents come along. What a
   and `never` rows emit `deny`. `/rules sync --runtime agy` renders
   `~/.gemini/antigravity-cli/settings.json` permissions without writing to it.
 - **Explicit Gemini agent tiers + overrides.** Agents default to `pro` for adversarial/security/language
-  roles and `flash` for parallel `consultant` checklists and lightweight `builder` tasks (never
-  `inherit`), overridable via `~/.config/cobot/models.json`, `.agent/models.json`, or `COBOT_AGENT_MODELS`.
+  roles and `flash` for parallel `consultant` checklists, `investigator` probes, and lightweight
+  `builder` tasks (never `inherit`), overridable via `~/.config/cobot/models.json`,
+  `.agent/models.json`, or `COBOT_AGENT_MODELS`.
 - **Every `agy` command asks**, because `agy plugin install` replaces plugins and a nested
   `agy -p` runs outside the gate. To quiet the read-only form, add
   `allow Bash(agy plugin validate*)` to `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`).

@@ -6062,6 +6062,8 @@ def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
 def verdict_is_session_ask(verdict: Verdict) -> bool:
     if verdict.decision != ASK:
         return False
+    if verdict.rule is not None and prompt_only(verdict.rule):
+        return False
     if verdict.session_ask is not None:
         return verdict.session_ask
     return is_local_dev_rule(verdict.rule)

@@ -321,6 +321,7 @@ def test_agy_section_coversUnprefixedNamesPlanModeModelsAndSwarm(session):
     for role in ("Neon", "Carbon", "Hydrogen", "Argon"):
         assert role in section
     assert "Advisor gate" in section and "same error twice" in section and "never on tiny" in section
+    assert "grants" in section.lower() and "claude code only" in section.lower()
 
 
 def test_session_reportsActiveModelOverridesInBothRuntimes(session, project, tmp_path, monkeypatch):

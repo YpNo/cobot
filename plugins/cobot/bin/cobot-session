@@ -164,6 +164,7 @@ lanes → `Workspace="share"`, reviews → `challenger` + `auditor` on `git diff
 - Advisor gate: consult `challenger` (`pro`/Carbon) only before freezing medium/large plans, after the \
 same error twice, or before closing small+ work (never on tiny).
 - Owner-only: onboard, rules, security-sweep; run security-sweep and learn via `invoke_subagent`.
+- Session grants are Claude Code only (`cobot-rules grant` is denied under agy).
 - Children inherit workspace AGENTS.md and GEMINI.md.
 - Builder proof is requested, not enforced; builders are not proven gated: review their diff before any outward step."""
 

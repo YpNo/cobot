@@ -1,6 +1,6 @@
 # Spec — Host-agnostic core, pure packaging, explicit Gemini tiers, and agy 1.5.11 alignment
 
-size: large · profile: library · owner: YpNo · date: 2026-11-19 · rebased onto `main` `356b6ff` (`feat/agy-agnostic`: `e7b45cb`..`4a847ff` + adaptations)
+size: large · profile: library · owner: YpNo · date: 2026-11-19 · rebased onto `main` `v0.4.0` (`d4b73ca`, `feat/agy-agnostic`)
 
 ## Goal
 
@@ -37,7 +37,7 @@ code inspection exposed six gaps in the single-tree 0.3.0 baseline (`ADR-0007`):
 
 ## Owner decisions (2026-11-18 / 2026-11-19)
 
-Recorded in [ADR-0008](../../docs/adr/0008-host-agnostic-core-and-agy-modes.md) and Decision 33 of
+Recorded in [ADR-0009](../../docs/adr/0009-host-agnostic-core-and-agy-modes.md) and Decision 39 of
 [docs/01-decisions.md](../../docs/01-decisions.md):
 
 1. **Packaging architecture — Option C (canonical core + pure per-host build).**
@@ -65,27 +65,27 @@ Recorded in [ADR-0008](../../docs/adr/0008-host-agnostic-core-and-agy-modes.md) 
 4. **Explicit task-matched Gemini tiers + overrides (not blanket `inherit`).**
    - Owner rejected defaulting every agent to `inherit`: `agents/*.md` uses `pro` for `challenger`,
      `auditor`, `learner`, and the 5 language builders (`rust-`, `go-`, `python-`, `typescript-`,
-     `terraform-builder`), and `flash` for `consultant` (parallel domain checklists) and generic
-     `builder`.
+     `terraform-builder`), and `flash` for `consultant` (parallel domain checklists), `investigator`
+     (read-only debug/reverse probes), and generic `builder`.
    - Runtime/owner/project overrides resolve in order: trusted `.agent/models.json` <
      `~/.config/cobot/models.json` < `--models <file>` < `COBOT_AGENT_MODELS` (including `*`/global
-     keys and dynamic `invoke_subagent(Model=...)`). `swarm` roles map to Gemini 4 `Carbon` /
-     `Hydrogen` / `Argon` / `Flash`.
+     keys and dynamic `invoke_subagent(Model=...)`). `swarm` roles map to Gemini 4 `Neon` /
+     `Carbon` / `Hydrogen` / `Argon`.
 
 ## Implementation plan (`T01` → `T08`, TDD)
 
-All eight tasks landed on `feat/agy-agnostic` (rebased onto `main` `356b6ff`):
+All eight tasks landed on `feat/agy-agnostic` (rebased onto `main` `v0.4.0`, `d4b73ca`):
 
 | Task | Scope | Commit | Primary files |
 |---|---|---|---|
-| **T01** | Move `rules/default.rules` → `policy/default.rules`; create pure packager & hook-group randomizer; wire `install.sh --agy` and `check-plugin.py` | `e7b45cb` | `plugins/cobot/policy/default.rules`, `scripts/package-plugin.py`, `scripts/check-plugin.py`, `install.sh`, `bin/cobot-rules` |
-| **T02** | Host-agnostic XDG `~/.config/cobot/` with `~/.claude/cobot*` fallback and self-protection rules | `b916c95` | `bin/_cobot_common.py`, `bin/cobot-rules`, `bin/cobot-env`, `policy/default.rules` |
-| **T03** | Canonical `agent-defs/*.md`, symmetric `sync-agents.py`, explicit Gemini tiers (`pro`/`flash`), multi-level model overrides, `read_file` in `agy` toolset | `ec0ace3` | `plugins/cobot/agent-defs/*.md`, `scripts/sync-agents.py`, `bin/_cobot_agy.py`, `bin/_cobot_common.py`, `scripts/package-plugin.py`, `scripts/check-plugin.py` |
-| **T04** | Split `ask` (local repeatable dev) vs `force_ask` under `agy` and add `cobot-rules sync --runtime agy` | `4f7fcb8` | `bin/cobot-rules`, `tests/test_gate_agy.py`, `tests/test_cobot_rules.py` |
-| **T05** | Govern `agy 1.5.11` `swarm`, board tools (`post_message`, `read_board`, `swarm_wait`), and `list_resources`/`read_resource` | `5e23672` | `bin/_cobot_agy.py`, `bin/cobot-rules`, `tests/test_gate_agy.py` |
-| **T06** | Neutralize `protocol.md`, `cobot-session` (+ agy host adapter & active model overrides), and 10 workflow `SKILL.md` files | `934dc40` | `plugins/cobot/protocol.md`, `bin/cobot-session`, `plugins/cobot/skills/*/SKILL.md`, `tests/test_cobot_session.py` |
-| **T07** | Write ADR-0008, update `antigravity-mechanics.md`, `release.yml`, `README.md`, `architecture.md`, `configuration.md`, `CHANGELOG.md` | `dbb5f7a` | `docs/adr/0008-*.md`, `docs/reference/antigravity-mechanics.md`, `.github/workflows/release.yml`, `README.md`, `docs/*.md`, `CHANGELOG.md` |
-| **T08** | Update `smoke-agy.sh` (pure bundle check + gate mode probe), update `harnesses.md` (`1.5.11` validate/install ok) and `JOURNAL.md` | `24636d3` | `scripts/spikes/smoke-agy.sh`, `docs/harnesses.md`, `.agent/JOURNAL.md` |
+| **T01** | Move `rules/default.rules` → `policy/default.rules`; create pure packager & hook-group randomizer; wire `install.sh --agy` and `check-plugin.py` | `7680f59` | `plugins/cobot/policy/default.rules`, `scripts/package-plugin.py`, `scripts/check-plugin.py`, `install.sh`, `bin/cobot-rules` |
+| **T02** | Host-agnostic XDG `~/.config/cobot/` with `~/.claude/cobot*` fallback and self-protection rules | `45d52fc` | `bin/_cobot_common.py`, `bin/cobot-rules`, `bin/cobot-env`, `policy/default.rules` |
+| **T03** | Canonical `agent-defs/*.md`, symmetric `sync-agents.py`, explicit Gemini tiers (`pro`/`flash`), multi-level model overrides, `read_file` in `agy` toolset | `c7d68cd` | `plugins/cobot/agent-defs/*.md`, `scripts/sync-agents.py`, `bin/_cobot_agy.py`, `bin/_cobot_common.py`, `scripts/package-plugin.py`, `scripts/check-plugin.py` |
+| **T04** | Split `ask` (local repeatable dev) vs `force_ask` under `agy` and add `cobot-rules sync --runtime agy` | `9947591` | `bin/cobot-rules`, `tests/test_gate_agy.py`, `tests/test_cobot_rules.py` |
+| **T05** | Govern `agy 1.5.11` `swarm`, board tools (`post_message`, `read_board`, `swarm_wait`), and `list_resources`/`read_resource` | `f93ed29` | `bin/_cobot_agy.py`, `bin/cobot-rules`, `tests/test_gate_agy.py` |
+| **T06** | Neutralize `protocol.md`, `cobot-session` (+ agy host adapter & active model overrides), and 10 workflow `SKILL.md` files | `37991d1` | `plugins/cobot/protocol.md`, `bin/cobot-session`, `plugins/cobot/skills/*/SKILL.md`, `tests/test_cobot_session.py` |
+| **T07** | Write ADR-0009 (renamed from 0008 after session-grants), update `antigravity-mechanics.md`, `release.yml`, `README.md`, `architecture.md`, `configuration.md`, `CHANGELOG.md` | `5197797` | `docs/adr/0009-*.md`, `docs/reference/antigravity-mechanics.md`, `.github/workflows/release.yml`, `README.md`, `docs/*.md`, `CHANGELOG.md` |
+| **T08** | Update `smoke-agy.sh` (pure bundle check + gate mode probe), update `harnesses.md` (`1.5.11` validate/install ok) and `JOURNAL.md` | `3aeeb79` | `scripts/spikes/smoke-agy.sh`, `docs/harnesses.md`, `.agent/JOURNAL.md` |
 
 ## Post-rebase adaptations (`main` `356b6ff` — PRs #74 & #75)
 
@@ -144,16 +144,45 @@ external multi-agent prompt was challenged before implementation:
      `challenger` (`pro`/Carbon) only before freezing medium/large plans (`/spec`), after hitting
      the exact same error twice, or before closing small+ work (never on `tiny`).
 
+## Post-`v0.4.0` rebase & `agy 1.5.19` adaptations (2026-11-28)
+
+Rebasing `feat/agy-agnostic` onto `origin/main` `v0.4.0` (`d4b73ca`, PRs #76–#91) and upgrading
+to `agy 1.5.19` added six targeted adaptations:
+
+1. **11th agent `investigator`**: added canonical `plugins/cobot/agent-defs/investigator.md`
+   (`agy_model: flash`, `claude_model: sonnet`), kept `investigator` in `NO_COMMANDS`, mapped it
+   to `gemini-4-hydrogen-medium` in `SWARM_GEMINI4_MODELS`, and synced `agent-defs/challenger.md`
+   with `v0.4.0`'s *Trust boundaries* and `Experts:` steps.
+2. **Pure `agy` packaging**: added `hooks/grant.sh` to `STRIPPED_PATHS["agy"]` in
+   `scripts/package-plugin.py` (34 skills, 11 agents, 0 warnings under `agy plugin validate --strict`).
+3. **`agy 1.5.16–1.5.19` tools & global skills**: allowed `update_steps` in `_cobot_agy.py`
+   (`ORCHESTRATION_TOOLS` + `NO_OPINION_TOOLS`) and sealed `~/.agents/skills/*` with `never` rules
+   in `policy/default.rules` (alongside `~/.config/cobot/*` covering XDG `grants/` and F-58 parity
+   for `agy *plugin* disable --all|-a|remove`).
+4. **Gate `v0.4.0` strictness**: `verdict_is_session_ask()` rejects any `prompt_only` rule
+   (`terraform apply`/`destroy`), keeping all `v0.4.0` critical asks (`terraform`, `hass-cli`,
+   `claude mcp add`, `cobot-reverse` layers) in `force_ask`, while `gate_agy()` keeps refusing
+   `cobot-rules grant` (`deny`).
+5. **Skills & session brief parity**: aligned `/debug`, `/reverse`, `expert-gcp`
+   (`~/.gemini/config/mcp_config.json`), `protocol.md`, and `cobot-session` (`Session grants are
+   Claude Code only`).
+6. **ADR-0009 & Decision 39**: renamed `docs/adr/0008-host-agnostic-core-and-agy-modes.md` →
+   `docs/adr/0009-host-agnostic-core-and-agy-modes.md` (after `0008-session-grants.md`) and
+   renumbered the decision from `#33` → `#39`.
+
 ## Verification & known gaps
 
-- Passed on rebased branch: `ruff` check & format, `shellcheck`, `check-plugin.py`,
-  `sync-agents.py --check`, `markdownlint-cli2`, `cobot-memory check`, targeted `agy`/workflow/memory
-  tests (`test_gate_agy.py`, `test_workflow_skills.py`, `test_check_plugin.py`, `test_cobot_memory.py`
-  except macOS `\xff` filename), and throwaway-HOME `./install.sh --agy` + `agy plugin validate --strict`
-  (0 warnings, `rules 0`, `skills 30`, `agents 10`, `hooks 1`).
-- macOS APFS/symlink environment failures in untouched Linux-assumed upstream tests: 4 in
-  `tests/test_cobot_rules.py` (line 694 `/etc` symlink; lines 3841 and 3913 case-insensitive
-  `Dockerfile`) and 1 in `tests/test_cobot_memory.py` (`test_stampReadiness_nonUtf8Name_noCrash`,
-  APFS `[Errno 92]` on raw `\xff` filename).
+- Passed on rebased branch (`v0.4.0` + `agy 1.5.19`): `ruff@0.17.6` check & format, `shellcheck`,
+  `check-plugin.py`, `sync-agents.py --check`, `markdownlint-cli2@0.24.2`, `cobot-memory check`,
+  targeted `pytest` (502 passed across gate, packaging, session, agents, debug, reverse, gcp-mcp,
+  grant-texts, probe-report, workflow, check-plugin), full `pytest --cov=plugins/cobot/bin`
+  (`98.19 %` coverage), and throwaway-HOME `./install.sh --agy` + `agy plugin validate --strict`
+  on `agy 1.5.19` (0 warnings, `skills 34 · agents 11 · rules 0 · hooks 1`).
+- 15 environment-only upstream test failures on macOS/Python 3.15 (expected green on Linux CI /
+  Python 3.13): APFS case-insensitive `Dockerfile` (3) and non-UTF-8 `\xff.rs` (1), `/etc` →
+  `/private/etc` symlink (1), Linux `/home` assumptions in `test_gate_f56_f60`/`f61_f62` (9), and
+  Python 3.15 iterative JSON decoder in `test_gcp_mcp_check` (1).
+- Remaining checks for Claude Code / CI before merge: `claude plugin validate plugins/cobot --strict`
+  + `claude plugin validate . --strict`, Linux full `pytest` suite, and `zizmor` on `release.yml`.
 - Live signed-in `smoke-agy.sh` (real HOME) and live `swarm`/subagent runs remain `not run` inside
   the sandboxed workspace until executed in the owner's terminal (`./install.sh --agy && sh scripts/spikes/smoke-agy.sh`).

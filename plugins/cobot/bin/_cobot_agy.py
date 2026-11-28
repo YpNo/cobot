@@ -40,7 +40,7 @@ FILE_TOOLS = frozenset(CLAUDE_TO_AGY["Edit"] + CLAUDE_TO_AGY["Write"])
 ORCHESTRATION_TOOLS = frozenset(
     {"ask_question", "send_message", "list_permissions", "ask_permission", "finish", "skill_search"}
     | {"schedule", "manage_task", "manage_subagents", "invoke_subagent", "define_subagent", "run_workflow"}
-    | {"swarm", "post_message", "read_board", "swarm_wait"}
+    | {"swarm", "post_message", "read_board", "swarm_wait", "update_steps"}
 )
 MCP_RESOURCE_TOOLS = frozenset({"list_resources", "read_resource"})
 AGY_TOOLS = (
@@ -135,7 +135,7 @@ NO_OPINION, ASK, DENY = "no opinion", "ask", "deny"
 TARGET_FILE_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
 WRITE_TOOLS = frozenset(CLAUDE_TO_AGY["Write"])
 NO_OPINION_TOOLS = READ_TOOLS | {"ask_question", "send_message", "list_permissions", "ask_permission"}
-NO_OPINION_TOOLS |= {"finish", "skill_search", "post_message", "read_board", "swarm_wait"}
+NO_OPINION_TOOLS |= {"finish", "skill_search", "post_message", "read_board", "swarm_wait", "update_steps"}
 TASK_ACTIONS = frozenset({"list", "status", "kill"})  # manage_task without input to a running task
 SUBAGENT_ACTIONS = frozenset({"list", "kill", "kill_all"})
 SWARM_SAFE_ACTIONS = frozenset({"status", "models", "title", "kill"})

@@ -3,7 +3,7 @@
 For contributors, agents and architects working on cobot itself. The verified commands, with the
 date each last ran, are in [`.agent/CONTEXT.md`](../.agent/CONTEXT.md). Architectural context,
 the host-agnostic evolution plan and owner decisions live in
-[docs/01-decisions.md](01-decisions.md), [docs/adr/0008-host-agnostic-core-and-agy-modes.md](adr/0008-host-agnostic-core-and-agy-modes.md)
+[docs/01-decisions.md](01-decisions.md), [docs/adr/0009-host-agnostic-core-and-agy-modes.md](adr/0009-host-agnostic-core-and-agy-modes.md)
 and [`.agent/specs/agy-agnostic.md`](../.agent/specs/agy-agnostic.md).
 
 ## Prerequisites

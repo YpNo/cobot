@@ -1,6 +1,6 @@
 ---
 name: investigator
-description: Read-only probe for /debug and /reverse. Tests one hypothesis against one target with one expert skill, returns the commands it ran with exit codes, a graded verdict. Never edits, never mutates a live system.
+description: Read-only probe for /cobot:debug and /cobot:reverse. Tests one hypothesis against one target with one expert skill, returns the commands it ran with exit codes, a graded verdict. Never edits, never mutates a live system.
 tools: Read, Grep, Glob, Bash, WebFetch
 agy_model: flash
 claude_model: sonnet

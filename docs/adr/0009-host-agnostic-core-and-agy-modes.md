@@ -1,7 +1,7 @@
-# ADR-0008 — Host-agnostic core, pure packaging, explicit Gemini tiers, and agy mode alignment
+# ADR-0009 — Host-agnostic core, pure packaging, explicit Gemini tiers, and agy mode alignment
 
-Status: accepted · Date: 2026-11-19 · Amends: ADR-0007 · Relates to: ADR-0001 (one plugin),
-ADR-0003 (host boundary)
+Status: accepted · Date: 2026-11-19 (amended 2026-11-28 for v0.4.0 & agy 1.5.19) · Amends: ADR-0007 ·
+Relates to: ADR-0001 (one plugin), ADR-0003 (host boundary), ADR-0008 (session grants, Claude Code only)
 
 ## Context
 
@@ -33,20 +33,24 @@ of ADR-0007 exposed four structural gaps:
    (`~/.config/cobot`), with zero breaking change for existing Claude Code setups.
 3. **Explicit task-matched Gemini tiers + multi-level overrides.** Under `agy`, default `agents/*.md`
    tiers match the task rather than `inherit`: `pro` for `challenger`, `auditor`, `learner`, and
-   the five language builders; `flash` for `consultant` (parallel domain checklists) and `builder`.
+   the five language builders; `flash` for `consultant` (parallel domain checklists),
+   `investigator` (read-only debug/reverse probes), and `builder`.
    Overrides merge in order: trusted `.agent/models.json` < `~/.config/cobot/models.json` <
    `--models <file>` < `COBOT_AGENT_MODELS` (including global overrides and dynamic
    `invoke_subagent(Model=...)`). `/swarm` roles map to Gemini 4 `Neon` (`*-builder` code),
-   `Carbon` (`challenger`/`auditor` advisor), `Hydrogen` (`consultant`/`builder` medium), and
-   `Argon` (`learner`). A proportional Advisor gate consults `challenger` (`pro`/Carbon) before
-   freezing medium/large plans, after hitting the exact same error twice, or before closing small+
-   work (never on tiny).
-4. **Mode-aware `ask` vs `force_ask` and `1.5.11` tools.** Under `agy`, `cobot-rules gate` emits
-   `ask` (respecting *Always Allow* per session) only when every matching ask in a command is a
-   local repeatable dev rule or opaque local dev runner (`make`, `just`, `uvx`, `npx`, `npm run`),
-   and `force_ask` for all outward, destructive, privilege, credential, `swarm add/model`, and
-   mixed calls. `cobot-rules sync --runtime agy` renders `~/.gemini/antigravity-cli/settings.json`
-   diff fragments (`command(...)`, `write_file(...)`, `mcp(srv/tool)`).
+   `Carbon` (`challenger`/`auditor` advisor), `Hydrogen` (`consultant`/`investigator`/`builder`
+   medium), and `Argon` (`learner`). A proportional Advisor gate consults `challenger` (`pro`/Carbon)
+   before freezing medium/large plans, after hitting the exact same error twice, or before closing
+   small+ work (never on tiny).
+4. **Mode-aware `ask` vs `force_ask`, `1.5.19` tools, and `v0.4.0` parity.** Under `agy`,
+   `cobot-rules gate` emits `ask` (respecting *Always Allow* per session) only when every matching
+   ask in a command is a local repeatable dev rule or opaque local dev runner (`make`, `just`,
+   `uvx`, `npx`, `npm run`), and `force_ask` for all outward, destructive, prompt-only (`terraform
+   apply/destroy`), credential, privilege, `swarm add/model`, and mixed calls. `cobot-rules grant`
+   is denied under `agy` (ADR-0008). `update_steps` (`1.5.16+`) is allowed, and `~/.agents/skills/*`
+   plus `~/.config/cobot/*` are sealed by `never` rules. `cobot-rules sync --runtime agy` renders
+   `~/.gemini/antigravity-cli/settings.json` diff fragments (`command(...)`, `write_file(...)`,
+   `mcp(srv/tool)`).
 
 ## Consequences
 

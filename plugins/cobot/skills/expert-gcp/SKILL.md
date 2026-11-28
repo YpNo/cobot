@@ -203,9 +203,9 @@ memory: no question, no write, CLI reads. No CONTEXT.md: ask, record nothing, pr
 `/cobot:onboard`. Only the main thread writes the line, never a consultant or a probe.
 
 - **yes**, and `mcp__gcp-*` tools present: read through them from the main thread.
-- **yes**, no tool in the session (not registered, not signed in, or under agy, which has no
-  `claude mcp`): name the missing step once this session, from `references/mcp.md` "Per
-  repository", then read through `gcloud`. Never re-ask.
+- **yes**, no tool in the session (not registered, not signed in, or under agy where MCP servers
+  live in `~/.gemini/config/mcp_config.json`): name the missing step once this session, from
+  `references/mcp.md` "Per repository", then read through `gcloud`. Never re-ask.
 - **no**: the silent `gcloud logging read`, `container clusters describe`, `kubectl get events`.
 - **Neither available** (no `gcloud`, no credentials): print the commands and ask the owner to
   paste the output. Never guess.

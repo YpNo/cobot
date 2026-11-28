@@ -1,4 +1,4 @@
-# Antigravity CLI mechanics that shape cobot (verified 2026-11-23, agy 1.5.14)
+# Antigravity CLI mechanics that shape cobot (verified 2026-11-28, agy 1.5.19)
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
@@ -41,7 +41,9 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `hooks.json`, through `sh -c`, with `PLUGIN_ROOT` and `PLUGIN_DATA` in the environment, not
   substituted into `command` (docs). Default timeout 30 s.
 - Discovery: `.agents/`, `.agent/` (legacy, one level deep), `_agents`, `_agent` are
-  customization roots: hooks, plugins and skills found there load (docs; spec pass 3).
+  customization roots: hooks, plugins and skills found there load (docs; spec pass 3). Since
+  `1.5.16`, user-global skills in `~/.agents/skills` also load automatically (`~/.gemini` wins on
+  collision; changelog), so cobot seals `~/.agents/skills/*` with `never` rules.
 
 ## Hooks
 
@@ -89,8 +91,8 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `Subagents` array), `manage_subagents`, `define_subagent`, `run_workflow` (`Script` or
   `ScriptPath`, Python; 1.5.9+), `schedule` (`TimerCondition` runs a command), `swarm` (`status`,
   `models`, `add`, `model`, `kill`, `title`), `post_message`, `read_board`, `swarm_wait`,
-  `ask_question`, `send_message`, `list_permissions`, `ask_permission`, `finish`,
-  `skill_search` (live 1.5.11; docs; changelog).
+  `update_steps` (`1.5.16+` live checklist), `ask_question`, `send_message`, `list_permissions`,
+  `ask_permission`, `finish`, `skill_search` (live 1.5.19; docs; changelog).
 - MCP: lazy `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`), resource tools
   `list_resources` / `read_resource` (`ServerName`), or eager `mcp_<server>_<tool>`; a plugin's
   servers are named `<plugin>_<server>` (changelog 1.2.2; observed live on `dak_bigquery`).

@@ -776,3 +776,24 @@ Proof: cobot-memory learn --dry-run then learn and learn --promote --in-place --
 Open: F-75, two security-sweep checks (AX Task spec.debug: true; an exposed ax-server Service), owner-approved for their own spec and PR. Substrate threat-model.md and extensibility.md unread. Re-check the AX version lines when v0.4.0 final ships.
 Next: the owner's go for the push and the PR, then spec sweep-ax-checks.
 verified: tree 495bf05c9190f16288f78bc359c437f9fd0a092e · cobot-memory learn and promote, check-plugin, ruff, markdownlint, pytest -k learn/knowledge/skill (check-plugin and ruff re-run after the rebase on 9bfeb1d)
+
+## 2026-11-28 — release 0.4.0 cut
+Changed: version 0.4.0 in both plugin manifests and the marketplace; CHANGELOG ## [0.4.0] - 2026-11-28 with a summary, and the AX and Agent Substrate knowledge entry PR 90 left out; README clones v0.4.0.
+Why: the owner: 'Prepare the 0.4.0 release meanwhile', then 'Push and open the release PR'. 0.4.0 holds decisions 30 to 38 and every gate PR since 0.3.0, through F-73.
+Proof: the release workflow's checks run locally (three versions agree, the heading exists, notes 477 lines); claude plugin validate --strict on the plugin and the marketplace (2.1.326); check-plugin, sync-agents, markdownlint clean; pytest -k version/manifest/marketplace/plugin 48 passed. CI eval run 46169945298 (debug-routes-by-evidence, 2.1.331, main deb733e) passed.
+Open: the full suite with coverage was still running at commit time; the reverse-* CI eval run 46170320106 was running. Currency gaps reported, not fixed: Claude Code 2.1.332 (CI pins 2.1.331), markdownlint-cli2-action v25.1.0 (v25.0.0), zizmor-action v0.9.2 (v0.8.1). Tag and GitHub release only on the owner's yes.
+verified: tree 093c66a26c6ad017dc60b404ce7ac0b34a5ac66c · release checks, plugin validate --strict x2, check-plugin, sync-agents, markdownlint, focused pytest
+
+## 2026-11-28 — release 0.4.0: docs checked against the code, backlog written
+Changed: README (credential printers ask or are refused, the Home Assistant and reverse experts, cobot-usage, CI triggers, every command's arguments), architecture (gate matcher with MultiEdit and WebFetch; memory folders debug, reverse, labs, noticed.md), configuration (refused printers, labs and COBOT_SOURCE rows), development (CI triggers, both plugin.json files in release and bump), harnesses (a 2.1.331 row), 02-design (layout, bin, evals, install modes, listing budget, deep-review not shipped, uninstall); docs/design-inputs/backlog-after-0.4.0.md lists what is still wanted.
+Why: the owner: 'Could check all the docs, readme and write down the remaining wanted features we have in mind. I will start a new session after the release'. Two read-only agents audited the docs against the code and inventoried FINDINGS, specs, journal, ADRs, design, harnesses and blocked evals; the credential printers were re-checked with cobot-rules check.
+Proof: markdownlint-cli2 0.24.2 on copies outside the worktree ignore, 0 issues; check-plugin ok; the 12 test files that read the docs, 3146 passed. CI evals on main deb733e, 2.1.331: debug-routes-by-evidence 3/3 (run 46169945298), reverse-device-declared 3/3 and reverse-inspect-first 1/3 (run 46170320106, two replies without a grade column), filed in the backlog.
+Open: the backlog file, for the next session; tag v0.4.0 on the owner's yes after the merge.
+verified: tree 093c66a26c6ad017dc60b404ce7ac0b34a5ac66c · markdownlint, check-plugin, doc-reading tests
+
+## 2026-11-28 — release 0.4.0: the reverse answer grades each claim
+Changed: reverse SKILL.md gains step 8, Answer: the reply grades each claim as the record does, a findings table with a grade column (observed, derived or inferred, with its authority), an inference never written as fact; the graded grader of reverse-inspect-first accepts derived too; tests (eight steps, the Answer step); CHANGELOG Fixed; the backlog row now waits on a CI run.
+Why: CI 2.1.331 run 46170320106 on main deb733e: reverse-inspect-first passed 1 of 3, two replies giving file offsets and no grade. The owner: 'I have to add it to the release'.
+Proof: local reverse-inspect-first on this branch (2.1.326, sonnet-5-5, 3 runs each arm, about 1.00 USD): 1.00 1.00 1.00 with the plugin, 0.50 without; pytest test_reverse_skills, test_eval_graders, test_check_plugin, test_workflow_skills, test_debug_skill 264 passed; ruff, check-plugin, sync-agents, markdownlint clean.
+Open: the case on CI 2.1.331 after the merge; tag v0.4.0 on the owner's yes.
+verified: tree 379c6a12b1aad3bf8fa597318f2a54b484a8b661 · local eval run, focused tests, ruff, check-plugin, sync-agents, markdownlint

@@ -92,6 +92,7 @@ def test_homeAssistantExpert_pointsAtTheReplayDiscipline():
 LEAD = PLUGIN / "skills" / "reverse"
 STEPS = [
     "Frame", "Inspect", "Hypotheses", "Probe", "Declare, then run or intercept", "Device, last", "Record",
+    "Answer",
 ]  # fmt: skip
 
 
@@ -114,9 +115,16 @@ def test_reverseLead_userAndModelInvocable_mainThread():
     assert "user-invocable: false" not in head and "context: fork" not in head
 
 
-def test_reverseLead_sevenStepsInOrder():
+def test_reverseLead_eightStepsInOrder():
     positions = [lead().index(f"{n}. **{s}") for n, s in enumerate(STEPS, 1)]
     assert positions == sorted(positions)
+
+
+def test_reverseLead_answer_gradesEachClaim():
+    # CI 2.1.331 run 46170320106: two of three replies gave file offsets, no grade (evidence.md R-1)
+    answer = step("Answer")
+    assert "`grade` column" in answer and all(g in answer for g in ("`observed`", "`derived`", "`inferred`"))
+    assert "never written as fact" in answer
 
 
 def test_reverseLead_frame_asksOriginAndSandbox_andScopesToTheOwnersDevices():

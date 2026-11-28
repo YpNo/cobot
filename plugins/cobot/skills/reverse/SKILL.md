@@ -67,6 +67,9 @@ operates, for interoperability. A request about someone else's device stops here
    `git add`: it fails on a secret-shaped line, a tracked capture or dump, or a folder others
    can read; fix the cause, never the check. Then a journal line (`cobot-memory journal add`) and
    `cobot-memory findings add` for anything found outside the study.
+8. **Answer.** Your reply to the owner grades each claim as the record does: a findings table
+   carries a `grade` column (`observed`, `derived` or `inferred`, with its authority), and an
+   inference is never written as fact.
 
 Under Antigravity the investigator has no command tool: run the inspect reads yourself, one per
 hypothesis, say so in the record, and keep the same report shape.

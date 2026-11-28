@@ -82,7 +82,7 @@ scripts/spikes/smoke-agy.sh` for agy. Their results go into [harnesses.md](harne
 
 ## CI/CD
 
-`ci.yml` runs on every push and pull request: ruff, shellcheck, the plugin contract check,
+`ci.yml` runs on every pull request and every push to `main`: ruff, shellcheck, the plugin contract check,
 plugin and marketplace validation, pytest with the 85 % coverage gate, markdownlint and zizmor,
 with one aggregator check (`ci-ok`). The eval job runs only on manual dispatch with the `evals`
 input:
@@ -97,8 +97,8 @@ and a second `--case` replaces the first). Two artifacts come back,
 pass or fail: `eval-result` (the JSON result and the HTML report) and `eval-traces` (each run's
 `trace.jsonl`; `tracePath` in the result says which run it is), kept 14 days.
 
-`release.yml` runs on a `vX.Y.Z` tag: it checks that `plugin.json`, `marketplace.json` and the
-changelog agree, then creates the GitHub release from the changelog section. Every action is
+`release.yml` runs on a `vX.Y.Z` tag: it checks that both `plugin.json` files (Claude Code and
+Antigravity), `marketplace.json` and the changelog agree, then creates the GitHub release from the changelog section. Every action is
 pinned to a commit SHA and tokens are read-only except the release job.
 
 `knowledge-refresh.yml` runs weekly (and on dispatch): it picks the two stalest knowledge skills
@@ -131,7 +131,8 @@ updates into one PR.
 
 ## Releasing
 
-Bump `plugins/cobot/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, cut the
+Bump `plugins/cobot/.claude-plugin/plugin.json`, `plugins/cobot/.antigravity-plugin/plugin.json`
+and `.claude-plugin/marketplace.json`, cut the
 changelog's Unreleased section to `## [X.Y.Z] - <date>`, merge, then the owner pushes the tag
 `vX.Y.Z`; `release.yml` publishes. `claude plugin update` only picks up a version change.
 

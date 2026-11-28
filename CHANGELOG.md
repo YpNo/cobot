@@ -6,8 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+cobot learns to diagnose and to study your own devices, and lets the main thread act inside a
+lab you name. `/cobot:debug` leads a diagnosis through read-only investigators, and
+`/cobot:reverse` studies a device or firmware you operate, host first and device last, with
+backups before any write. Session grants let a lab or a demo run its commands without a prompt
+for each one. New experts cover Home Assistant, and Google Cloud gains an opt-in for live reads
+through its MCP servers. The gate reads far more of the shell: variables, newlines, copies and
+downloads where they land, inline code, editors and debuggers, loader variables, `git -c`, and
+Claude Code started from Bash. It also refuses a command too long or too slow to judge within
+the hook's time limit. Builder reports are checked in the desktop app, each verified change is
+one commit, and a spec names its trust boundaries.
+
 ### Added
 
+- **AX and Agent Substrate knowledge** in `expert-kubernetes` (14 lines) and `expert-gcp` (2
+  lines), knowledge only: their trust boundary, from the projects' own sources at AX
+  v0.4.0-rc.2 and Substrate v1.0.1. Two security-sweep checks for them wait as F-75.
 - **Reverse engineering of your own devices (decision 38).** `/cobot:reverse <device or file,
   question>` leads a study in the main thread, for interoperability with equipment you operate.
   It inspects the files first, sends read-only investigators with the new `expert-reverse`,
@@ -222,6 +238,9 @@ All notable changes to this project are documented here. The format follows
   and debug evals on 2.1.331 found the leads skipping probes without saying so, and two
   graders failing harmless output: a warning against `espefuse burn-*`, and `ls /dev/ttyUSB*`.
   Those graders now read commands only, and listing `/dev` is not a device run, as in the gate.
+- `/cobot:reverse` grades each claim in its answer, not only in the record: a new last step,
+  *Answer*, gives a findings table a `grade` column. On 2.1.331, two of three answers had given
+  file offsets and no grades.
 - The onboard templates no longer claim proof before anything ran (F-38): the verified table's
   placeholders say `not run yet`, the journal template has no entry to delete by hand, and
   `cobot-memory init` writes the `none yet` row itself on a new tree.

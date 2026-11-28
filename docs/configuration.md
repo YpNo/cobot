@@ -35,10 +35,12 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 | `XDG_CACHE_HOME` | path | `~/.cache` | captures, extractions and sandbox outputs of a reverse study under `cobot/reverse/<repo>/<slug>/` (0700, disposable); probes may meet Claude Code's own read prompt there, and adding it to `additionalDirectories` in your settings is your choice, never cobot's (decision 38) |
 | `.agent/reverse/<date>-<slug>.md` | Markdown from `skills/reverse/template.md`, `status: open \| closed` | absent | one record per `/cobot:reverse` study, committed like a spec: redacted excerpts, paths and sha256 sums, never a capture or a dump; `cobot-memory reverse check` and `check` exit 1 on a secret-shaped line (the debug patterns plus HTTP Basic, cookies, Wi-Fi passphrases and key-named values of any length; `<redacted>` is clean), an excerpt over 20 lines or 2000 characters, a tracked capture (`*.pcap*`, `*.cap`, `*.har`, `*.sr`, `*.sal`, `*.vcd`, `*.flows`), a tracked `*.bin` or `*.img` a record names, or a capture or backup folder others can read; a repository with no reverse record or folder is not judged (decision 38) |
 | `.agent/debug/<date>-<slug>.md` | Markdown from `skills/debug/template.md`, `status: open \| resolved \| unresolved` | absent | one record per `/cobot:debug` investigation, committed like a spec (outside the tree in foreign mode); the gate refuses an Edit or Write there whose text is secret-shaped (`SECRET_RE` plus `ya29.` tokens, JWTs, `Bearer` headers, URL credentials, kubeconfig `client-*-data`, `"private_key":`), naming the kind, and `cobot-memory debug check` and `check` exit 1 on one or on an excerpt over 20 lines or 2000 characters; `<redacted>` is clean; the brief's findings line ends `; debug: <n> open` (decision 35) |
+| `.agent/labs/<slug>.md` | Markdown | absent | a lab's log under a session grant: each command with its exit code and inverse, then the teardown (decision 34) |
 | `.agent/noticed.md` | Markdown, one dated line per item | absent | builders' `Noticed:` items the report hook parked; `/cobot:wrap` files or drops each, and `cobot-memory noticed list` and `noticed clear` read and empty it |
 | `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `MISE_DATA_DIR`, `ASDF_DATA_DIR`, `CONTAINER_ID` | read only | unset | what `cobot-env detect` reads besides PATH: the engine behind docker, the mise and asdf shims folders (a hit there is a shim, not trusted in foreign mode; decision 29), the distrobox it runs in |
 | `COBOT_RULES_OWNER`, `COBOT_RULES_PROJECT_DIR` | paths | unset | override the owner file and the project directory (tests, spikes) |
 | `COBOT_GATE_LOG` | path | unset | append one JSON line per judged call: tool, decision, first 120 chars |
+| `COBOT_SOURCE` | path | unset | the cobot checkout `learn --promote` writes to, when `--source` is not given and no directory marketplace is known |
 | `COBOT_GATE_DEADLINE` | seconds, 1 to 8 | `8` | agy gate shim: the deadline before it answers deny (the hook's timeout in the root `hooks.json` is 10) |
 | `~/.gemini/config/mcp_config.json`, `~/.gemini/config/plugins/*/mcp_config.json` or `mcp.json` | read only | absent | agy MCP server names, so an eager `mcp_<server>_<tool>` call splits at a known server |
 
@@ -398,21 +400,22 @@ Forge deletions are refused in every layer, for `gh`, `glab`, `gt` and `tea` ali
 secrets, variables, labels, caches, runs, gists, keys, issues, merge requests, pipelines and
 deploy keys, with or without `-R`. `cobot-rules sync` renders them in `permissions.deny`.
 
-Commands that print a credential into the transcript ask. The claim covers these named printers,
-not every way a secret can be printed:
+Commands that print a credential into the transcript ask, or are refused where the line says
+so. The claim covers these named printers, not every way a secret can be printed:
 
 - `gh auth token`, and `gh auth status` or `glab auth status` showing the token (`-t`,
   `--show-token`, in a cluster too);
 - `glab config get token`;
 - `gcloud auth print-access-token` and `print-identity-token` (also under `application-default`),
-  `gcloud config config-helper` and `gcloud secrets versions access`;
+  `gcloud config config-helper` and `gcloud secrets versions access` (refused);
 - `git credential fill`, `git credential-<helper> get` and `docker-credential-* get`;
 - `kubectl config view --raw` or `--flatten`, `kubectl get secret` with an output that prints its
   data (`yaml`, `kyaml`, `json`, `jsonpath`, `go-template`, `custom-columns`, in any case, or
-  `--template`), and `kubectl get --raw` of a secrets path;
+  `--template`), and `kubectl get --raw` of a secrets path (refused);
 - `npm token list`.
 
-An owner `allow` line lifts one form (`allow Bash(gh auth token*)`). A gcloud command is read
+An owner `allow` line lifts one asked form (`allow Bash(gh auth token*)`); a refused one stays
+refused. A gcloud command is read
 without its release track and the flags between its words (`gcloud beta secrets --project p
 versions access`), so these rows and the read lists see its command words.
 

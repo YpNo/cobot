@@ -31,7 +31,9 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 | `.agent/CONTEXT.md` `runs:` | header field | `host` | where commands run locally (`podman · builds: distrobox enter dev --`), asked by onboard step 3b or a new project's first spec; verified commands stay bare and CI runs them bare |
 | `.agent/CONTEXT.md` `gcp-mcp:` | header field, `yes` or `no`, a `# comment` may follow; not in the template | absent (asked) | whether Google Cloud live reads go through the owner's `gcp-*` MCP servers (`yes`) or `gcloud` and `kubectl` (`no`); asked once by the first Google Cloud work (onboard step 6c, `/cobot:consult gcp`, spec or wrap picking the gcp consultant, `/cobot:debug` on a Google Cloud target), never again; any other value, a second line or a line below the header counts as unset and `cobot-memory check` warns (decision 37) |
 | `CLAUDE_CONFIG_DIR` | path | `~/.claude` | where the owner files above live, under both runtimes; Claude Code's sandbox keeps it read-only to Bash, so there `cobot-memory init --add-identity` or `--trust-root` still writes the memory, then prints `trust not recorded:` with the command for the owner's own terminal and exits 1 (`cobot-env prefer` and `decline` print `answer not recorded:` the same way) |
-| `XDG_DATA_HOME` | path | `~/.local/share` | foreign-mode memory under `cobot/repos/<host>/<owner>/<repo>`; the gate's per-session ask counts under `cobot/asks/` (rule texts and counts, a week kept); the report check's per-session state under `cobot/reports/` (refused builder and investigator ids, and an id with the sha256 of each report let through, never the report text; a week kept) |
+| `XDG_DATA_HOME` | path | `~/.local/share` | foreign-mode memory under `cobot/repos/<host>/<owner>/<repo>`; the gate's per-session ask counts under `cobot/asks/` (rule texts and counts, a week kept); the report check's per-session state under `cobot/reports/` (refused builder and investigator ids, and an id with the sha256 of each report let through, never the report text; a week kept); flash backups of a reverse study under `cobot/reverse/<repo>/<slug>/backups/` (0700, kept: the only restore point, and a dump holds the device's keys) |
+| `XDG_CACHE_HOME` | path | `~/.cache` | captures, extractions and sandbox outputs of a reverse study under `cobot/reverse/<repo>/<slug>/` (0700, disposable); probes may meet Claude Code's own read prompt there, and adding it to `additionalDirectories` in your settings is your choice, never cobot's (decision 38) |
+| `.agent/reverse/<date>-<slug>.md` | Markdown from `skills/reverse/template.md`, `status: open \| closed` | absent | one record per `/cobot:reverse` study, committed like a spec: redacted excerpts, paths and sha256 sums, never a capture or a dump; `cobot-memory reverse check` and `check` exit 1 on a secret-shaped line (the debug patterns plus HTTP Basic, cookies, Wi-Fi passphrases and key-named values of any length; `<redacted>` is clean), an excerpt over 20 lines or 2000 characters, a tracked capture (`*.pcap*`, `*.cap`, `*.har`, `*.sr`, `*.sal`, `*.vcd`, `*.flows`), a tracked `*.bin` or `*.img` a record names, or a capture or backup folder others can read; a repository with no reverse record or folder is not judged (decision 38) |
 | `.agent/debug/<date>-<slug>.md` | Markdown from `skills/debug/template.md`, `status: open \| resolved \| unresolved` | absent | one record per `/cobot:debug` investigation, committed like a spec (outside the tree in foreign mode); the gate refuses an Edit or Write there whose text is secret-shaped (`SECRET_RE` plus `ya29.` tokens, JWTs, `Bearer` headers, URL credentials, kubeconfig `client-*-data`, `"private_key":`), naming the kind, and `cobot-memory debug check` and `check` exit 1 on one or on an excerpt over 20 lines or 2000 characters; `<redacted>` is clean; the brief's findings line ends `; debug: <n> open` (decision 35) |
 | `.agent/noticed.md` | Markdown, one dated line per item | absent | builders' `Noticed:` items the report hook parked; `/cobot:wrap` files or drops each, and `cobot-memory noticed list` and `noticed clear` read and empty it |
 | `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `MISE_DATA_DIR`, `ASDF_DATA_DIR`, `CONTAINER_ID` | read only | unset | what `cobot-env detect` reads besides PATH: the engine behind docker, the mise and asdf shims folders (a hit there is a shim, not trusted in foreign mode; decision 29), the distrobox it runs in |
@@ -566,12 +568,71 @@ one unless a pathspec excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*'`), or
 URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
 consult's procedure carries the rule there.
 
+## Reverse engineering
+
+`/cobot:reverse` works in four layers (decision 38, R-10). The gate holds each one:
+
+- **Inspect**, silent for `cobot:investigator` only (`@investigator` rows): `strings`, `xxd`,
+  `hexdump`, `od`, `readelf`, `objdump`, `nm`, `rz-bin`, `rz-hash`, `binwalk`, `tshark` and
+  `sigrok-cli`, each under an allowlist of options (`_cobot_inspect.py`). An option outside it
+  asks: an abbreviation, a cluster with an unknown letter, a `@file`, `xxd -r` or a second `xxd`
+  operand, an `rz-bin` URI (`http://`, `gdb://`), `binwalk -e|-M|-c|-d`, `tshark` without `-r`
+  or with `-X`, `-o`, `-C`, `-w`, `-N` or `-z`, `sigrok-cli` without `-i` or with `-d`,
+  `--scan`, `-o` or `--config`. `rizin` (a command language) always asks. The consultant and the
+  auditor keep asking for all of them, and these readers are refused Home Assistant's
+  `secrets.yaml` and `.storage/` as `cat` is.
+- **Run**, asked: `qemu-*`, `frida*`, `analyzeHeadless`, `unblob`, `binwalk`, every podman
+  spelling that starts or enters a container (`podman run|create|start|exec`, the `container`
+  forms, `kube play`, `machine ssh`, `network create`, after any global option), `buildah run`,
+  `virsh`, `virt-install` and `vagrant`; `podman restart|attach`, `podman pod start|restart`,
+  `podman compose`, `podman-compose`, `docker container run|create`, `nerdctl`, `systemd-nspawn`, `proot`, `runc` and `crun`; `gdb`, `gdbserver` and `frida` were
+  already opaque. A program, a script an interpreter runs (a shell, Python, Perl, Node, Lua,
+  Ruby, PHP), a `find -exec` over one, or a `chmod` that sets an execute bit (`-R` on the folder
+  too) under a capture or backup folder, or inside an extraction (`squashfs-root/`,
+  `squashfs-root-0/`, `*.extracted/`, `extractions/`, `*_extract/`), asks, and no allow answers
+  it; a relative program after a `cd` or `pushd` into one counts. A sandbox run's ask names what
+  weakens it: `--privileged`, `--cap-add`, a host namespace, `--userns=host|keep-id`,
+  `label=disable`, `seccomp`, `apparmor` or `systempaths=unconfined`, a mount of `/`, the home
+  folder or a socket. `QEMU_*`, `WIRESHARK_*`, `RZ_*` and `SIGROKDECODE_DIR` set in a command
+  ask.
+- **Intercept**, asked: `tshark` (a recording too, on the main thread), `dumpcap`, `tcpdump`,
+  `mitmproxy`, `mitmdump`, `mitmweb`, `nmap` and `sigrok-cli`.
+- **Device**, asked on every form, with no allow and no grant kind (decision 34 unchanged):
+  `esptool` (`esptool.py`, `python* -m esptool`, `-mesptool`, `pipx run`, `uvx`, `uv tool run`,
+  `pio pkg exec`), `adb` but `devices` and `version`, `fastboot`, `flashrom`, `dfu-util`,
+  `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`,
+  `mosquitto_pub`, `mosquitto_sub`, `mosquitto_rr`, `espota`, `pio -t upload|program`,
+  `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
+  `esphome upload|run|logs` (`python3 -m esphome` too); any program, a
+  redirection included, that names a serial port, a block device or a USB or HID node
+  (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
+  it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or
+  `.local` host (decimal, hex and IPv6 spellings too); `curl`, `wget` and httpie sending a body, a
+  file or a writing method to one; `scp` and `rsync` to or from one (`user@host:path`,
+  `host:path`, `host::module`, `rsync://`, or a `-J`/`ProxyJump` jump host, in any position),
+  while a local copy or a copy to a public host stays as it is; and `--device`, `keep-groups` or
+  a `/dev` mount on a sandbox run.
+- **Irreversible**, refused in every scope: `espefuse` but `summary` and `dump`, `espsecure`,
+  `esptool write_mem`, `fastboot oem lock|relock` and `flashing lock`, `idf.py efuse-*` writes,
+  behind any launcher (the strictest tool a `uvx --from esptool espefuse …` line names wins). The
+  lead prints them with their declaration for your own terminal.
+
+`WebFetch` is governed by `WebFetch(<url glob>)` rows only; the default asks for
+`cobot:investigator` (`ask WebFetch(*) @investigator`), and so does the investigator's `curl`
+or `wget` in any form, so a probe holding decoded plaintext cannot send it out unasked. The
+consultant's and the auditor's `curl -s` stay silent, and your main thread's fetches stay
+ungoverned. A probe report's `Grade:` or `Acted:` header ends its `Checks:` in any markdown
+form (bold, a heading, a list, any case). A write under `.agent/reverse/` whose text holds a
+credential is refused at write time with the reverse patterns (key-named values at any length,
+after a prefix such as `mqtt_` or inside JSON quotes, HTTP Basic, cookies, Wi-Fi passphrases);
+`<redacted>` passes.
+
 ## Cloud read lists
 
 The security sweep's `cobot:auditor` and the debug path's `cobot:investigator` read with the
 consultant's list: every `@consultant` row applies to them, and to no other agent name (an agent
-of your own called `auditor` or `investigator` keeps no scope). A session grant never reaches
-them.
+of your own called `auditor` or `investigator` keeps no scope). The investigator alone also gets
+the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them.
 
 For the read-only agents (consultant, learner, auditor, investigator), `gcloud … list|describe`,
 `kubectl get|describe|logs|diff`, `helm template|lint`, `kustomize build`, `kubeconform` and

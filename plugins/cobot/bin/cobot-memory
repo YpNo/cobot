@@ -11,6 +11,10 @@ Commands
   debug list [--open]              the debug records, newest first: status, name, title
   debug check [FILE]               a debug record (or every one) without secret-shaped lines or excerpts over
                                    20 lines or 2000 characters; exit 1 naming file and line
+  reverse list [--open]            the reverse records, newest first: status, name, title
+  reverse check [FILE]             a reverse record (or every one) as debug check, with key-named values at any
+                                   length; plus tracked captures, tracked dumps a record names, and capture or
+                                   backup folders others can read; exit 1 on any
   brief [--budget N] [--no-trust-check]   the session brief (default budget 6000 chars)
   journal add [ENTRY]              append the entry (argument or stdin): ## YYYY-MM-DD — title, then the fields
   findings add "<seen>" "<observation>" [--goes-to X] | findings list [--open] | findings close F-nn "<reason>"
@@ -58,6 +62,8 @@ from _cobot_common import (  # noqa: E402
     cobot_config_dir,
     config_dir,
     data_dir,
+    REVERSE_FOLDER,
+    REVERSE_SECRET_PATTERNS,
     debug_record_problems,
     external_memory,
     git,
@@ -71,6 +77,8 @@ from _cobot_common import (  # noqa: E402
     remotes,
     repo_root,
     repo_trust,
+    reverse_backup_root,
+    reverse_capture_root,
     root_commits,
 )
 from _cobot_knowledge import (  # noqa: E402
@@ -100,6 +108,13 @@ SPEC_DATE_RE = re.compile(r"\bdate: (\d{4}-\d{2}-\d{2})\b")
 # a debug record's head (skills/debug/template.md): its status and its title (spec debug-path, story 6)
 DEBUG_STATUS_RE = re.compile(r"(?im)^status:\s*([a-z]+)")
 DEBUG_TITLE_RE = re.compile(r"(?m)^# (?:Debug\s*[—–-]\s*)?(.+)$")
+REVERSE_TITLE_RE = re.compile(r"(?m)^# (?:Reverse\s*[—–-]\s*)?(.+)$")
+# what a reverse study must never commit (spec cobot-reverse, story 5): captures always; a dump
+# (.bin, .img) only when a reverse record names its path, since firmware assets are ordinary files
+CAPTURE_GLOBS = tuple(f":(glob)**/*.{ext}" for ext in
+                      "pcap pcapng cap pcap.gz pcapng.gz har sr sal vcd flows".split())  # fmt: skip
+DUMP_GLOBS = (":(glob)**/*.bin", ":(glob)**/*.img")
+PRIVATE_BITS = 0o077  # group and other: a capture or backup folder or file keeps none
 FINDINGS_FLOOR = 400
 SECTION_MARKER_RESERVE = 120
 BLOCK_SEPARATORS = 80  # headings and blank lines between the brief's blocks
@@ -195,12 +210,19 @@ class Memory:
     def debug_records(self) -> list[tuple[str, str, str]]:
         """``(name, status, title)`` for each record under ``debug/``, newest first (the names are
         dated); a record without a ``status:`` line reads ``unknown``."""
-        folder = self.dir / "debug"
+        return self.records("debug", DEBUG_TITLE_RE)
+
+    def reverse_records(self) -> list[tuple[str, str, str]]:
+        """``(name, status, title)`` for each record under ``reverse/``, as ``debug_records``."""
+        return self.records(REVERSE_FOLDER, REVERSE_TITLE_RE)
+
+    def records(self, name: str, title_re: re.Pattern) -> list[tuple[str, str, str]]:
+        folder = self.dir / name
         records = []
         for path in sorted(folder.glob("*.md"), reverse=True) if folder.is_dir() else []:
             head = path.read_text(encoding="utf-8", errors="replace")[:SPEC_HEAD_CHARS]
             status = DEBUG_STATUS_RE.search(head)
-            title = DEBUG_TITLE_RE.search(head)
+            title = title_re.search(head)
             records.append((path.stem, status.group(1).lower() if status else "unknown",
                             title.group(1).strip() if title else path.stem))  # fmt: skip
         return records
@@ -1192,6 +1214,71 @@ def debug_problems(mem: Memory, file: str = "") -> tuple[list[str], int]:
     return problems, len(paths)
 
 
+def reverse_problems(mem: Memory, file: str = "") -> tuple[list[str], int]:
+    """What `reverse check` fails on (spec cobot-reverse, story 5), and how many records were read:
+    a secret-shaped line or an oversized excerpt in a record, a tracked capture or a tracked dump a
+    record names, and a capture or backup folder or file that others can read."""
+    folder = mem.dir / REVERSE_FOLDER
+    paths = [Path(file)] if file else sorted(folder.glob("*.md")) if folder.is_dir() else []
+    problems: list[str] = []
+    texts: list[str] = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{path.name}: unreadable ({type(error).__name__})")
+            continue
+        texts.append(text)
+        found = debug_record_problems(text, REVERSE_SECRET_PATTERNS)
+        problems += [f"{path.name}:{line}: {why}" for line, why in found]
+    roots = [root for root in (reverse_capture_root(mem.root), reverse_backup_root(mem.root)) if root.is_dir()]
+    if paths or roots:  # a repository with test pcaps and no reverse study is not judged
+        problems += tracked_captures(mem, "\n".join(texts))
+    for root in roots:
+        problems += loose_modes(root)
+    return problems, len(paths)
+
+
+def tracked_captures(mem: Memory, records: str) -> list[str]:
+    """Each tracked capture, and each tracked dump whose path a reverse record names."""
+    captures = (git(["ls-files", "--", *CAPTURE_GLOBS], mem.checkout) or "").splitlines()
+    dumps = (git(["ls-files", "--", *DUMP_GLOBS], mem.checkout) or "").splitlines()
+    named = [path for path in dumps if path in records]
+    return [f"{path}: tracked; captures and dumps stay outside the tree" for path in captures + named]
+
+
+def loose_modes(root: Path) -> list[str]:
+    """Each folder or file under ``root`` (``root`` included) that group or others can read; a
+    folder the owner cannot enter (a container's subordinate UID) is skipped, it is private too."""
+    if not root.is_dir():
+        return []
+    problems = []
+    for here, folders, files in os.walk(root):
+        for path in [Path(here)] + [Path(here, name) for name in files]:
+            mode = path.lstat().st_mode & 0o777
+            if mode & PRIVATE_BITS:
+                problems.append(f"{path}: mode {mode:04o}; keep it 0700 (a folder) or 0600 (a file)")
+        folders[:] = [name for name in folders if os.access(Path(here, name), os.R_OK | os.X_OK)]
+    return problems
+
+
+def cmd_reverse_check(mem: Memory, file: str) -> tuple[str, int]:
+    """Exit 1 on any ``reverse_problems``: run it before ``git add``; fix the record or the folder,
+    never the check."""
+    problems, count = reverse_problems(mem, file)
+    if problems:
+        return "\n".join([f"reverse: {len(problems)} problem(s), {count} record(s)", *problems]), 1
+    return f"reverse: ok, {count} record(s)", 0
+
+
+def cmd_reverse_list(mem: Memory, only_open: bool) -> str:
+    """``<status>  <name>  <title>`` per reverse record, newest first; ``--open`` keeps the open ones."""
+    records = [r for r in mem.reverse_records() if not only_open or r[1] == "open"]
+    if not records:
+        return "reverse: no open records" if only_open else "reverse: no records"
+    return "\n".join(f"{status:<10}  {name}  {title}" for name, status, title in records)
+
+
 def cmd_debug_check(mem: Memory, file: str) -> tuple[str, int]:
     """Exit 1 on a secret-shaped line or an excerpt over the cap (spec debug-path, story 5): run it
     before ``git add``; the fix is in the record, never in the check."""
@@ -1229,6 +1316,9 @@ def cmd_check(mem: Memory) -> str:
     problems, _ = debug_problems(mem)
     if problems:
         lines += [f"debug: {len(problems)} problem(s); fix the records", *(f"  {p}" for p in problems)]
+    problems, _ = reverse_problems(mem)
+    if problems:
+        lines += [f"reverse: {len(problems)} problem(s); fix them", *(f"  {p}" for p in problems)]
     brief = build_brief(mem, DEFAULT_BUDGET, trust_check=False)
     lines.append(f"brief: {len(brief)} chars (budget {DEFAULT_BUDGET})")
     dropped = DROPPED_RE.search(brief)
@@ -1275,6 +1365,7 @@ SWITCHES = {
     "brief": {"no-trust-check"},
     "findings": {"open"},
     "debug": {"open"},
+    "reverse": {"open"},
     "learn": {"dry-run", "keep-assumed", "promote", "in-place", "allow-reported"},
     "knowledge": {"stale", "json", "brief"},
     "compact": {"dry-run", "force"},
@@ -1322,8 +1413,14 @@ def main(argv: list[str]) -> int:
         print(f"{'trusted' if trusted else 'untrusted'}: {reason}{trust_file_note(trusted)}")
     elif command == "check":
         print(cmd_check(mem))
-        if debug_problems(mem)[0]:
+        if debug_problems(mem)[0] or reverse_problems(mem)[0]:
             return 1
+    elif command == "reverse" and sub == "list":
+        print(cmd_reverse_list(mem, "open" in flags))
+    elif command == "reverse" and sub == "check":
+        out, code = cmd_reverse_check(mem, positional[2] if len(positional) > 2 else "")
+        print(out)
+        return code
     elif command == "debug" and sub == "list":
         print(cmd_debug_list(mem, "open" in flags))
     elif command == "debug" and sub == "check":

@@ -51,8 +51,11 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
 
    The hook checks each report: a `Verdict:` with a command and its exit code, or `Checks: none`
    with `Verdict: inconclusive` and what you must run under `Needs:`. A report marked
-   `UNPROVEN:` counts for nothing.
-5. **Converge.** Confirmed → the root cause, with the commands and excerpts that prove it.
+   `UNPROVEN:` counts for nothing. A probe's fetch asks: fetch advisory pages here yourself.
+5. **Converge.** Grade each verdict and keep observations, inferences and unknowns apart, as
+   `references/evidence.md` says: a confirmation rests on an `observed` piece, and a search
+   that found nothing names its bounds. Confirmed → the root cause, with the commands and
+   excerpts that prove it.
    Refuted or inconclusive → new or narrower hypotheses and another probe round; at most three
    rounds. A `Needs:` command runs here only when `references/routing.md` lists it as a read,
    at the owner's prompt; anything else is printed for the owner. After three rounds without a

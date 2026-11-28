@@ -8,6 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Reverse engineering of your own devices (decision 38).** `/cobot:reverse <device or file,
+  question>` leads a study in the main thread, for interoperability with equipment you operate.
+  It inspects the files first, sends read-only investigators with the new `expert-reverse`,
+  runs target code only in a rootless podman sandbox you name, and touches the device last. A
+  device write needs a five-line declaration and a read-back backup with its sha256 first, and
+  eFuse burns, secure boot and bootloader locks are printed for your own terminal, never run.
+  The study is kept in `.agent/reverse/<date>-<slug>.md`, with graded findings and an unknowns
+  ledger; captures stay in `~/.cache/cobot/reverse/` and flash backups in
+  `~/.local/share/cobot/reverse/`, both private and outside the tree. It ships inside `cobot`,
+  not as a separate plugin: no MCP server, no new agent (ADR-0006, amended).
+- **`cobot-memory reverse list` and `reverse check`.** The check fails on a record line with a
+  credential (HTTP Basic, cookies, Wi-Fi passphrases and key-named values of any length on top
+  of the debug patterns), on a capture or a named dump the repository tracks, and on a capture
+  or backup folder others can read. `cobot-memory check` runs it.
+- **One evidence reference for debug and reverse.** `skills/debug/references/evidence.md` grades
+  each claim by confidence (observed, derived, inferred) and authority (shipped artifact,
+  controlled replay, historical reference, external service, analyst inference), keeps an
+  unknowns ledger, declares every run first and bounds every negative. Debug records gain a
+  grade column and an Unknowns section.
+
 - **Google Cloud MCP, opt-in per repository (decision 37).** The first Google Cloud work in a
   repository (onboarding's gcp domain, `/cobot:consult gcp`, a spec or wrap that picks the gcp
   consultant, `/cobot:debug` on a Google Cloud target) asks you once whether to use Google's
@@ -219,6 +239,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- **Reverse engineering is gated layer by layer (decision 38).**
+  - The investigator inspects firmware, binaries and recordings silently with `strings`, `xxd`,
+    `readelf`, `objdump`, `nm`, `rz-bin`, `binwalk`, `tshark -r` and `sigrok-cli -i`, each under
+    an allowlist of options; anything outside it asks. The consultant and the auditor keep
+    asking for all of them, and the new readers are refused Home Assistant's secrets files.
+  - Emulators, extractors, every podman and VM spelling, live captures and scans ask. A program
+    under a capture, backup or extraction folder asks with no allow to answer it, and a sandbox
+    run's ask names the flag that weakens it.
+  - Every device write asks in every spelling (`python -m esptool`, `pipx run`, `uvx`, serial
+    ports, uploads to a private address), and no session grant covers one. So do
+    `mosquitto_sub` and `esphome logs`, which read the device or its broker with its
+    credentials (your answer: "Ask on both"). So do `scp` and `rsync` to or from a device, in
+    every spelling (your answer: "Ask on both"); a local copy or a copy to a public host is
+    unchanged. eFuse burns,
+    `espsecure`, `esptool write_mem` and bootloader locks are refused: the lead prints them for
+    your own terminal.
+  - A probe's `WebFetch`, `curl` and `wget` ask, so decoded plaintext cannot leave unasked; a
+    reverse record that would hold a credential is refused at write time, short and
+    JSON-quoted values included; a probe report's `Grade:` or `Acted:` line, in any markdown
+    form, no longer passes as proof.
+  - A bypass review before the release found that a launcher (`python3 -mespefuse`,
+    `pio pkg exec`, `uvx --from`), a redirection to a serial port, a `cd` into an extraction and
+    a decimal IP address each escaped their layer. All of them, and the other gaps it found, are
+    closed, one test row each.
 - **Newlines are read as bash reads them (F-64, raised to HIGH).** An escaped backslash before a
   newline hid the next line from the `never` rows (`echo a\\<newline>rm -rf /` had no decision).
   It is refused now. A quoted newline stays in its word, so an awk comment no longer swallows the

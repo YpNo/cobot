@@ -26,13 +26,24 @@ Or: waived — <why>.
 
 ## Hypotheses
 
-| # | hypothesis | skill | verdict | evidence |
-|---|---|---|---|---|
-| 1 | <one sentence> | <expert-*> | confirmed / refuted / inconclusive | `<command>` → exit <n> |
+| # | hypothesis | skill | verdict | grade | evidence |
+|---|---|---|---|---|---|
+| 1 | <one sentence> | <expert-*> | confirmed / refuted / inconclusive | <observed · shipped artifact> | `<command>` → exit <n> |
+
+Grades and the unknowns ledger: `skills/debug/references/evidence.md`.
 
 ## Root cause
 
-<the cause and the evidence that proves it, or what is known, ruled out and still to collect>
+<the cause and the evidence that proves it, or what is known, ruled out and still to collect;
+observations, inferences and unknowns kept apart>
+
+## Unknowns
+
+| # | unknown | matters because | access needed | status |
+|---|---|---|---|---|
+| U1 | <question> | <what it blocks> | <what would settle it> | open / closed by `<command>` / dropped: <why> |
+
+Or: none.
 
 ## Remedy
 

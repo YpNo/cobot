@@ -49,3 +49,14 @@ thing: a listing the owner could leave disabled on repositories without Google C
 `.agent/specs/r2-surface.md` merges the seven `consult-<x>` skills into one `/cobot:consult`
 router that spawns one `cobot:consultant` per domain in one message; the procedures live in
 `skills/consult/domains/<x>.md`. Decision point 3's caps change: `expert-*` and `lang-*` descriptions are capped at 350 characters, the consult caps fall away with the consult skills, and the budget counts only model-visible skills. Points 1, 2 and 4 hold: no `cobot-gcp` plugin until a server or an agent needs one.
+
+## Amendment (2026-11-24)
+
+Point 2 decides `cobot-reverse` the same way (decision 38, `.agent/specs/cobot-reverse.md`,
+the owner's answer of 2026-11-20). Reverse engineering ships as `/cobot:reverse` and
+`expert-reverse` inside `cobot`: `morluto/rea`'s MCP server is left out, and the probes are the
+existing `cobot:investigator`, so there is no server and no agent for a second plugin to hold.
+A second plugin would also have cost a cross-plugin gate scope (the gate's agent scopes know
+`cobot:*` names only) and room the agent listing does not have (620 of 650 tokens).
+`cobot-reverse` stays reserved, like `cobot-gcp`, for the day an MCP server (for example rea as
+an owner-registered backend) or a reverse-only agent is adopted.

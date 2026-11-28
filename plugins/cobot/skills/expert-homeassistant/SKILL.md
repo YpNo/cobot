@@ -22,7 +22,9 @@ tooling: `lang-python`. Versions and dated facts: `references/versions.md`; the 
 `references/ci.md`; the REST and WebSocket APIs, tokens and `hass-cli`: `references/api.md`;
 ZHA and the device, entity, area, floor and label registries: `references/registries.md`.
 Zigbee radio and protocol facts beyond ZHA as an integration belong to a later
-`expert-iot-protocols`; until it exists, say so and propose `/cobot:learn`.
+`expert-iot-protocols`; until it exists, say so and propose `/cobot:learn`. Capturing a
+device's traffic or replaying a write against an instance follows
+`../expert-reverse/references/captures.md` (confirmed writes only, stop on a side effect).
 
 ## Custom integrations
 

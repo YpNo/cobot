@@ -735,6 +735,56 @@ ask Bash(docker rmi*)
 ask Bash(docker login*)
 ask Bash(podman login*)
 ask Bash(podman run*)
+# the reverse layers (spec cobot-reverse, T07; R-10). Run (layer 2): target code, emulators,
+# extractors and the sandbox in every podman and VM spelling (gdb, gdbserver and frida are opaque
+# already). Intercept (layer 3): live captures, proxies and scans; tshark and sigrok-cli ask here
+# even on a recording, and the investigator's inspect rows answer theirs. Device steps (layer 4),
+# irreversible operations (never), programs under a capture, backup or extraction folder and a
+# sandbox's hostile flags are judged in _cobot_reverse.py, where no allow answers them.
+ask Bash(podman container run*)
+ask Bash(podman container create*)
+ask Bash(podman container start*)
+ask Bash(podman container exec*)
+ask Bash(podman create*)
+ask Bash(podman start*)
+ask Bash(podman exec*)
+ask Bash(podman kube play*)
+ask Bash(podman play kube*)
+ask Bash(podman machine ssh*)
+ask Bash(podman network create*)
+ask Bash(buildah run*)
+# bypass review 2026-11-28: the other ways to start or enter a container or a root filesystem
+ask Bash(podman restart*)
+ask Bash(podman container restart*)
+ask Bash(podman attach*)
+ask Bash(podman container attach*)
+ask Bash(podman pod start*)
+ask Bash(podman pod restart*)
+ask Bash(podman compose*)
+ask Bash(podman-compose*)
+ask Bash(docker container run*)
+ask Bash(docker container create*)
+ask Bash(nerdctl*)
+ask Bash(systemd-nspawn*)
+ask Bash(proot*)
+ask Bash(runc*)
+ask Bash(crun*)
+ask Bash(virsh *)
+ask Bash(virt-install*)
+ask Bash(vagrant *)
+ask Bash(qemu-*)
+ask Bash(frida*)
+ask Bash(analyzeHeadless*)
+ask Bash(unblob*)
+ask Bash(binwalk*)
+ask Bash(tshark*)
+ask Bash(dumpcap*)
+ask Bash(tcpdump*)
+ask Bash(mitmproxy*)
+ask Bash(mitmdump*)
+ask Bash(mitmweb*)
+ask Bash(nmap*)
+ask Bash(sigrok-cli*)
 # MCP: every tool asks, except a read (the last part of its name starts with list, get, describe,
 # search or read, and joins no write word to it as get_or_create or list_and_delete do:
 # MCP_READ_VERBS, MCP_JOINERS, MCP_WRITE_WORDS in cobot-rules) and the desktop host's UI tools
@@ -954,6 +1004,27 @@ allow Bash(diff*) @consultant
 allow Bash(sha256sum*) @consultant
 allow Bash(curl -s*) @consultant
 allow Bash(curl --silent*) @consultant
+# the investigator's inspect layer (spec cobot-reverse, T06): hostile firmware, binaries and
+# recordings, read by tools with no command language, each under an allowlist of options
+# (_cobot_inspect). @investigator matches cobot:investigator only; the consultant and the
+# auditor keep asking. rizin itself (a command language) asks.
+allow Bash(strings *) @investigator
+allow Bash(xxd *) @investigator
+allow Bash(hexdump *) @investigator
+allow Bash(od *) @investigator
+allow Bash(readelf *) @investigator
+allow Bash(objdump *) @investigator
+allow Bash(nm *) @investigator
+allow Bash(rz-bin *) @investigator
+allow Bash(rz-hash *) @investigator
+allow Bash(binwalk *) @investigator
+allow Bash(tshark *) @investigator
+allow Bash(sigrok-cli *) @investigator
+# a probe holding decoded plaintext cannot send it out unasked (spec cobot-reverse, story 6): the
+# lead fetches advisory pages itself. Only WebFetch(<url glob>) rows govern WebFetch.
+ask WebFetch(*) @investigator
+# curl is the same way out (bypass review 2026-11-28): the consultant's curl -s rows do not reach
+# the investigator; _cobot_reverse.probe_fetch asks for it in every form, a glob in the URL too
 allow Bash(git status*) @learner
 allow Bash(git log*) @learner
 allow Bash(git show*) @learner

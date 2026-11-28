@@ -27,28 +27,65 @@ DEBUG_SECRET_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
 DEBUG_REDACTED = "<redacted>"  # what a record writes in a secret's place; never itself a match
 DEBUG_EXCERPT_LINES = 20
 DEBUG_EXCERPT_CHARS = 2000
+# what captures and dumps leak, on top of the debug list, for a reverse record (spec cobot-reverse,
+# story 5): key-named values match at any length (rea's "under 8 characters" gap), and a value
+# that starts with "<" is the redaction placeholder, never a match
+KEY_NAMES = r"password|passwd|pwd|passphrase|wpa_passphrase|psk|secret|token|api[_-]?key"
+# a name starts after any non-alphanumeric (``mqtt_password``, ``wpa_psk``: ``\b`` fails after
+# ``_``), may carry a suffix (``secret_key``) and a JSON quote before its colon; ``_pass`` and
+# ``_pw`` only as a suffix (bypass review, 2026-11-28)
+KEY_NAME = rf"(?:(?<![A-Za-z0-9])(?:{KEY_NAMES})|(?<=_)(?:pass|pw))[\w-]*"
+VALUE = r"[\"']?\s*[:=]\s*[\"']?[^\s<\"']"  # a value that starts with "<" is the placeholder
+REVERSE_SECRET_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
+    *DEBUG_SECRET_PATTERNS,
+    ("an HTTP Basic header", re.compile(r"(?i)\bbasic\s+[A-Za-z0-9+/]{8,}={0,2}")),
+    ("a cookie", re.compile(rf"(?i)(?<![A-Za-z0-9])(?:set-)?cookie{VALUE}")),
+    ("a Wi-Fi passphrase", re.compile(rf"(?i)(?<![A-Za-z0-9])(?:psk|wpa_passphrase|passphrase){VALUE}")),
+    ("a key-named value", re.compile(rf"(?i){KEY_NAME}{VALUE}")),
+)
+REVERSE_FOLDER = "reverse"  # under the memory folder: the reverse records
 
 
-def debug_secret_kind(text: str) -> str | None:
-    """The kind of the first secret-shaped string in ``text``, or None, read line by line with
-    ``<redacted>`` dropped first, so ``token: <redacted>`` and ``https://u:<redacted>@h`` are clean
-    (whole-text, ``token:\\s*`` would reach into the next line)."""
+def reverse_capture_root(repo: Path) -> Path:
+    """Where a repository's captures live, outside the tree and disposable (spec cobot-reverse, Q4)."""
+    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(base) / "cobot" / "reverse" / repo.name
+
+
+def reverse_backup_root(repo: Path) -> Path:
+    """Where a repository's flash backups live, outside the tree and kept (spec cobot-reverse, Q5)."""
+    base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
+    return Path(base) / "cobot" / "reverse" / repo.name
+
+
+def record_secret_kind(text: str, patterns: tuple[tuple[str, re.Pattern], ...]) -> str | None:
+    """The kind of the first secret-shaped string in ``text`` under ``patterns``, or None, read
+    line by line with ``<redacted>`` dropped first, so ``token: <redacted>`` and
+    ``https://u:<redacted>@h`` are clean (whole-text, ``token:\\s*`` would reach into the next
+    line)."""
     for line in text.splitlines():
         plain = line.replace(DEBUG_REDACTED, "")
-        kind = next((kind for kind, pattern in DEBUG_SECRET_PATTERNS if pattern.search(plain)), None)
+        kind = next((kind for kind, pattern in patterns if pattern.search(plain)), None)
         if kind:
             return kind
     return None
 
 
-def debug_record_problems(text: str) -> list[tuple[int, str]]:
-    """``(line, why)`` for each secret-shaped line and each fenced excerpt over the cap
-    (20 lines or 2000 characters), the line numbers 1-based; empty for a clean record."""
+def debug_secret_kind(text: str) -> str | None:
+    """``record_secret_kind`` under the debug patterns: what the gate checks at write time."""
+    return record_secret_kind(text, DEBUG_SECRET_PATTERNS)
+
+
+def debug_record_problems(
+    text: str, patterns: tuple[tuple[str, re.Pattern], ...] = DEBUG_SECRET_PATTERNS
+) -> list[tuple[int, str]]:
+    """``(line, why)`` for each secret-shaped line (under ``patterns``) and each fenced excerpt over
+    the cap (20 lines or 2000 characters), the line numbers 1-based; empty for a clean record."""
     problems: list[tuple[int, str]] = []
     fence_start = 0
     fence: list[str] | None = None
     for number, line in enumerate(text.splitlines(), start=1):
-        kind = debug_secret_kind(line)
+        kind = record_secret_kind(line, patterns)
         if kind:
             problems.append((number, f"{kind}; replace it with {DEBUG_REDACTED}"))
         if line.lstrip().startswith("```"):

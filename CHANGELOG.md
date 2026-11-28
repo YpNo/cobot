@@ -248,7 +248,9 @@ All notable changes to this project are documented here. The format follows
     under a capture, backup or extraction folder asks with no allow to answer it, and a sandbox
     run's ask names the flag that weakens it.
   - Every device write asks in every spelling (`python -m esptool`, `pipx run`, `uvx`, serial
-    ports, uploads to a private address), and no session grant covers one. eFuse burns,
+    ports, uploads to a private address), and no session grant covers one. So do
+    `mosquitto_sub` and `esphome logs`, which read the device or its broker with its
+    credentials (your answer: "Ask on both"). eFuse burns,
     `espsecure`, `esptool write_mem` and bootloader locks are refused: the lead prints them for
     your own terminal.
   - A probe's `WebFetch`, `curl` and `wget` ask, so decoded plaintext cannot leave unasked; a

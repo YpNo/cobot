@@ -352,6 +352,20 @@ DEVICE_ASK = [
     "http 192.168.1.9/rpc on=true",
     "http -f 192.168.1.9/upload f@fw.bin",
     "xh PUT esp.local/x a=1",
+    # the owner's Q7, 2026-11-28, verbatim: "Ask on both"
+    *(
+        Q7 := [
+            "mosquitto_sub -h 192.168.1.9 -t '#'",
+            "mosquitto_sub -t x",
+            "/usr/bin/mosquitto_sub -t x",
+            "mosquitto_rr -t x -e y -m z",
+            "esphome logs x.yaml",
+            "esphome -v logs x.yaml --device 192.168.1.9",
+            "python3 -m esphome logs x.yaml",
+            "python3 -mesphome logs x.yaml",
+            "pipx run esphome logs x.yaml",
+        ]
+    ),
     # bypass review (fix A): the device forms of the same launchers stay asks
     "python3 -m esptool.__main__ write_flash 0 x",
     "pio pkg exec -- esptool.py write_flash 0 x",
@@ -496,6 +510,20 @@ def test_deviceAndTargetCode_ownerAllow_doesNotSilence(rules, command):
 def test_inspect_onADeviceNode_asksForTheInvestigator(rules, command):
     """Bypass review (fix B): opening a port is an acquisition, and it resets an ESP32."""
     assert decide(rules, command, INVESTIGATOR) == "ask"
+
+
+@pytest.mark.parametrize("command", Q7)
+@pytest.mark.parametrize("pattern", ["*", "mosquitto_sub*", "esphome*", "esphome logs*", "python3 *"])
+def test_q7_subscribeAndLogs_noOwnerAllowAnswersThem(rules, command, pattern):
+    """The owner's Q7 (2026-11-28): "Ask on both", in every spelling, and no allow answers it."""
+    loaded, _, _ = rules.load_rules(None)
+    owner = rules.Rule("allow", "Bash", pattern, None, "owner", 1, "")
+    assert rules.judge_bash(command, [owner, *loaded], None)[0].decision == "ask"
+
+
+@pytest.mark.parametrize("command", ["esphome config x.yaml", "esphome compile x.yaml"])
+def test_q7_esphomeWithoutTheDevice_staysSilent(rules, command):
+    assert decide(rules, command) is None
 
 
 @pytest.mark.parametrize("command", IRREVERSIBLE_DENY[:4])

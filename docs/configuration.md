@@ -601,8 +601,9 @@ consult's procedure carries the rule there.
   `esptool` (`esptool.py`, `python* -m esptool`, `-mesptool`, `pipx run`, `uvx`, `uv tool run`,
   `pio pkg exec`), `adb` but `devices` and `version`, `fastboot`, `flashrom`, `dfu-util`,
   `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`,
-  `mosquitto_pub`, `espota`, `pio -t upload|program`, `pio device monitor`, `idf.py` flash,
-  monitor and erase targets, `arduino-cli upload`, `esphome upload|run`; any program, a
+  `mosquitto_pub`, `mosquitto_sub`, `mosquitto_rr`, `espota`, `pio -t upload|program`,
+  `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
+  `esphome upload|run|logs` (`python3 -m esphome` too); any program, a
   redirection included, that names a serial port, a block device or a USB or HID node
   (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
   it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or

@@ -159,7 +159,7 @@ marketplace plugin, no MCP server and no agent. It leaves the Home Assistant exp
 | run layer (R-10 layer 2): target code, debuggers, emulators, extractors (CVE-2022-4510 class) | `ask` rows. A path under the capture, extraction or backup roots used as a command asks. qemu-user and extraction run only inside the container, with qemu called explicitly (`qemu-<arch> -L <sysroot>`) and no host binfmt registration | 3 |
 | the sandbox itself | the baseline invocation in `tools.md`: `podman run --rm --pull=never --network none --read-only --cap-drop=all --security-opt no-new-privileges --userns=nomap --pids-limit 256 --memory 1g --memory-swap 1g --timeout 300 --ulimit core=0 -v <target>:/in:ro,Z -v <run>/out:/out:rw,Z <image>@sha256:<digest> …`. Every podman and VM spelling asks. The record stores the exact command and the digest. `docker run` is refused for target code unless the owner names rootless Docker. The gate's ask reason names `--privileged`, a host namespace, `--cap-add`, a security-opt disable, `--userns=host\|keep-id`, a `$HOME` or `/` mount, or a socket mount when one is present | 3 |
 | intercept layer (layer 3): `tshark` without `-r`, `dumpcap`, `tcpdump`, `mitm*`, `nmap`, `sigrok-cli -d\|--scan`, `podman network create` | `ask` rows. A sandboxed target talks only to a sibling container (a fake broker or mitmproxy) on an `--internal` podman network, never pasta or host networking. Outputs go to the capture folder | 3, 4 |
-| device writes (layer 4): esptool (any spelling: `esptool`, `esptool.py`, `python* -m esptool`, `pipx run esptool`), `adb` (all but `devices`), `fastboot`, `flashrom`, `dfu-util`, `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`, `pio … -t upload`, `idf.py flash`, `arduino-cli upload`, `esphome upload\|run`, `mosquitto_pub`, `dd of=/dev/*`, serial operands (`/dev/tty*` for `picocom`, `minicom`, `screen`, `stty`, `cu`), `nc`/`telnet` to a device, `curl`/`wget` uploads or bodies to private addresses and `*.local`, `--device` or `--group-add keep-groups` on a sandbox run | `ask` on every form. No grant kind covers any of them. A pre-run declaration and a read-back backup (path and sha256 in the record) come before a write | 2 |
+| device writes (layer 4): esptool (any spelling: `esptool`, `esptool.py`, `python* -m esptool`, `pipx run esptool`), `adb` (all but `devices`), `fastboot`, `flashrom`, `dfu-util`, `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`, `pio … -t upload`, `idf.py flash`, `arduino-cli upload`, `esphome upload\|run`, `esphome logs` and `mosquitto_sub` (owner, Q7, 2026-11-28: "Ask on both"), `mosquitto_pub`, `dd of=/dev/*`, serial operands (`/dev/tty*` for `picocom`, `minicom`, `screen`, `stty`, `cu`), `nc`/`telnet` to a device, `curl`/`wget` uploads or bodies to private addresses and `*.local`, `--device` or `--group-add keep-groups` on a sandbox run | `ask` on every form. No grant kind covers any of them. A pre-run declaration and a read-back backup (path and sha256 in the record) come before a write | 2 |
 | irreversible device operations | `never`: espefuse burns, espsecure, enabling flash encryption or secure boot, `fastboot oem lock` and `flashing lock`. The lead prints the command with its declaration, and the owner runs it in their own terminal | 2 |
 | captures holding credentials | `${XDG_CACHE_HOME:-~/.cache}/cobot/reverse/<repo>/<slug>/` (disposable). Each run's `out/` is prepared with `podman unshare chown`. Mode 0700 under `umask 077`. `reverse check` checks modes and tracked extensions | 5 |
 | flash backups (hold the PSK, device keys and nvs_keys; the only restore point) | `${XDG_DATA_HOME:-~/.local/share}/cobot/reverse/<repo>/<slug>/backups/`, mode 0700, kept and never pruned with the cache. The record holds only the path and sha256. The owner accepted that a full dump holds keys (answer 5). Probes inspect a dump where it is (its nvs is the work), so captures and backups are equally sensitive: excerpts redacted, nothing copied into the tree | 2, 5 |
@@ -195,7 +195,10 @@ meet Claude Code's read prompt outside the project (`additionalDirectories`, the
   broker, usually with its credentials), `esphome logs` (over the network or the serial port)
   and `scp` or `rsync` to a private host ask as device steps? → a) the first two ask, `scp` and
   `rsync` stay silent (a NAS is a common target) · b) all three ask · c) all stay silent →
-  recommended a) → **open**.
+  recommended a) → **answer (2026-11-28, verbatim): "Ask on both"**. `mosquitto_sub` and
+  `esphome logs` ask as device steps in every spelling, and no allow answers them;
+  `mosquitto_rr` joins them, because it publishes as `mosquitto_pub` does. The answer does not
+  name `scp` or `rsync`: they stay silent and stay open.
 
 ## Plan
 
@@ -340,5 +343,5 @@ all folded except one, one fix per commit (A to H):
 
 Not folded: `WebSearch`, because the investigator has no such tool.
 
-Open for the owner (Q7): `mosquitto_sub`, `esphome logs`, and `scp` or `rsync` to a private
-host. The trust table does not name them, and they stay silent until answered.
+Q7 was answered the same day: "Ask on both", for `mosquitto_sub` and `esphome logs`. `scp`
+and `rsync` to a private host stay silent and open.

@@ -738,3 +738,11 @@ Proof: markdownlint-cli2 0.24.2 0 issues; the full suite before the follow-up: e
 Open: Q7.
 Next: the owner's answer to Q7, then the full suite.
 verified: tree b791670f1aefb903a985f3fb98ef5bc46090565b · markdownlint, the full suite (two regressions fixed in the commit before)
+
+## 2026-11-28 — cobot-reverse Q7: mosquitto_sub and esphome logs ask, for the owner
+Changed: _cobot_reverse: mosquitto_sub and mosquitto_rr join the device tools, esphome logs joins esphome's device words, and a launcher line reads any device tool (python3 -m esphome logs, pipx run esphome logs); the spec's trust table and Q7 hold the answer; docs/configuration.md's device list and CHANGELOG Security name them.
+Why: the owner, relayed verbatim, 2026-11-28: "Ask on both" (mosquitto_sub and esphome logs, put as Q7 after the bypass review). mosquitto_rr publishes a request as mosquitto_pub does, so it asks with them. scp and rsync to a private host are not named by the answer: silent and open.
+Proof: nine ask rows (paths, options, python -m, -mesphome, pipx run), each with five owner allows that must not answer it, and two silent rows (esphome config, compile) in tests/test_reverse_gate.py; the file passes; ruff and markdownlint clean.
+Open: scp and rsync to a private host.
+Next: the full suite and the checks, then the owner's go for the push.
+verified: tree fd5f107bf19f278207ff61bc939d06034aa3198f · tests/test_reverse_gate.py, ruff, markdownlint

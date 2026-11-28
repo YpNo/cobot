@@ -47,6 +47,9 @@ ESPRESSIF = ("espsecure", "espefuse", "esptool")  # strictest first: a launcher 
 DEVICE_TOOLS = frozenset(
     "esptool fastboot flashrom dfu-util avrdude openocd st-flash pyocd probe-rs stm32flash minipro "
     "mosquitto_pub espota espota.py".split()  # espota: the Arduino and ESPHome OTA uploader
+    # owner, Q7, 2026-11-28, verbatim: "Ask on both" (mosquitto_sub reads the device's broker with
+    # its credentials; mosquitto_rr publishes a request as mosquitto_pub does)
+    + ["mosquitto_sub", "mosquitto_rr"]
 )
 ADB_READS = frozenset({"devices", "version", "help"})
 # a node that reaches a device whatever reads or writes it (opening an ESP32's port toggles DTR and
@@ -61,7 +64,7 @@ HTTPIE = frozenset({"http", "https", "xh", "xhs"})
 HTTPIE_WRITE_RE = re.compile(r"(?:POST|PUT|PATCH|DELETE)|--form|-f|[^-=:@\s][^=:@\s]*(?::?=|@).*")
 SUBCOMMAND_DEVICE = {  # the words that reach a board, per build tool
     "arduino-cli": frozenset({"upload", "burn-bootloader", "monitor"}),
-    "esphome": frozenset({"upload", "run"}),
+    "esphome": frozenset({"upload", "run", "logs"}),  # logs: the owner's Q7, "Ask on both"
 }
 PIO = frozenset({"pio", "platformio"})
 PIO_TARGET_RE = re.compile(r"upload|program|erase|fuses|bootloader")
@@ -120,7 +123,8 @@ def device_argv(argv: list[str]) -> list[str]:
         if tool in names:
             at = names.index(tool) + 1
             return [tool, *argv[at + 1 :]]
-    found = next((at for at, name in enumerate(names, 1) if name in DEVICE_TOOLS), None)  # python3 espota.py
+    tools = DEVICE_TOOLS | SUBCOMMAND_DEVICE.keys()  # python3 espota.py, python3 -m esphome logs
+    found = next((at for at, name in enumerate(names, 1) if name in tools), None)
     return [names[found - 1], *argv[found + 1 :]] if found else argv
 
 

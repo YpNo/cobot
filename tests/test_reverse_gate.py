@@ -238,8 +238,6 @@ SANDBOX_ASK = [
     "podman compose up",
     "podman-compose up",
     "docker container run i",
-    "docker compose up",
-    "docker compose run x sh",
     "buildah --storage-driver vfs run c sh",
     "nerdctl run i",
     "systemd-nspawn -D squashfs-root",
@@ -392,6 +390,9 @@ DEVICE_SILENT = [
     "cd build && ./app",
     "python3 scripts/x.py",
     "find squashfs-root -name '*.so'",
+    # the suite's corpus keeps docker compose up silent (a tested default, not a reverse row)
+    "docker compose up -d",
+    "chmod +x ~nosuchuser/x",
     # bypass review (fix H): an httpie read of a device, httpie and CoAP to a public host
     "http 192.168.1.9/status",
     "http POST example.com/x a=1",

@@ -7095,7 +7095,8 @@ def judge_bash(
     config = RepositoryConfig(Path(cwd or os.getcwd()).resolve()) if agent else None
     # every folder a cd or pushd of the command names, existing or not (a fresh extraction is not
     # on disk when the walk reads it): the reverse layer reads a relative program from each
-    moved_into = tuple(Path(cwd or os.getcwd()) / Path(t).expanduser() for t in cd_targets(placed, holes))
+    # os.path.expanduser leaves ``~someone`` as it is where Path.expanduser raises
+    moved_into = tuple(Path(cwd or os.getcwd()) / os.path.expanduser(t) for t in cd_targets(placed, holes))
     redirected = secrets.redirect_exposure(reached.paths) if read_only_agent(agent) else None
     if redirected:
         best = Verdict(DENY, None, redirected)

@@ -722,3 +722,11 @@ Proof: eight ask rows and three silent rows (an httpie read of a device, httpie 
 Open: scp and rsync to a private host, mosquitto_sub and esphome logs: owner questions (not in the spec; no decision taken).
 Next: the docs, then the full suite.
 verified: tree 8cb5c57320da71004b3335186e8855282c790211 · tests/test_reverse_gate.py, ruff
+
+## 2026-11-28 — cobot-reverse bypass follow-up: two regressions the full suite caught
+Changed: the docker compose up and run rows of fix D are dropped (the corpus keeps docker compose up -d silent, a tested default; docker compose run was already judged as a runner); cd targets and under_root expand ~ with os.path.expanduser, which leaves ~someone as written where Path.expanduser raised (cd ~someone && make test lost its ask); a silent row each for docker compose up -d and chmod +x ~nosuchuser/x.
+Why: the full suite after fixes A–H failed test_decide_defaultRules_returnsExpectedDecision[docker compose up -d] and test_runner_afterCd_resolvedFromTheDirectoryInEffect[cd ~someone && make test] (coverage 98.36 %, everything else passed).
+Proof: both tests and tests/test_reverse_gate.py pass; ruff clean.
+Open: the docs and the review verdict, then the owner's Q7 answer.
+Next: the docs commit.
+verified: tree b791670f1aefb903a985f3fb98ef5bc46090565b · the two failing tests, tests/test_reverse_gate.py, ruff

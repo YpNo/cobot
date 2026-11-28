@@ -15,6 +15,7 @@ command references.
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 import socket
 from pathlib import Path, PurePosixPath
@@ -304,7 +305,7 @@ def under_root(word: str, roots: tuple[Path, ...], bases: tuple[Path, ...] = (),
     """A path in a capture or backup folder, or inside an extraction, read from every folder the
     segment may run in (``bases``: after ``cd squashfs-root``, ``./bin/x`` is inside it). With
     ``whole``, the path may name the folder itself (``chmod -R +x squashfs-root``)."""
-    expanded = Path(word).expanduser()
+    expanded = Path(os.path.expanduser(word))  # ``~someone`` stays as written, never raises
     if expanded.is_absolute():
         paths = [expanded]
     elif "/" not in word and not whole:

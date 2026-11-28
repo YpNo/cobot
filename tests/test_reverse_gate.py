@@ -678,6 +678,22 @@ def test_gate_reverseEdit_relativePath_isDenied(rules, checkout):
     assert rules.judge("Edit", tool_input, str(checkout), loaded, None).decision == "deny"
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "mqtt_pass" + "word: ab",
+        '"pass' + 'word": "ab"',
+        '{"ps' + 'k":"ab"}',
+        "wpa_ps" + "k=ab",
+        "mqtt_pa" + "ss: ab",
+    ],
+)
+def test_gate_reverseWrite_prefixedOrQuotedName_isDenied(rules, checkout, line):
+    """Bypass review (fix E): a name after an underscore or inside JSON quotes, at any length."""
+    path = str(checkout / ".agent" / "reverse" / "x.md")
+    assert write(rules, checkout, path, line + "\n").decision == "deny"
+
+
 def test_gate_reverseRedacted_passes(rules, checkout):
     path = str(checkout / ".agent" / "reverse" / "x.md")
     assert write(rules, checkout, path, "MQTT password: <redacted>\npsk=<redacted>\n").decision is None

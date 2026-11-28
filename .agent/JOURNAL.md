@@ -690,3 +690,11 @@ Proof: each spelling an ask row in tests/test_reverse_gate.py (podman ps, builda
 Open: none for this class.
 Next: fix E, the reverse record patterns.
 verified: tree f2fa376ccc42e88822894fc2740ae17ff052da51 · tests/test_reverse_gate.py
+
+## 2026-11-28 — cobot-reverse bypass fix E: reverse record patterns read prefixed and quoted names
+Changed: _cobot_common's REVERSE_SECRET_PATTERNS: a key name starts after any non-alphanumeric (mqtt_password, wpa_psk; \b failed after _), may carry a suffix (secret_key) and a JSON quote before its colon, _pass and _pw count as a suffix only; the cookie and Wi-Fi patterns read the same way. One list serves the gate's write-time deny and cobot-memory reverse check.
+Why: bypass review 2026-11-28, MAJOR: mqtt_password: ab, "password": "<v>", {"psk":"<v>"}, wpa_psk=, mqtt_pass: and a JSON cookie passed at short length, against story 5's any length.
+Proof: each finding a named-kind row in tests/test_reverse_records.py and a deny row in tests/test_reverse_gate.py, values built at run time; redacted and prose lines (tests pass: 12, passive: yes, bypass: none) stay clean; test_reverse_records, test_debug_records, test_cobot_memory and test_reverse_gate pass; ruff clean.
+Open: a name with a suffix reads wider (tokens: 5 would be refused in a reverse record).
+Next: fix F, the probe report headers.
+verified: tree 406bce1430403d2fbafc7e955c7f45ac7593c8d2 · reverse and debug record tests, test_cobot_memory, test_reverse_gate, ruff

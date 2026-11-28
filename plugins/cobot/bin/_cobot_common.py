@@ -31,12 +31,17 @@ DEBUG_EXCERPT_CHARS = 2000
 # story 5): key-named values match at any length (rea's "under 8 characters" gap), and a value
 # that starts with "<" is the redaction placeholder, never a match
 KEY_NAMES = r"password|passwd|pwd|passphrase|wpa_passphrase|psk|secret|token|api[_-]?key"
+# a name starts after any non-alphanumeric (``mqtt_password``, ``wpa_psk``: ``\b`` fails after
+# ``_``), may carry a suffix (``secret_key``) and a JSON quote before its colon; ``_pass`` and
+# ``_pw`` only as a suffix (bypass review, 2026-11-28)
+KEY_NAME = rf"(?:(?<![A-Za-z0-9])(?:{KEY_NAMES})|(?<=_)(?:pass|pw))[\w-]*"
+VALUE = r"[\"']?\s*[:=]\s*[\"']?[^\s<\"']"  # a value that starts with "<" is the placeholder
 REVERSE_SECRET_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
     *DEBUG_SECRET_PATTERNS,
     ("an HTTP Basic header", re.compile(r"(?i)\bbasic\s+[A-Za-z0-9+/]{8,}={0,2}")),
-    ("a cookie", re.compile(r"(?i)\b(?:set-)?cookie\s*:\s*[^\s<]")),
-    ("a Wi-Fi passphrase", re.compile(r"(?i)\b(?:psk|wpa_passphrase|passphrase)\s*=\s*[^\s<]")),
-    ("a key-named value", re.compile(rf"(?i)\b(?:{KEY_NAMES})\s*[:=]\s*[^\s<]")),
+    ("a cookie", re.compile(rf"(?i)(?<![A-Za-z0-9])(?:set-)?cookie{VALUE}")),
+    ("a Wi-Fi passphrase", re.compile(rf"(?i)(?<![A-Za-z0-9])(?:psk|wpa_passphrase|passphrase){VALUE}")),
+    ("a key-named value", re.compile(rf"(?i){KEY_NAME}{VALUE}")),
 )
 REVERSE_FOLDER = "reverse"  # under the memory folder: the reverse records
 

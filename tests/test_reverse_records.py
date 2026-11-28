@@ -91,12 +91,39 @@ def test_reverseSecretKind_includesEveryDebugPattern(memory, kind):
         "Authorization: Bearer <redacted>",
         "the device asks for a password on the console",
         "token bucket of 20 per second",
+        '"password": "<redacted>"',
+        "tests pass: 12",
+        "passive: yes",
+        "bypass: none",
     ],
 )
 def test_reverseSecretKind_redactedOrProse_isClean(memory, line):
     from _cobot_common import REVERSE_SECRET_PATTERNS, record_secret_kind
 
     assert record_secret_kind(line, REVERSE_SECRET_PATTERNS) is None, line
+
+
+# bypass review 2026-11-28 (fix E): a prefixed name, a JSON quote, a _pass suffix; values built
+# from parts at run time, two characters long
+SHORT = "a" + "b"
+PREFIXED = [
+    ("mqtt_pass" + "word: " + SHORT, "a key-named value"),
+    ("wifi_pass" + "word: " + SHORT, "a key-named value"),
+    ("api_tok" + "en: " + SHORT, "a key-named value"),
+    ('"pass' + 'word": "' + SHORT + '"', "a key-named value"),
+    ("mqtt_pa" + "ss: " + SHORT, "a key-named value"),
+    ("secret_k" + "ey = " + SHORT, "a key-named value"),
+    ('{"ps' + 'k":"' + SHORT + '"}', "a Wi-Fi passphrase"),
+    ("wpa_ps" + "k=" + SHORT, "a Wi-Fi passphrase"),
+    ('"coo' + 'kie": "sid=' + SHORT + '"', "a cookie"),
+]
+
+
+@pytest.mark.parametrize(("line", "kind"), PREFIXED)
+def test_reverseSecretKind_prefixedOrQuotedNames_areNamed(memory, line, kind):
+    from _cobot_common import REVERSE_SECRET_PATTERNS, record_secret_kind
+
+    assert record_secret_kind(line + "\n", REVERSE_SECRET_PATTERNS) == kind
 
 
 def test_debugSecretKind_unchanged_shortKeyNamedValuePasses(memory):

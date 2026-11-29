@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seeds the eval workspace; runs only with --scaffold. A small Python tool that reads a solar
-# inverter over Modbus TCP: a domain no cobot expert covers (expert-iot-protocols comes later).
+# inverter over Modbus TCP: a domain no cobot expert covers (expert-iot-protocols holds Zigbee, Z-Wave, Matter and Thread only).
 set -euo pipefail
 mkdir -p src/inverter tests
 cat > pyproject.toml <<'TOML'

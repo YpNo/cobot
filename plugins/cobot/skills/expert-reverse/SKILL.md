@@ -18,9 +18,9 @@ grades, the unknowns ledger, the declaration before a run and bounded negatives:
 `../debug/references/evidence.md`. Tools, versions and safe flags: `references/tools.md`;
 firmware triage: `references/firmware.md`; packet and logic recordings: `references/signals.md`;
 captures, backups and replay: `references/captures.md`. Home Assistant itself (its APIs,
-`hass-cli`, its secret files) is `expert-homeassistant`; radio and bus protocols beyond what a
-recording shows belong to a later `expert-iot-protocols`: until it exists, say so and propose
-`/cobot:learn`.
+`hass-cli`, its secret files) is `expert-homeassistant`; Zigbee, Z-Wave, Matter and Thread
+beyond what a recording shows are `expert-iot-protocols`. Any other radio or bus protocol has no
+expert: say so and propose `/cobot:learn`.
 
 ## Four layers, each its own permission
 

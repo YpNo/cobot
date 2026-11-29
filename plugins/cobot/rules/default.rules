@@ -447,6 +447,19 @@ never Bash(gcloud secrets versions access*) # prints a credential into the trans
 ask Bash(git credential fill*) # prints a credential into the transcript
 ask Bash(git credential-* get*) # prints a credential into the transcript
 ask Bash(docker-credential-* get*) # prints a credential into the transcript
+# Thread and ESPHome (spec expert-iot-protocols): OpenThread's CLI prints the network key and the
+# PSKc, and `-ns` redacts them (openthread src/cli/README_DATASET.md, read 2026-11-29); ESPHome's
+# --show-secrets prints every !secret value. The redacted and plain reads stay silent
+ask Bash(ot-ctl dataset active) # prints the Thread network key: use `dataset active -ns`
+ask Bash(ot-ctl dataset active -x*) # prints the Thread network key in the dataset: use `dataset active -ns`
+ask Bash(ot-ctl dataset pending) # prints the Thread network key: use `dataset pending -ns`
+ask Bash(ot-ctl dataset pending -x*) # prints the Thread network key in the dataset: use `dataset pending -ns`
+ask Bash(ot-ctl dataset tlvs*) # prints the Thread network key in the dataset
+ask Bash(ot-ctl dataset networkkey*) # prints or sets the Thread network key
+ask Bash(ot-ctl dataset pskc*) # prints or sets the Thread commissioning key
+ask Bash(ot-ctl networkkey*) # prints or sets the Thread network key
+ask Bash(ot-ctl pskc*) # prints or sets the Thread commissioning key
+ask Bash(esphome config*--show-secrets*) # prints every secret of the device configuration
 never Bash(kubectl config view*--raw*) # prints a credential into the transcript
 never Bash(kubectl get secret --prints-credential) # prints a credential into the transcript
 never Bash(kubectl create token*) # prints a credential into the transcript

@@ -2,7 +2,7 @@
 
 Format: `- [verified YYYY-MM-DD · src: <url>] claim`. Every write below needs an admin user and,
 through `hass-cli raw ws`, asks at the gate. Zigbee radio and protocol facts beyond ZHA as an
-integration wait for `expert-iot-protocols`.
+integration are `expert-iot-protocols` (`references/zigbee.md` there).
 
 ## Device, entity, area, floor and label registries
 

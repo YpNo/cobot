@@ -29,6 +29,10 @@ All notable changes to this project are documented here. The format follows
   printed, and no inverse runs on its own. The frame's question now asks whether a live target
   is production. Eval `debug-read-only` moves to a production context, and `debug-fixes-lab`
   is new.
+- **`/cobot:debug` remembers your lab projects (decision 43).** When you answer that a Google
+  Cloud project is not production, the lead adds it to a `lab-projects:` line in CONTEXT.md
+  and does not ask about it again. The line holds project IDs only and grants nothing;
+  `cobot-memory check` warns when it does not count.
 
 ### Fixed
 

@@ -1144,6 +1144,33 @@ def context_gcp_mcp_warnings(context: str) -> list[str]:
     return []
 
 
+LAB_PROJECTS_LINE_RE = re.compile(r"(?m)^lab-projects:.*$")
+# a project ID is 6 to 30 lowercase letters, digits and hyphens; a universe or a domain may prefix it
+LAB_PROJECT_ID = r"(?:[a-z][a-z0-9.-]*:)?[a-z][a-z0-9-]{4,28}[a-z0-9]"
+LAB_PROJECTS_VALID_RE = re.compile(rf"^lab-projects: {LAB_PROJECT_ID}(?:, {LAB_PROJECT_ID})*(?:\s+#.*)?\s*$")
+LAB_PROJECTS_UNSET = (
+    "warning: lab-projects must be Google Cloud project IDs separated by ', ', on one line in the "
+    "header; anything else counts as unset (debug)"
+)
+
+
+def lab_projects_warnings(mem: Memory) -> list[str]:
+    """The ``warning:`` line for the kept lab projects (decision 43), from the memory's CONTEXT.md."""
+    return context_lab_projects_warnings(mem.read("CONTEXT.md"))
+
+
+def context_lab_projects_warnings(context: str) -> list[str]:
+    """One warning when a ``lab-projects:`` line does not count: repeated, below the header, or
+    not a list of project IDs. Repository text is never echoed."""
+    lines = LAB_PROJECTS_LINE_RE.findall(context)
+    if not lines:
+        return []
+    head = context.split("\n## ", 1)[0] if not context.startswith("## ") else ""
+    in_header = LAB_PROJECTS_LINE_RE.search(context).start() < len(head)
+    counts = len(lines) == 1 and in_header and LAB_PROJECTS_VALID_RE.match(lines[0])
+    return [] if counts else [LAB_PROJECTS_UNSET]
+
+
 def mcp_json_servers(path: Path) -> tuple[dict, str]:
     """The ``mcpServers`` object of a repository's ``.mcp.json``, or a warning why it was not
     read: only a regular file under the cap is parsed, and nothing in it runs."""
@@ -1328,6 +1355,7 @@ def cmd_check(mem: Memory) -> str:
     if missing:
         lines.append(f"context: header fields missing (template): {', '.join(missing)}")
     lines += gcp_mcp_warnings(mem)
+    lines += lab_projects_warnings(mem)
     context_lines = len(mem.read("CONTEXT.md").splitlines())
     if context_lines > 120:
         lines.append(f"warning: CONTEXT.md has {context_lines} lines (> 120), trim the Shape section")

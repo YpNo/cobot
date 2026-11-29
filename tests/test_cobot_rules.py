@@ -990,7 +990,7 @@ def test_makeTarget_reasonAndTraceNameOrigin(rules, make_repo):
             "python3 - <<'PY'\nprint(1)\nPY\ncat .agent/JOURNAL.md",
             "cobot gate: opaque command 'python3 -'",
         ),
-        ("ls; bash -n bin/init.sh; tail -2", "cobot gate: opaque command 'bash -n bin/init.sh'"),
+        ("ls; bash bin/init.sh; tail -2", "cobot gate: opaque command 'bash bin/init.sh'"),
         ("python3 - <<'PY'\nx\nPY\necho $(id -u)", "cobot gate: opaque command 'python3 -'"),
         ("echo $(" + "a" * 80, "cobot gate: unparseable command (unclosed substitution)"),
         ("echo 'unbalanced", "cobot gate: unparseable command (unbalanced quote)"),
@@ -1067,7 +1067,7 @@ def node_repo(tmp_path):
         ("pnpm run nonesuch", "ask"),
         ("pnpm run -r lint", "ask"),
         ("pnpm run lint --filter app", "ask"),
-        ("pnpm run", "ask"),
+        ("pnpm run", None),  # bare, it lists the scripts and runs none
         ("pnpm exec vitest run tests/unit/x.test.ts -t name", None),
         ("pnpm exec oxlint", None),
         ("npm exec -- vitest run", None),
@@ -5076,7 +5076,7 @@ def test_linkGlob_deepGlob_neverOutrunsTheHook(rules, workspace):
     began = time.monotonic()
     verdict = judge_in(rules, "cat /*/*/*/*/*/*/*/*/*/*.zzz; git push --force origin main", workspace)[0]
     assert verdict.decision == "deny"
-    assert time.monotonic() - began < 1.0
+    assert time.monotonic() - began < rules.GLOB_DEADLINE + 1.0
 
 
 def test_linkGlob_pastTheEntryCap_asks(rules, workspace, monkeypatch):
@@ -5084,6 +5084,15 @@ def test_linkGlob_pastTheEntryCap_asks(rules, workspace, monkeypatch):
     for i in range(5):
         (workspace / "docs" / f"f{i}.md").write_text("x")
     assert judge_in(rules, "cat docs/*.md", workspace)[0].decision == "ask"
+
+
+def test_linkGlob_slowScanInsideTheEntryCap_staysSilent(rules, workspace, monkeypatch):
+    """A busy machine is no reason to ask (ADR-0010): 400 entries at a millisecond each are judged."""
+    ticks = iter(range(10**6))
+    monkeypatch.setattr(rules.time, "monotonic", lambda: next(ticks) / 1000)
+    for i in range(400):
+        (workspace / "docs" / f"f{i}.md").write_text("x")
+    assert judge_in(rules, "cat docs/*.md", workspace)[0].decision is None
 
 
 # ---------------------------------------------------------------- residuals: bypass review folds

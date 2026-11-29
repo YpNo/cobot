@@ -94,6 +94,8 @@ session; this is the history a routing decision needs (design §10).
 
 The gate is argv and pattern matching: it stops honest and careless attempts, not determined
 obfuscation. Interpreters running code, task runners and remote execution are opaque and ask.
+A runner asked only what it is or what it holds runs nothing and is silent: a sole `--version` or
+`--help`, `just --list`, `task --list`, a bare `npm run`, a shell's `-n` over one file.
 `mise` tasks, `make` targets (read from the Makefile), a shell's `-c` string and container or
 sandbox entry wrappers (`distrobox enter`, `toolbox run`, `docker exec`, `nix develop -c`, …)
 are looked through and the command behind them is judged.

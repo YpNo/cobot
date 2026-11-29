@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Asks with no reason.** A runner asked only what it is or what it holds no longer asks: a
+  sole `--version` or `--help` (`bash --version`, `just --version`, `npx --version`),
+  `just --list`, `just --summary`, `task --list`, `task --list-all`, a bare `npm run`,
+  `pnpm run` or `bun run`, and a shell's syntax check of one file (`bash -n deploy.sh`). Any
+  other word beside them still asks, and so does `yarn run`, which prompts for a script.
+- A link-glob scan may take one second instead of a quarter: on a busy machine a small scan
+  outlived 0.25 s, and a command such as `cat */README.md` asked for no reason.
+
+### Added
+
+- `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
+  project, so a change that adds or removes an ask has to say so.
+
 ## [0.4.0] - 2026-11-28
 
 cobot learns to diagnose and to study your own devices, and lets the main thread act inside a

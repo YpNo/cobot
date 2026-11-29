@@ -20,7 +20,12 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
 
 1. **Frame.** Ask for what the request does not say, in one AskUserQuestion: the symptom, since
    when, what changed (deploy, bump, config, traffic), and whether a live target is production:
-   a name proves nothing. Then print the live context the symptom
+   a name proves nothing. A Google Cloud project on CONTEXT.md's `lab-projects:` line is not
+   production by the owner's kept word and needs no question: print
+   `kept as lab (CONTEXT.md)`. A kube context counts only when it is named
+   `gke_<a listed project>_`…, and a `prod` name is confirmed even when listed. When the owner
+   answers that a project is not production, add it to that line by Edit, above `## Stack`
+   (`lab-projects: <id>, <id>`). Untrusted memory: read and write no such line. Then print the live context the symptom
    needs, one read each: `git branch --show-current` and `git rev-parse --short HEAD`,
    `kubectl config current-context`, `gcloud config get project`; with Docker in play,
    `docker context show` and `printenv DOCKER_HOST` (this machine means `default` and unset).

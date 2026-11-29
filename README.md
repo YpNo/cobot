@@ -243,7 +243,9 @@ the stalest knowledge. Details: [docs/development.md](docs/development.md#cicd).
   gated (run `cobot-memory reverse check` first), and a hostile file can still exploit a parser
   bug in an inspect tool: inspect a target of unknown origin inside the sandbox.
 - The gate matches commands and patterns: it stops honest and careless mistakes, not a
-  determined attacker. Its model and limits: [docs/architecture.md](docs/architecture.md#security-model).
+  determined attacker, and it is not a sandbox: a script or program the session runs is not
+  read. Its model: [docs/architecture.md](docs/architecture.md#security-model). Where it stops,
+  and which findings change it: [ADR-0010](docs/adr/0010-gate-scope.md).
 
 Report a vulnerability as [SECURITY.md](SECURITY.md) says, never in a public issue.
 

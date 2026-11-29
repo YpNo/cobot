@@ -98,6 +98,13 @@ obfuscation. Interpreters running code, task runners and remote execution are op
 sandbox entry wrappers (`distrobox enter`, `toolbox run`, `docker exec`, `nix develop -c`, …)
 are looked through and the command behind them is judged.
 
+That scope is frozen ([ADR-0010](adr/0010-gate-scope.md)). The gate guards against a command
+written the way its tool's documentation writes it; a command composed to pass the gate, and
+whatever a script or program does once it runs, belong to the host's sandbox and permission
+mode. What is described below stays, and nothing new is modelled: a finding changes the gate
+only when a plain form gets the wrong answer or reaches a `never` target, and a false ask counts
+as much as a false silence.
+
 A command substitution is judged by what it runs: a quote-aware scanner (`bin/_cobot_shell.py`)
 gives each `$(…)`, backtick and process substitution body to the same rules, and the
 substitution itself asks only where its text could decide which program runs or make a `never`

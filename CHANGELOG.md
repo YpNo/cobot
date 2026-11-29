@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
+  project, so a change that adds or removes an ask has to say so.
+
+### Changed
+
+- **`/cobot:debug` fixes where it is safe (decision 41).** It still prints every remedy with
+  its inverse. When your own message asked for a fix and the target is not production, the
+  lead then runs the remedy, one approval per command, and reruns the reproduction to check
+  that the symptom is gone. A cluster or cloud write is approved at the gate's prompt; a local
+  restart from a short list runs under your permission mode; anything else gets one question.
+  Production, an unknown target, a remedy that removes data and a headless session stay
+  printed, and no inverse runs on its own. The frame's question now asks whether a live target
+  is production. Eval `debug-read-only` moves to a production context, and `debug-fixes-lab`
+  is new.
+
 ### Fixed
 
 - **Asks with no reason.** A runner asked only what it is or what it holds no longer asks: a
@@ -15,11 +32,6 @@ All notable changes to this project are documented here. The format follows
   other word beside them still asks, and so does `yarn run`, which prompts for a script.
 - A link-glob scan may take one second instead of a quarter: on a busy machine a small scan
   outlived 0.25 s, and a command such as `cat */README.md` asked for no reason.
-
-### Added
-
-- `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
-  project, so a change that adds or removes an ask has to say so.
 
 ## [0.4.0] - 2026-11-28
 

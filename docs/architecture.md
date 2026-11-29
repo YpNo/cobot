@@ -41,8 +41,11 @@ is done in the main thread with a focused check. Medium and large work goes thro
 builder per task, up to three worktree lanes, proof lines checked), then `/cobot:wrap` (full
 checks, reviews, journal with a verified stamp). One spec is one branch and one pull request.
 An unknown cause goes to `/cobot:debug` first: the lead frames and reproduces it, one read-only
-investigator per hypothesis probes it (at most three rounds), and the remedy is printed for the
-owner, never run; a code fix comes back to intake. The record lives in `.agent/debug/`.
+investigator per hypothesis probes it (at most three rounds), and the remedy is printed with
+its inverse. The lead runs it only when the owner's own message asked for a fix and the target
+is not production, one approval per command, and reruns the reproduction (decision 41); a tiny
+or small code fix continues on the build path in the same turn. The record lives in
+`.agent/debug/`.
 A study of a device the owner operates goes to `/cobot:reverse` (decision 38): inspect the
 files, probe with read-only investigators and `expert-reverse`, run target code only in a named
 sandbox, touch the device last with a declaration and a backup. Both paths grade their evidence

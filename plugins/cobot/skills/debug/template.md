@@ -47,9 +47,11 @@ Or: none.
 
 ## Remedy
 
-Printed for the owner, never run here:
+ran | printed (<why printed: production, unknown target, no reproduction, removes state, denied>)
 
-- `<command>` · inverse: `<command>`
+- `<command>` → exit <n>, or printed · inverse: `<command>`
+
+Verification: `<the reproduction command>` → exit <n>, symptom gone | still there; or none (printed).
 
 Code or config: <build path (tiny or small) | /cobot:spec (medium or larger) | none>.
 

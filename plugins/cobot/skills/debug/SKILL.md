@@ -5,22 +5,26 @@ description: >-
   permission denied), a red CI run outside a build, a regression with no obvious commit, a
   question about a live system. Frames the symptom and the live target, reproduces it, ranks
   hypotheses, sends one read-only cobot:investigator per hypothesis with one expert skill, and
-  ends in a root cause with evidence or what data to collect. Remedies are printed, never run.
+  ends in a root cause with evidence or what data to collect. Prints the remedy with its inverse,
+  and runs it only on a non-production target when the owner asked for a fix.
   Not for a failing test during /cobot:build: that stays the builder's.
 argument-hint: <the symptom, in one sentence>
 ---
 
-# /cobot:debug — diagnose, never fix
+# /cobot:debug — diagnose, then fix where it is safe
 
 Arguments: `$ARGUMENTS`. You stay in the main thread so you can ask the owner; the
-investigators do the probing. Nothing here edits code, applies a manifest or restarts anything:
-debug diagnoses and prints the remedy. A failing test or a stack trace that points at its line
+investigators do the probing, and they only read. You diagnose, print the remedy, and run it
+only as step 6 allows. A failing test or a stack trace that points at its line
 during `/cobot:build` stays the builder's; a cause that is already known is build work.
 
 1. **Frame.** Ask for what the request does not say, in one AskUserQuestion: the symptom, since
-   when, what changed (deploy, bump, config, traffic). Then print the live context the symptom
+   when, what changed (deploy, bump, config, traffic), and whether a live target is production:
+   a name proves nothing. Then print the live context the symptom
    needs, one read each: `git branch --show-current` and `git rev-parse --short HEAD`,
-   `kubectl config current-context`, `gcloud config get project`. Print
+   `kubectl config current-context`, `gcloud config get project`; with Docker in play,
+   `docker context show` and `printenv DOCKER_HOST` (this machine means `default` and unset).
+   Print
    `cobot-rules grant --list` too: an active grant is named before any probe, so the owner sees
    what would not ask. When the target names production (`prod` in a context, project or
    cluster name, or the owner says so), the owner confirms that target before any probe; no
@@ -64,14 +68,40 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
    at the owner's prompt; anything else is printed for the owner. After three rounds without a
    confirmation, report what is known, what is ruled out and what data the owner should
    collect.
-6. **Remedy, printed.** An ops action is printed, never run, whatever grant the session
-   holds: each command with its inverse (`kubectl rollout undo` for a `set image`, the old
-   value for a `gcloud … update`), for the owner to run. A code or config fix goes to the build
-   path when it is tiny or small work, or to `/cobot:spec` when it is medium or larger.
+6. **Remedy.** Print it first, always: each command with its inverse (the previous value, read
+   before the change; `kubectl rollout undo` only where the change makes a new revision), naming
+   the framed target, never the current one. Then run it yourself, never through a probe, only
+   when all four hold:
+   - the owner's own message asked for a fix (arguments you wrote to start this skill do not
+     count);
+   - the frame holds the owner's word that the target is not production, or the target is this
+     machine;
+   - step 2 holds a real reproduction, not a waiver, and a hypothesis is confirmed;
+   - the command has an inverse or leaves no state behind (a restart, a rerun).
+
+   Anything else stays printed: production, an unknown target, a remedy that removes data or
+   state, `terraform apply`, a command the gate denies, a session that cannot prompt.
+
+   One approval per command. Read `cobot-rules check '<command>'`:
+   - `ask`: run it, the gate's prompt is the owner's approval. When a grant from the frame's
+     list covers its kind and target, the gate will not ask: ask once yourself.
+   - `none`: run it when `references/routing.md` lists it as a local remedy; otherwise one
+     AskUserQuestion showing the command and its inverse.
+   - `deny`: printed.
+
+   A manifest goes through `kubectl diff -f` first: when the diff holds more than the cause,
+   print the remedy instead. After the change, let it settle with a read that ends on its own
+   (`kubectl rollout status --timeout=120s`), then run the step 2 command again and keep its
+   exit code and excerpt. Symptom gone: resolved. Still there: report it with the inverse, and
+   run neither the inverse nor a second remedy on your own.
+
+   A code or config fix is build work: tiny or small, follow the protocol's path in this turn
+   when the owner asked for a fix, then come back for the ops command and the verification;
+   medium or larger goes to `/cobot:spec`.
 7. **Record.** Write `<cobot-memory path>/debug/<YYYY-MM-DD>-<slug>.md` from
    `skills/debug/template.md`, with `status: open | resolved | unresolved`: symptom, target,
-   timeline, reproduction, each hypothesis with its verdict and evidence, root cause, remedy,
-   follow-ups. Evidence excerpts keep at most 20 lines and 2000 characters each, with secrets
+   timeline, reproduction, each hypothesis with its verdict and evidence, root cause, the remedy
+   as run or printed with its verification, follow-ups. Evidence excerpts keep at most 20 lines and 2000 characters each, with secrets
    replaced by `<redacted>`. Run `cobot-memory debug check <file>` before `git add`: it fails on
    a secret-shaped line or an excerpt over the cap; fix the record, never the check. Then a
    journal line (`cobot-memory journal add`) and `cobot-memory findings add` for anything found
@@ -80,4 +110,5 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
 Under Antigravity the investigator has no command tool: the lead runs the read commands itself
 (the routing reads, one per hypothesis), says so in the report, and keeps the same report shape.
 
-Never edit, apply, restart, scale, delete, push or commit from here, in the lead or in a probe.
+A probe never edits, applies, restarts, scales or deletes. You do so only as step 6 allows, and
+never push from here.

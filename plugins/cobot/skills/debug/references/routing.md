@@ -21,8 +21,23 @@ listed is printed for the owner.
 
 On this path, never `git bisect` (it checks out commits: use `git log -S` over a range), never
 `terraform apply`, `force-unlock` or `state` surgery, never a restart, delete, scale or rollout
-to "see what happens", never an output format that prints values (`-o yaml`, `-o json`) without
+to "see what happens" (a remedy follows a confirmed cause, SKILL.md step 6), never an output format that prints values (`-o yaml`, `-o json`) without
 the owner's word at the prompt.
+
+## Local remedies
+
+A remedy the gate is silent on runs without a question of the lead's only from this list, on
+this machine only (`docker context show` says `default` and `DOCKER_HOST` is unset), for a
+confirmed cause: `docker restart <container>`, `docker compose restart <service>`,
+`docker compose up -d`, `systemctl --user restart <unit>`. Nothing else: any other silent
+command gets one question showing it and its inverse.
+
+Printed, never run from here: anything that removes data or state (`docker compose down -v`, a
+volume, bucket, dataset or table removal, `DROP`, `FLUSHALL`, `kind delete cluster`),
+`terraform apply` and `destroy`, `force-unlock`, state surgery, a credential or IAM policy
+replaced whole.
+
+## Google Cloud MCP
 
 When CONTEXT.md says `gcp-mcp: yes` and Google's remote Cloud MCP servers are in the tool list,
 the lead may use their read tools from the main thread (expert-gcp); a probe does not, and a

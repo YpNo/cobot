@@ -831,10 +831,48 @@ def test_updateSteps_allowedAndListedInAgyTools(rules, workspace):
         "terraform destroy",
         "hass-cli service call light.turn_on",
         "claude mcp add gcp https://example.test",
+        "kubectl apply -f k8s/app.yaml",
+        "kubectl rollout restart deploy/api -n demo",
+        "gcloud run deploy api --source . --region europe-west9",
+        "ot-ctl dataset active",
+        "ot-ctl dataset active -x",
+        "ot-ctl dataset pending",
+        "ot-ctl dataset tlvs",
+        "ot-ctl networkkey",
+        "ot-ctl pskc",
+        "esphome config --show-secrets living.yaml",
     ],
 )
 def test_runCommand_v040CriticalAsks_stayForceAsk(rules, workspace, command):
     assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ot-ctl dataset active -ns",
+        "npm run",
+        "just --list",
+        "bash --version",
+        "bash -n deploy.sh",
+    ],
+)
+def test_runCommand_redactedIotAndInfoRunners_allowedUnderAgy(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "allow"
+
+
+def test_runCommand_npmRun_splitsListOpaqueAndOutwardUnderAgy(rules, workspace):
+    (workspace / "package.json").write_text(
+        '{"name":"lab","scripts":{"deploy":"gcloud run deploy api --source ."}}\n'
+    )
+    assert decide(rules, "run_command", {"CommandLine": "npm run"}, [workspace], cwd=workspace) == "allow"
+    assert (
+        decide(rules, "run_command", {"CommandLine": "npm run missing"}, [workspace], cwd=workspace) == "ask"
+    )
+    assert (
+        decide(rules, "run_command", {"CommandLine": "npm run deploy"}, [workspace], cwd=workspace)
+        == "force_ask"
+    )
 
 
 @pytest.mark.parametrize(

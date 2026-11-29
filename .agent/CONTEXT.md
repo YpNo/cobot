@@ -47,8 +47,8 @@ Verified, run at release or when agy or CI changes; the brief leaves them out.
 
 | purpose | command | result | verified |
 |---|---|---|---|
-| agy validation (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy && HOME=$(mktemp -d) agy plugin validate --strict <installed>` | passed on agy 1.5.19 (0 warnings; 34 skills, 11 agents, 0 rules, 1 hook) | 2026-11-28 |
-| agy staged install (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy` | exit 0, group cobot-<random>, pure agy bundle | 2026-11-28 |
+| agy validation (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy && HOME=$(mktemp -d) agy plugin validate --strict <installed>` | passed on agy 1.5.19 (0 warnings; 35 skills, 11 agents, 0 rules, 1 hook) | 2026-11-29 |
+| agy staged install (throwaway HOME) | `HOME=$(mktemp -d) ./install.sh --agy` | exit 0, group cobot-<random>, pure agy bundle | 2026-11-29 |
 | evals (paid, CI; the evals environment refuses feature branches) | `gh workflow run ci.yml -f evals=true [-f cases=<case>]` | 16 of 17 (run 43584857035) | 2026-11-14 |
 | evals, local (paid) | `cd plugins/cobot && PATH="$PWD/bin:$PATH" claude plugin eval . --runs 1 --ablation none --no-publish --scaffold --allow-tools Bash Write Edit [--case <glob>]` | gcp-mcp-asked-once and gcp-mcp-never-again 1.00 | 2026-11-22 |
 

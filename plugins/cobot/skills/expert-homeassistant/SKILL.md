@@ -20,9 +20,10 @@ CONTEXT.md and the governance file override it; a project's Constraints win (a r
 keeps a live instance's values out of the transcript keeps them out). Python idiom, tests and
 tooling: `lang-python`. Versions and dated facts: `references/versions.md`; the CI job:
 `references/ci.md`; the REST and WebSocket APIs, tokens and `hass-cli`: `references/api.md`;
-ZHA and the device, entity, area, floor and label registries: `references/registries.md`.
-Zigbee radio and protocol facts beyond ZHA as an integration belong to a later
-`expert-iot-protocols`; until it exists, say so and propose `/cobot:learn`. Capturing a
+ZHA and the device, entity, area, floor and label registries: `references/registries.md`;
+states, firmware updates, backups and the `ha` command: `references/devices.md`.
+Zigbee, Z-Wave, Matter and Thread beyond their integrations are `expert-iot-protocols`; any
+other protocol has no expert: say so and propose `/cobot:learn`. Capturing a
 device's traffic or replaying a write against an instance follows
 `../expert-reverse/references/captures.md` (confirmed writes only, stop on a side effect).
 

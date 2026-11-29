@@ -10,6 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
   project, so a change that adds or removes an ask has to say so.
+- **`expert-iot-protocols` (decision 42).** Zigbee (ZHA, Zigbee2MQTT), Z-Wave (Z-Wave JS),
+  Matter and Thread under Home Assistant: pairing and commissioning, backup and migration of
+  a coordinator or controller, border routers, and where each network's keys are. Each
+  protocol has its own reference, every line dated and read at a primary source.
+  `/cobot:debug` routes a device that will not pair, drops off or goes unavailable to it.
+- **Device management in `expert-homeassistant`.** A new reference covers entity states,
+  firmware updates, backups and the `ha` command.
 
 ### Changed
 
@@ -32,6 +39,9 @@ All notable changes to this project are documented here. The format follows
   other word beside them still asks, and so does `yarn run`, which prompts for a script.
 - A link-glob scan may take one second instead of a quarter: on a busy machine a small scan
   outlived 0.25 s, and a command such as `cat */README.md` asked for no reason.
+- **Commands that print a Thread or ESPHome key now ask.** `ot-ctl dataset active` (and `-x`,
+  `pending`, `tlvs`), `ot-ctl networkkey`, `ot-ctl pskc` and `esphome config --show-secrets`
+  were silent. The redacted read `ot-ctl dataset active -ns` stays silent.
 
 ## [0.4.0] - 2026-11-28
 

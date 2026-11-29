@@ -44,7 +44,8 @@ careful colleague would bring:
   through the shell. For a lab, you can grant the main thread one kind of write (gcloud,
   kubectl, helm) on one project or context for the session.
 - **Experts on call.** GitHub Actions, GitLab CI, Gitea, CI/CD, containers, Google Cloud,
-  Kubernetes, service mesh, UI, API, Home Assistant and reverse-engineering experts; the audits read your files and change nothing.
+  Kubernetes, service mesh, UI, API, Home Assistant, home automation radio networks (Zigbee,
+  Z-Wave, Matter, Thread) and reverse-engineering experts; the audits read your files and change nothing.
 
 cobot is a plugin. It runs inside one of two supported hosts, from the same checkout:
 

@@ -409,6 +409,9 @@ so. The claim covers these named printers, not every way a secret can be printed
 - `gcloud auth print-access-token` and `print-identity-token` (also under `application-default`),
   `gcloud config config-helper` and `gcloud secrets versions access` (refused);
 - `git credential fill`, `git credential-<helper> get` and `docker-credential-* get`;
+- `ot-ctl dataset active` or `pending` (plain or `-x`), `ot-ctl dataset tlvs`, `ot-ctl networkkey`
+  and `ot-ctl pskc`, which print or set a Thread network's keys (`dataset active -ns` redacts them
+  and stays silent), and `esphome config --show-secrets`;
 - `kubectl config view --raw` or `--flatten`, `kubectl get secret` with an output that prints its
   data (`yaml`, `kyaml`, `json`, `jsonpath`, `go-template`, `custom-columns`, in any case, or
   `--template`), and `kubectl get --raw` of a secrets path (refused);

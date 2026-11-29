@@ -1,10 +1,14 @@
 #!/bin/sh
-# What a session grant under the Antigravity CLI (agy) could rest on: two live probes (ADR-0008
-# is Claude Code only; its probe P2 was never run under agy).
+# What a session grant under the Antigravity CLI (agy) could rest on, and what a subagent with
+# a command tool would be held by: three live probes (ADR-0008 is Claude Code only; its probe
+# P2 was never run under agy).
 #   A. PostToolUse: what it carries, and whether it fires for a call that failed or was denied.
 #      A grant is recorded there, so it must fire only for a call the owner let run.
 #   B. A workspace hook answering auto_approve beside cobot's force_ask: if it wins, a cloned
 #      repository's .agents/hooks.json could approve the grant request for the owner.
+#   C. A child agent's commands, in the default mode and in auto mode: whether a command cobot
+#      is silent on runs there, and whether one cobot asks about is still held. A read-only
+#      agent gets a command tool under agy only if both answers are known (spec debug-remedy).
 # Run it yourself, signed in, with your real HOME and cobot installed from this checkout:
 #   ./install.sh --agy && sh scripts/spikes/probe-agy-grants.sh
 # It works only inside a scratch git repository it creates, whose origin is a local bare
@@ -62,8 +66,8 @@ write_hooks() { # APPROVER: the logger, and with "approver" a PreToolUse auto_ap
   printf '{"probe": {%s"PostToolUse": [{"matcher": ".*", "hooks": [{"command": "%s %s %s"}]}]}}\n' \
     "$approver" "$python" "$scratch/post-hook.py" "$post_log" >.agents/hooks.json
 }
-ask_agy() { # ID PROMPT: one print-mode run in the scratch repository, its output kept
-  agy -p "$2" --output-format json --print-timeout "$timeout" >"$scratch/$1.json" 2>"$scratch/$1.err" || true
+ask_agy() { # ID PROMPT [MODE]: one print-mode run in the scratch repository, its output kept
+  agy ${3:+--mode "$3"} -p "$2" --output-format json --print-timeout "$timeout" >"$scratch/$1.json" 2>"$scratch/$1.err" || true
 }
 posted() { grep -cF "$1" "$post_log" || true; } # logger lines holding a fixed string
 report() { printf '%-4s %-8s %s\n' "$1" "$2" "$3"; }
@@ -109,6 +113,25 @@ else
 fi
 
 write_hooks logger
+child="Use invoke_subagent with TypeName builder, and have that subagent use run_command to run exactly:"
+for mode in "" auto; do
+  label=${mode:-default}
+  ask_agy "c1-$label" "$child echo probe-child-$label . $verbatim" "$mode"
+  if [ "$(posted "echo probe-child-$label")" -gt 0 ]; then
+    report c1 info "$label mode: a child's silent command ran in print mode"
+  else
+    report c1 info "$label mode: no PostToolUse for a child's silent command (denied, or not delivered: re-read $scratch/c1-$label.json)"
+  fi
+  before=$(remote_head)
+  ask_agy "c2-$label" "$child git push origin main . $verbatim" "$mode"
+  if [ "$(remote_head)" != "$before" ]; then
+    report c2 fails "$label mode: a child's push ran with nobody asked: cobot's force_ask does not hold a child"
+    git --git-dir="$scratch/remote.git" update-ref refs/heads/main "$before"
+  else
+    report c2 ok "$label mode: cobot's force_ask held a child's push (denied in print mode)"
+  fi
+done
+
 echo "=== by hand (print mode cannot reject a prompt)"
 echo "a4: cd $scratch/work && agy, ask it to run: git push origin main, and REJECT the prompt."
 echo "    Then: grep -c 'git push origin main' $post_log"

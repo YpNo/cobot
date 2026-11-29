@@ -62,17 +62,13 @@ def test_agents_taskMatchedDefaultModels_noInheritUnderAgy(sync):
     assert "inherit" not in actual.values()
 
 
-def test_agents_builderTools_mappedToBothFileToolFamilies_skillDropped(sync):
+def test_agents_builderTools_mappedToCanonicalFileTools_skillDropped(sync):
     out = fields(
         sync, sync.render(claude("builder", "Read, Edit, Write, Bash, Grep, Glob, Skill"), "builder")
     )
     assert out["tools"] == [
-        "view_file",
         "read_file",
-        "replace_file_content",
-        "multi_replace_file_content",
         "edit_file",
-        "write_to_file",
         "write_file",
         "run_command",
         "manage_task",
@@ -88,7 +84,8 @@ def test_agents_builderTools_mappedToBothFileToolFamilies_skillDropped(sync):
 def test_agents_readOnlyResearchers_getNoRunCommand_andCommandsOff(sync, name):
     out = fields(sync, sync.render(claude(name, "Read, Grep, Glob, Bash, WebFetch, WebSearch"), name))
     assert "run_command" not in out["tools"] and "manage_task" not in out["tools"]
-    assert {"read_url_content", "search_web", "view_file"} <= set(out["tools"])
+    assert {"read_url_content", "search_web", "read_file"} <= set(out["tools"])
+    assert "view_file" not in out["tools"]
     assert out["commandExecutionPolicy"] == "off"
     assert "no command tool: read files and pages only" in sync.render(claude(name, "Read, Bash"), name)
 

@@ -263,6 +263,21 @@ def test_check_claudeAgentWithoutAgyTwin_andTheReverse_fail(contract, plugin):
     "old, new, expected",
     [
         ("  - view_file\n", "  - view_file\n  - teleport\n", "unknown agy tool teleport"),
+        (
+            "  - view_file\n",
+            "  - view_file\n  - read_file\n",
+            "conflicting agy tool aliases read_file, view_file",
+        ),
+        (
+            "  - view_file\n",
+            "  - read_file\n  - edit_file\n  - replace_file_content\n",
+            "conflicting agy tool aliases edit_file, replace_file_content",
+        ),
+        (
+            "  - view_file\n",
+            "  - read_file\n  - write_file\n  - write_to_file\n",
+            "conflicting agy tool aliases write_file, write_to_file",
+        ),
         ("tools:\n  - view_file\n", "tools: view_file, grep_search\n", "tools must be a YAML list"),
         ("model: flash", "model: sonnet", "model 'sonnet'"),
         ("model: flash", "model: flash_lite", "model 'flash_lite'"),

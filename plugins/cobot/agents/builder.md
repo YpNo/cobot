@@ -2,12 +2,8 @@
 name: builder
 description: "Generic builder for one task when no language builder fits (shell, Lua, docs, mixed). Writes code and tests, runs the focused checks, reports proof. Never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

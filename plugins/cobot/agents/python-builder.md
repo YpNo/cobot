@@ -2,12 +2,8 @@
 name: python-builder
 description: "Builder for one Python task (packages, pyproject, tests). Preloads lang-python, writes test-first, runs the focused uv/ruff/pytest checks and reports proof. Never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

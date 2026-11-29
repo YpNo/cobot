@@ -66,8 +66,13 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   like the plugin's with `"enabled": false` switches the plugin's group off (smoke `h2`).
   Workspace hooks ran before the plugin's (`h1`). cobot's answer: `install.sh --agy` names the
   group `cobot-<random>` per install, and the brief warns on workspace hooks and plugins.
-  A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`); the order in
-  which agy runs workspace and plugin hooks varied between runs (`h1`).
+  A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`) nor cobot's
+  `force_ask` (`probe-agy-grants.sh` `b1`, 1.5.19: denied in print mode); the order in which agy
+  runs workspace and plugin hooks varied between runs (`h1`).
+- `PostToolUse` fires for workspace hooks on executed tool calls (11 stdin keys confirmed on 1.5.19:
+  `artifactDirectoryPath`, `conversationId`, `cwd`, `error`, `hookEventName`, `lastUserInput`,
+  `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`) and does not fire for
+  calls denied by print mode (`probe-agy-grants.sh` `a3`, 1.5.19).
 - Print mode (`agy -p`) denies an ask it cannot prompt for ("headless mode cannot prompt"), so
   a `force_ask` is a deny there (smoke `w1`, `b1`).
 - `run_command` saw the checkout's `.git` read-only (a `git push` could not update its
@@ -85,6 +90,11 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
 - Files, two families by model: `view_file` (`AbsolutePath`), `write_to_file`,
   `replace_file_content`, `multi_replace_file_content` (`TargetFile`); `read_file`,
   `write_file`, `edit_file` (`Path`) (live; report; validate's matcher hints name both).
+  **Subagent alias conflict (probe 1.5.19):** declaring both families in an `agents/*.md` `tools:`
+  list passes `agy plugin validate --strict` silently but crashes subagent executor startup
+  (`tool name conflict: multiple tools resolved with name "read_file"`). cobot's `agents/*.md`
+  therefore emits only canonical `read_file` / `edit_file` / `write_file` (enforced by
+  `check-plugin.py`), while the gate still recognizes both families.
 - Reads: `list_dir`, `find_by_name`, `grep_search` (left the default baseline in 1.5.9,
   available when listed: changelog), `read_url_content`, `search_web`, `view_code_item`.
 - Orchestration: `invoke_subagent` (`Workspace` = `inherit`, `branch` or `share`, flat or in a
@@ -110,4 +120,7 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   (live docs). cobot writes none of it (`cobot-rules sync --runtime agy` renders a diff only).
 - Execution modes: `auto`, `accept-edits`, `plan`, and `default` respect `PreToolUse` `deny`,
   `force_ask` (prompts every call), and `ask` (honors session *Always Allow* cache).
+- Terminal sandbox (`1.5.10+`, changelog): sandboxed commands are blocked from reading `~/.config`
+  (`$XDG_CONFIG_HOME`) and `~/.git-credentials` by default. cobot's hooks run as host processes
+  outside the sandbox and keep reading `~/.config/cobot/` normally.
 - Command sidecars and access grants live under `~/.gemini/jetski/` (report; spec pass 3).

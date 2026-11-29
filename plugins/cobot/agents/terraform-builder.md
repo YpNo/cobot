@@ -2,12 +2,8 @@
 name: terraform-builder
 description: "Builder for one Terraform task (a module, variables, tests). Preloads lang-terraform, writes the tftest first, runs fmt, validate, tflint and plan, and reports proof. Never applies, never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

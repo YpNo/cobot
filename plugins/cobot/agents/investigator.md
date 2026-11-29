@@ -2,7 +2,6 @@
 name: investigator
 description: "Read-only probe for /cobot:debug and /cobot:reverse. Tests one hypothesis against one target with one expert skill, returns the commands it ran with exit codes, a graded verdict. Never edits, never mutates a live system."
 tools:
-  - view_file
   - read_file
   - grep_search
   - find_by_name

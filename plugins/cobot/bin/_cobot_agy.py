@@ -16,12 +16,14 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-# Claude Code tool -> agy tools. Skill and Agent have no agy tool: an agy agent reads a skill
-# file with view_file, and only the orchestrator delegates.
+# Claude Code tool -> canonical agy tools for agents/*.md. Listing aliased file-tool families
+# together (e.g. view_file + read_file) crashes agy 1.5.19 subagent executor construction
+# ("tool name conflict: multiple tools resolved with name \"read_file\""). The gate below
+# still recognizes both families in READ_TOOLS / FILE_TOOLS / WRITE_TOOLS.
 CLAUDE_TO_AGY: dict[str, tuple[str, ...]] = {
-    "Read": ("view_file", "read_file"),
-    "Edit": ("replace_file_content", "multi_replace_file_content", "edit_file"),
-    "Write": ("write_to_file", "write_file"),
+    "Read": ("read_file",),
+    "Edit": ("edit_file",),
+    "Write": ("write_file",),
     "Bash": ("run_command", "manage_task"),  # manage_task polls an async command
     "Grep": ("grep_search",),
     "Glob": ("find_by_name", "list_dir"),
@@ -30,13 +32,21 @@ CLAUDE_TO_AGY: dict[str, tuple[str, ...]] = {
     "Skill": (),
     "Agent": (),
 }
+# Mutually exclusive file-tool aliases in agents/*.md (check-plugin enforces at most one per group).
+TOOL_ALIAS_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"read_file", "view_file"}),
+    frozenset({"edit_file", "replace_file_content", "multi_replace_file_content"}),
+    frozenset({"write_file", "write_to_file"}),
+)
 COMMAND_TOOLS = frozenset(CLAUDE_TO_AGY["Bash"])
 
 READ_TOOLS = frozenset(
     {"view_file", "read_file", "list_dir", "find_by_name", "grep_search", "read_url_content", "search_web"}
     | {"view_code_item"}
 )
-FILE_TOOLS = frozenset(CLAUDE_TO_AGY["Edit"] + CLAUDE_TO_AGY["Write"])
+TARGET_FILE_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
+FILE_TOOLS = TARGET_FILE_TOOLS | frozenset({"edit_file", "write_file"})
+WRITE_TOOLS = frozenset({"write_to_file", "write_file"})
 ORCHESTRATION_TOOLS = frozenset(
     {"ask_question", "send_message", "list_permissions", "ask_permission", "finish", "skill_search"}
     | {"schedule", "manage_task", "manage_subagents", "invoke_subagent", "define_subagent", "run_workflow"}
@@ -132,8 +142,6 @@ def root_aliases(path: str, workspaces: list[str]) -> list[str]:
 # ---------------------------------------------------------------- one tool call -> what the gate judges
 
 NO_OPINION, ASK, DENY = "no opinion", "ask", "deny"
-TARGET_FILE_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
-WRITE_TOOLS = frozenset(CLAUDE_TO_AGY["Write"])
 NO_OPINION_TOOLS = READ_TOOLS | {"ask_question", "send_message", "list_permissions", "ask_permission"}
 NO_OPINION_TOOLS |= {"finish", "skill_search", "post_message", "read_board", "swarm_wait", "update_steps"}
 TASK_ACTIONS = frozenset({"list", "status", "kill"})  # manage_task without input to a running task

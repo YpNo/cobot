@@ -2,7 +2,6 @@
 name: challenger
 description: "Red-team reviewer for a spec or design before any code is written. Returns SOUND, or objections ranked BLOCKER / MAJOR / MINOR, each falsifiable with the simplest fix, plus the list of what it checked. Use after /spec, before tasks start, or on any plan the owner wants attacked."
 tools:
-  - view_file
   - read_file
   - grep_search
   - find_by_name

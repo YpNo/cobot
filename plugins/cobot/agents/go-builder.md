@@ -2,12 +2,8 @@
 name: go-builder
 description: "Builder for one Go task (packages, go.mod, tests). Preloads the lang-go skill, writes test-first, runs the focused go checks and reports proof. Never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

@@ -2,12 +2,8 @@
 name: rust-builder
 description: "Builder for one Rust task (crates, Cargo.toml, tests). Preloads the lang-rust skill, writes test-first, runs the focused cargo checks and reports proof. Never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

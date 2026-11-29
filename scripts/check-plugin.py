@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "cobot" / "bin"))
 
-from _cobot_agy import AGENT_TIERS, AGY_TOOLS, agent_fields  # noqa: E402
+from _cobot_agy import AGENT_TIERS, AGY_TOOLS, TOOL_ALIAS_GROUPS, agent_fields  # noqa: E402
 
 SKILL_MAX_LINES = 500
 SKILL_BODY_MAX_BYTES = 24_000  # agy skips a SKILL.md whose body is larger
@@ -206,6 +206,11 @@ def agy_agent_problems(agent: Path) -> list[str]:
         problems.append(f"{agent}: tools must be a YAML list")
     else:
         problems += [f"{agent}: unknown agy tool {tool}" for tool in tools if tool not in AGY_TOOLS]
+        tool_set = set(tools)
+        for group in TOOL_ALIAS_GROUPS:
+            overlap = sorted(group & tool_set)
+            if len(overlap) > 1:
+                problems.append(f"{agent}: conflicting agy tool aliases {', '.join(overlap)}")
     if fields.get("model") not in AGENT_TIERS:
         problems.append(
             f"{agent}: model {fields.get('model')!r} is not one of {', '.join(sorted(AGENT_TIERS))}"

@@ -2,12 +2,8 @@
 name: typescript-builder
 description: "Builder for one TypeScript or Node task (modules, package.json, tests). Preloads lang-typescript, writes test-first, runs the focused tsc/lint/vitest checks and reports proof. Never commits, never writes .agent/."
 tools:
-  - view_file
   - read_file
-  - replace_file_content
-  - multi_replace_file_content
   - edit_file
-  - write_to_file
   - write_file
   - run_command
   - manage_task

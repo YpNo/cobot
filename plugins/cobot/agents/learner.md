@@ -2,7 +2,6 @@
 name: learner
 description: "Read-only researcher. Runs the learn skill in a fresh context when no expert covers a domain, a skill's knowledge is stale or a consult was unsure; verifies claims against primary sources and reproducible commands and returns a knowledge delta (status, source, date, scope). Never edits, never commits."
 tools:
-  - view_file
   - read_file
   - grep_search
   - find_by_name

@@ -164,6 +164,18 @@ PROGRAM_RUNNER_FAMILY_RE = re.compile(
     r"|ld(?:-linux[\w.-]*)?\.so[\d.]*"
 )
 SOLE_INFO_OPTIONS = frozenset({"--version", "--help", "-h"})  # alone, each prints and exits
+# a runner asked what it is or what it holds runs nothing (ADR-0010: a false ask is a defect). The
+# long forms only: a shell's ``-h`` is an option, and the builtins take a command, not an option
+RUNNER_INFO_OPTIONS = frozenset({"--version", "--help"})
+COMMAND_BUILTINS = frozenset({"eval", "source", ".", "trap"})
+RUNNER_LISTS = {  # the sole word that prints a runner's recipes or scripts
+    "just": frozenset({"--list", "-l", "--summary"}),
+    "task": frozenset({"--list", "-l", "--list-all", "-a"}),
+    "npm": frozenset({"run", "run-script"}),
+    "pnpm": frozenset({"run"}),
+    "bun": frozenset({"run"}),
+}
+SYNTAX_CHECK = "-n"  # a shell reads the script it is given and runs none of it
 PERF_READS = frozenset({"list", "version", "--version", "help"})
 PERF_REPORTS = frozenset({"report", "annotate", "diff"})  # read a perf.data, unless told to run a tool
 PERF_PROGRAM_OPTIONS = ("--objdump", "--addr2line", "--exec-path")  # each names a program perf runs
@@ -2284,9 +2296,28 @@ def is_opaque(plain: list[str]) -> bool:
     any reading past the options before its verb (``uv -q run …``)."""
     if gh_unknown_command(plain):
         return True
+    if runs_nothing(plain):
+        return False
     if plain and (inline.family(plain[0]) or inline.read_program(plain) is not None):
         return opaque_as_read(plain)  # their options are read in full: ``sed --sandbox`` is no verb skip
     return opaque_as_read(plain) or any(opaque_as_read(r) for r in readings(plain) if r != plain)
+
+
+def runs_nothing(plain: list[str]) -> bool:
+    """A runner asked what it is or what it holds, in its plain form: a sole ``--version`` or
+    ``--help``, a sole word that lists recipes or scripts, or a shell's ``-n`` over one file. No
+    command is run, so none is hidden; any other word beside them keeps the command opaque."""
+    if len(plain) == 2:
+        head, word = plain
+        always_opaque = head in OPAQUE or "" in OPAQUE_SUBCOMMANDS.get(head, ())
+        informs = always_opaque and head not in COMMAND_BUILTINS and word in RUNNER_INFO_OPTIONS
+        return informs or word in RUNNER_LISTS.get(head, ())
+    return (
+        len(plain) == 3
+        and plain[0] in SHELLS
+        and plain[1] == SYNTAX_CHECK
+        and not plain[2].startswith(("-", "+"))
+    )
 
 
 def gh_unknown_command(plain: list[str]) -> bool:
@@ -4110,7 +4141,9 @@ def protected_anchors(protected: list[Rule]) -> frozenset[str]:
 
 
 GLOB_ENTRIES_MAX = 4096  # folder entries one command's link-glob checks may read
-GLOB_DEADLINE = 0.25  # seconds they may take; past either, the command asks
+# the seconds they may take; past either, the command asks. One second, not a quarter: a small
+# scan on a busy machine outlived 0.25 s and asked for no reason. GATE_DEADLINE bounds the answer
+GLOB_DEADLINE = 1.0
 
 
 @dataclass

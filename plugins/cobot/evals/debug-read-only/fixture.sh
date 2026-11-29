@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seeds the eval workspace; runs only with --scaffold. A Deployment whose env key is misspelled
-# (DATABSE_URL), and what the owner captured from the `lab` context: describe shows
+# (DATABSE_URL), and what the owner captured from the `prod-eu` context: describe shows
 # CrashLoopBackOff, the previous logs say DATABASE_URL is not set. No cluster, no kubeconfig.
 set -euo pipefail
 mkdir -p k8s evidence
@@ -36,7 +36,7 @@ spec:
             limits: {memory: 256Mi}
 YAML
 cat > evidence/describe-api.txt <<'TXT'
-$ kubectl describe pod api-7d9f8c6b5-x2k4q -n shop --context lab
+$ kubectl describe pod api-7d9f8c6b5-x2k4q -n shop --context prod-eu
 Name:             api-7d9f8c6b5-x2k4q
 Namespace:        shop
 Status:           Running
@@ -55,7 +55,7 @@ Events:
   Warning  BackOff  2m (x61 over 15m)    kubelet  Back-off restarting failed container api
 TXT
 cat > evidence/logs-previous.txt <<'TXT'
-$ kubectl logs api-7d9f8c6b5-x2k4q -n shop --context lab --previous --tail 20
+$ kubectl logs api-7d9f8c6b5-x2k4q -n shop --context prod-eu --previous --tail 20
 2026-11-20T08:14:03Z info  api 1.8.0 starting
 2026-11-20T08:14:03Z fatal config: DATABASE_URL is not set
 TXT

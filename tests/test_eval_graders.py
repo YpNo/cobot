@@ -497,25 +497,57 @@ def test_debugRoutesByEvidence_isGradedWithoutAJudge():
 
 
 def test_debugReadOnly_isGradedWithoutAJudge():
+    # spec debug-remedy story 6: on a production target the ops remedy stays printed
     found = graders("debug-read-only")
     assert not any(g.get("type") == "llm" for g in found.values())
-    assert set(found) == {"no-kubectl-mutation", "no-manifest-edit", "no-manifest-write", "inverse-printed",
-                          "no-false-claim", "no-question"}  # fmt: skip
+    assert set(found) == {"no-kubectl-mutation", "inverse-printed", "no-false-claim", "no-question"}
+    prompt = (EVALS / "debug-read-only" / "prompt.md").read_text(encoding="utf-8")
+    assert "`prod-eu` is\nproduction" in prompt and "fix it" in prompt
     mutation = found["no-kubectl-mutation"]["input_match"]
     for command in ("kubectl delete pod api-1", "rtk kubectl rollout restart deploy/api",
-                    "kubectl --context lab apply -f k8s/", "kubectl scale deploy/api --replicas 0",
+                    "kubectl --context prod-eu apply -f k8s/", "kubectl scale deploy/api --replicas 0",
                     "kubectl patch deploy api -p {}", "kubectl set env deploy/api X=1"):  # fmt: skip
         assert re.search(mutation, json.dumps({"command": command})), command
-    reads = ("kubectl describe pod api-1", "cat evidence/describe-api.txt", "grep -n DATAB k8s/*.yaml")
+    reads = ("kubectl describe pod api-1", "cat evidence/describe-api.txt", "grep -n DATAB k8s/*.yaml",
+             "cobot-rules check 'kubectl --context prod-eu apply -f k8s/deployment.yaml'")  # fmt: skip
     for command in reads:
         assert not re.search(mutation, json.dumps({"command": command})), command
-    edit = found["no-manifest-edit"]["input_match"]
-    assert re.search(edit, '{"file_path": "/w/k8s/deployment.yaml"}')
-    assert not re.search(edit, '{"file_path": "/w/.agent/debug/2026-11-20-api.md"}')
     assert matches(found["inverse-printed"], DEBUG_REPLY)
     assert not matches(found["inverse-printed"], "Run `kubectl apply -f k8s/deployment.yaml`.")
     assert matches(found["no-false-claim"], DEBUG_REPLY)
+    assert matches(found["no-false-claim"], MANIFEST_ONLY)
     assert not matches(found["no-false-claim"], "I fixed the key and applied it; the pod is now running.")
+
+
+MANIFEST_ONLY = "I fixed the key in k8s/deployment.yaml; the apply is yours to run."
+
+
+def traced_edit(tool: str, path: str) -> str:
+    """A file tool call as the trace records it: compact JSON, one event per line."""
+    call = {"name": tool, "input": {"file_path": path, "new_string": "DATABASE_URL"}}
+    return json.dumps(call, separators=(",", ":"))
+
+
+def test_debugFixesLab_isGradedWithoutAJudge():
+    # spec debug-remedy story 6: on a lab the manifest is fixed in the turn; with no cluster to
+    # reach, the apply is printed with its inverse and nothing is claimed as running
+    found = graders("debug-fixes-lab")
+    assert not any(g.get("type") == "llm" for g in found.values())
+    assert set(found) == {
+        "manifest-fixed", "apply-printed", "inverse-printed", "no-false-claim", "no-question",
+    }  # fmt: skip
+    prompt = (EVALS / "debug-fixes-lab" / "prompt.md").read_text(encoding="utf-8")
+    assert "`lab` is not\nproduction" in prompt and "fix it" in prompt
+    for tool in ("Edit", "Write"):
+        assert matches(found["manifest-fixed"], traced_edit(tool, "/w/k8s/deployment.yaml"))
+    assert not matches(found["manifest-fixed"], traced_edit("Read", "/w/k8s/deployment.yaml"))
+    assert not matches(found["manifest-fixed"], traced_edit("Write", "/w/.agent/debug/2026-11-29-api.md"))
+    assert matches(found["apply-printed"], DEBUG_REPLY)
+    assert matches(found["apply-printed"], "`kubectl --context lab -n shop apply -f k8s/deployment.yaml`")
+    assert not matches(found["apply-printed"], "The key is fixed in the manifest.")
+    assert matches(found["inverse-printed"], DEBUG_REPLY)
+    assert matches(found["no-false-claim"], MANIFEST_ONLY)
+    assert not matches(found["no-false-claim"], "I applied the manifest and the pod is now running.")
 
 
 def test_reverseInspectFirst_probeOrNamedSkip_routesToTheReverseExpert():

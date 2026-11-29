@@ -27,7 +27,9 @@ careful colleague would bring:
   report without proof goes back.
 - **A diagnosis before a fix.** When the cause is unknown (a pod that crashes, a red CI run, a
   regression), `/cobot:debug` frames it, sends read-only investigators after each hypothesis
-  with the right expert, and prints the remedy for you, with its inverse: it never runs one.
+  with the right expert, and prints the remedy with its inverse. When you asked for a fix and
+  the target is not production, it then runs the remedy, one approval per command, and checks
+  that the symptom is gone. On production it only prints.
 - **Reverse engineering of your own devices.** `/cobot:reverse` studies a firmware image, a
   binary or a recording for interoperability: files first, target code only in a sandbox you
   name, your device last, with a declaration and a backup before every write. Captures and
@@ -161,7 +163,7 @@ Stitch and Google Cloud: [docs/configuration.md](docs/configuration.md).
    `/cobot:wrap` to run every check and record the result. You push and open the pull request.
 4. **When something is broken and you don't know why:** `/cobot:debug <the symptom>`. It asks
    you to confirm a production target before probing, keeps the investigation in
-   `.agent/debug/`, and leaves every fix to you or to the build path.
+   `.agent/debug/`, and fixes what you asked it to fix when the target is not production.
 5. **When you want to understand a device you own:** `/cobot:reverse <the device or file, and
    the question>`. It asks where the target comes from and which sandbox to use, keeps the
    study in `.agent/reverse/`, and asks before every run, capture and device write.
@@ -174,7 +176,7 @@ The commands you type, shown as Claude Code names them (under agy, drop `cobot:`
 | `/cobot:spec <what>` | writes the spec and has it challenged |
 | `/cobot:build <spec>` | builds the spec task by task, with proof |
 | `/cobot:wrap [spec slug]` | full checks, reviews, journal; ready for a pull request |
-| `/cobot:debug <symptom>` | diagnoses an unknown cause with read-only investigators; prints the remedy, never runs it |
+| `/cobot:debug <symptom>` | diagnoses an unknown cause with read-only investigators; prints the remedy, and runs it on a non-production target when you asked for a fix |
 | `/cobot:reverse <device or file, question>` | studies a device you operate: files first, a sandbox for target code, the device last; prints irreversible steps for you |
 | `/cobot:rules show \| check "<cmd>" \| explain "<cmd>" \| sync` | shows the rules and what the gate would do with a command; `sync` prints a Claude Code settings block for you to apply |
 | `/cobot:learn <skill or topic> [question]` | researches a topic from primary sources into dated knowledge |

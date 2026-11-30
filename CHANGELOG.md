@@ -22,9 +22,10 @@ All notable changes to this project are documented here. The format follows
     when no existing `~/.claude/cobot*` is present, with automatic legacy fallback and `never`
     self-protection rules for both locations.
   - Added canonical host-neutral agent definitions (`plugins/cobot/agent-defs/*.md`) compiled by
-    `scripts/sync-agents.py` to `claude-agents/` and `agents/` with explicit task-matched Gemini
-    tiers (`pro` for design/auditor/learner/language builders, `flash` for `consultant`,
-    `investigator`, and `builder` — never `inherit`), multi-level per-agent overrides
+    `scripts/sync-agents.py` to `claude-agents/` and `agents/` with account-safe task-matched
+    Gemini tiers (`inherit` for design/auditor/learner/language builders so they match the user's
+    active model/plan, `flash` for `consultant`, `investigator`, and `builder`, with `pro`
+    strictly opt-in), multi-level per-agent overrides
     (`.agent/models.json` < `~/.config/cobot/models.json` < `--models` < `COBOT_AGENT_MODELS`),
     concrete Gemini 4 `/swarm` role mapping (`Neon` for language builders, `Carbon` advisor for
     `challenger`/`auditor`, `Hydrogen` medium for `consultant`/`investigator`/`builder`, `Argon`

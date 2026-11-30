@@ -62,14 +62,17 @@ Recorded in [ADR-0009](../../docs/adr/0009-host-agnostic-core-and-agy-modes.md) 
    - Keep `never` as `deny` and never emit `auto_approve`.
    - Provide `cobot-rules sync --runtime agy` printing `~/.gemini/antigravity-cli/settings.json`
      diff blocks without editing host settings (ADR-0003).
-4. **Explicit task-matched Gemini tiers + overrides (not blanket `inherit`).**
-   - Owner rejected defaulting every agent to `inherit`: `agents/*.md` uses `pro` for `challenger`,
-     `auditor`, `learner`, and the 5 language builders (`rust-`, `go-`, `python-`, `typescript-`,
-     `terraform-builder`), and `flash` for `consultant` (parallel domain checklists), `investigator`
-     (read-only debug/reverse probes), and generic `builder`.
+4. **Account-safe task-matched Gemini tiers + opt-in `pro` overrides (amended 2026-11-30).**
+   - Following a live `agy 1.5.20` failure in Vertex `locations/eu` (`model: pro` resolved to
+     `gemini-3.1-pro-preview` → `404 NOT_FOUND`, and `invoke_subagent(Model="inherit")` does not
+     override a static `model: pro` in `agents/*.md`), `pro` is strictly opt-in: `agents/*.md`
+     defaults to `inherit` (the caller's active model/plan) for `challenger`, `auditor`, `learner`,
+     and the 5 language builders (`rust-`, `go-`, `python-`, `typescript-`, `terraform-builder`),
+     and `flash` for `consultant` (parallel domain checklists), `investigator` (read-only
+     debug/reverse probes), and generic `builder`.
    - Runtime/owner/project overrides resolve in order: trusted `.agent/models.json` <
      `~/.config/cobot/models.json` < `--models <file>` < `COBOT_AGENT_MODELS` (including `*`/global
-     keys and dynamic `invoke_subagent(Model=...)`). `swarm` roles map to Gemini 4 `Neon` /
+     keys and dynamic `invoke_subagent(Model="pro")`). `swarm` roles map to Gemini 4 `Neon` /
      `Carbon` / `Hydrogen` / `Argon`.
 
 ## Implementation plan (`T01` → `T08`, TDD)

@@ -2,7 +2,7 @@
 name: go-builder
 description: Builder for one Go task (packages, go.mod, tests). Preloads the lang-go skill, writes test-first, runs the focused go checks and reports proof. Never commits, never writes .agent/.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: medium
 skills: [lang-go]

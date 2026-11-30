@@ -41,16 +41,16 @@ def test_agents_everyClaudeAgentHasAnAgyTwin():
     assert len(defs_names) == 11  # the auditor (spec security-auditor), the investigator (debug-path)
 
 
-def test_agents_taskMatchedDefaultModels_noInheritUnderAgy(sync):
+def test_agents_taskMatchedDefaultModels_proIsStrictlyOptInUnderAgy(sync):
     expected = {
-        "auditor": "pro",
-        "challenger": "pro",
-        "learner": "pro",
-        "rust-builder": "pro",
-        "go-builder": "pro",
-        "python-builder": "pro",
-        "typescript-builder": "pro",
-        "terraform-builder": "pro",
+        "auditor": "inherit",
+        "challenger": "inherit",
+        "learner": "inherit",
+        "rust-builder": "inherit",
+        "go-builder": "inherit",
+        "python-builder": "inherit",
+        "typescript-builder": "inherit",
+        "terraform-builder": "inherit",
         "consultant": "flash",
         "investigator": "flash",
         "builder": "flash",
@@ -59,7 +59,7 @@ def test_agents_taskMatchedDefaultModels_noInheritUnderAgy(sync):
         p.stem: fields(sync, p.read_text(encoding="utf-8"))["model"] for p in (PLUGIN / "agents").glob("*.md")
     }
     assert actual == expected
-    assert "inherit" not in actual.values()
+    assert "pro" not in actual.values()
 
 
 def test_agents_builderTools_mappedToCanonicalFileTools_skillDropped(sync):
@@ -90,12 +90,14 @@ def test_agents_readOnlyResearchers_getNoRunCommand_andCommandsOff(sync, name):
     assert "no command tool: read files and pages only" in sync.render(claude(name, "Read, Bash"), name)
 
 
-def test_agents_models_taskTierMappingAndNoInheritDefault(sync):
+def test_agents_models_taskTierMappingAndOptInPro(sync):
     assert fields(sync, sync.render(claude("x", "Read"), "x"))["model"] == "flash"
-    assert fields(sync, sync.render(claude("challenger", "Read", "inherit"), "challenger"))["model"] == "pro"
-    assert fields(sync, sync.render(claude("rust-builder", "Read"), "rust-builder"))["model"] == "pro"
+    assert (
+        fields(sync, sync.render(claude("challenger", "Read", "inherit"), "challenger"))["model"] == "inherit"
+    )
+    assert fields(sync, sync.render(claude("rust-builder", "Read"), "rust-builder"))["model"] == "inherit"
     assert fields(sync, sync.render(claude("consultant", "Read"), "consultant"))["model"] == "flash"
-    assert fields(sync, sync.render(claude("learner", "Read"), "learner"))["model"] == "pro"
+    assert fields(sync, sync.render(claude("learner", "Read"), "learner"))["model"] == "inherit"
 
 
 def test_agents_descriptionWithAColon_isQuotedStrictYaml(sync):
@@ -178,7 +180,7 @@ def test_agents_auditorTwin_hasNoCommandTool_andCommandsOff(sync):
     # spec security-auditor, story 1: the auditor runs the consultant's read list, never agy commands
     twin = fields(sync, (PLUGIN / "agents" / "auditor.md").read_text(encoding="utf-8"))
     assert "run_command" not in twin["tools"] and "manage_task" not in twin["tools"]
-    assert twin["commandExecutionPolicy"] == "off" and twin["model"] == "pro"
+    assert twin["commandExecutionPolicy"] == "off" and twin["model"] == "inherit"
     source = sync.claude_fields((PLUGIN / "claude-agents" / "auditor.md").read_text(encoding="utf-8"))
     assert source["model"] == "inherit" and source["effort"] == "high"
 

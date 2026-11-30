@@ -2,7 +2,7 @@
 name: typescript-builder
 description: Builder for one TypeScript or Node task (modules, package.json, tests). Preloads lang-typescript, writes test-first, runs the focused tsc/lint/vitest checks and reports proof. Never commits, never writes .agent/.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: medium
 skills: [lang-typescript]

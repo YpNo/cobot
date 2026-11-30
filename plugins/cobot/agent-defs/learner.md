@@ -2,7 +2,7 @@
 name: learner
 description: Read-only researcher. Runs the learn skill in a fresh context when no expert covers a domain, a skill's knowledge is stale or a consult was unsure; verifies claims against primary sources and reproducible commands and returns a knowledge delta (status, source, date, scope). Never edits, never commits.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: high
 color: green

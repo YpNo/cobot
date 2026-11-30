@@ -27,7 +27,11 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   skips the agent); `model` is strictly the tier enum `inherit`, `flash_lite`, `flash` or `pro`
   (probe 1.5.14: concrete IDs such as `gemini-4-neon-high` or `gemini-4-carbon-high` fail
   `Invalid model tier` and skip the agent); `effort` / `thinking_level` are unsupported; an unknown
-  tool name passes validate silently (probe). Also `mainAgent`, `commandExecutionPolicy` (`off`,
+  tool name passes validate silently (probe). On `1.5.20` (live, Vertex `locations/eu`), `model:
+  pro` resolved to `gemini-3.1-pro-preview` and returned `404 NOT_FOUND` even when
+  `invoke_subagent(Model="inherit")` was passed (`inherit` does not override a static `model: pro`
+  in `agents/*.md`); cobot therefore defaults heavy agents to `inherit` and light agents to `flash`,
+  leaving `pro` strictly opt-in via `models.json` / `COBOT_AGENT_MODELS`. Also `mainAgent`, `commandExecutionPolicy` (`off`,
   `auto`, `eager`, `sandbox`). Concrete Gemini 4 model IDs (`gemini-4-neon-{low,medium,high,xhigh}`,
   `gemini-4-carbon-{low,medium,high}`, `gemini-4-hydrogen-{low,medium,high}`,
   `gemini-4-argon-{low,medium,high}`, `gemini-3.8-flash-*`, `gemini-pro-orchestrator`) apply to

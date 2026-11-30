@@ -10,7 +10,7 @@ tools:
   - grep_search
   - find_by_name
   - list_dir
-model: pro
+model: inherit
 mainAgent: false
 ---
 <!-- generated from agent-defs/go-builder.md by scripts/sync-agents.py; edit that file -->

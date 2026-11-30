@@ -31,17 +31,19 @@ of ADR-0007 exposed four structural gaps:
 2. **Host-agnostic owner config.** `_cobot_common` resolves `COBOT_CONFIG_DIR` >
    `CLAUDE_CONFIG_DIR/cobot` > existing `~/.claude/cobot*` > `$XDG_CONFIG_HOME/cobot`
    (`~/.config/cobot`), with zero breaking change for existing Claude Code setups.
-3. **Explicit task-matched Gemini tiers + multi-level overrides.** Under `agy`, default `agents/*.md`
-   tiers match the task rather than `inherit`: `pro` for `challenger`, `auditor`, `learner`, and
-   the five language builders; `flash` for `consultant` (parallel domain checklists),
-   `investigator` (read-only debug/reverse probes), and `builder`.
-   Overrides merge in order: trusted `.agent/models.json` < `~/.config/cobot/models.json` <
-   `--models <file>` < `COBOT_AGENT_MODELS` (including global overrides and dynamic
-   `invoke_subagent(Model=...)`). `/swarm` roles map to Gemini 4 `Neon` (`*-builder` code),
-   `Carbon` (`challenger`/`auditor` advisor), `Hydrogen` (`consultant`/`investigator`/`builder`
-   medium), and `Argon` (`learner`). A proportional Advisor gate consults `challenger` (`pro`/Carbon)
-   before freezing medium/large plans, after hitting the exact same error twice, or before closing
-   small+ work (never on tiny).
+3. **Account-safe task-matched Gemini tiers + opt-in `pro` overrides.** Under `agy`, default
+   `agents/*.md` tiers never force `pro` (which fails with `404 NOT_FOUND` on `gemini-3.1-pro-preview`
+   when a Vertex region such as `eu` or user plan lacks access, and cannot be overridden by
+   `invoke_subagent(Model="inherit")`): `inherit` (the user's active working model/plan) for
+   `challenger`, `auditor`, `learner`, and the five language builders; `flash` for `consultant`
+   (parallel domain checklists), `investigator` (read-only debug/reverse probes), and `builder`.
+   Owners with Pro/Vertex access opt in to `pro` explicitly via overrides merged in order: trusted
+   `.agent/models.json` < `~/.config/cobot/models.json` < `--models <file>` < `COBOT_AGENT_MODELS`
+   (including global overrides and dynamic `invoke_subagent(Model="pro")`). `/swarm` roles map to
+   Gemini 4 `Neon` (`*-builder` code), `Carbon` (`challenger`/`auditor` advisor), `Hydrogen`
+   (`consultant`/`investigator`/`builder` medium), and `Argon` (`learner`). A proportional Advisor
+   gate consults `challenger` (`inherit`/Carbon) before freezing medium/large plans, after hitting
+   the exact same error twice, or before closing small+ work (never on tiny).
 4. **Mode-aware `ask` vs `force_ask`, `1.5.19` tools, and `v0.4.0` parity.** Under `agy`,
    `cobot-rules gate` emits `ask` (respecting *Always Allow* per session) only when every matching
    ask in a command is a local repeatable dev rule or opaque local dev runner (`make`, `just`,

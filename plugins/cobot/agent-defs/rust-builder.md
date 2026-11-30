@@ -2,7 +2,7 @@
 name: rust-builder
 description: Builder for one Rust task (crates, Cargo.toml, tests). Preloads the lang-rust skill, writes test-first, runs the focused cargo checks and reports proof. Never commits, never writes .agent/.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: medium
 skills: [lang-rust]

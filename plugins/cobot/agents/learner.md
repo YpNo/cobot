@@ -8,7 +8,7 @@ tools:
   - list_dir
   - read_url_content
   - search_web
-model: pro
+model: inherit
 mainAgent: false
 commandExecutionPolicy: "off"
 ---

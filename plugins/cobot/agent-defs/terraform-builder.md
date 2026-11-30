@@ -2,7 +2,7 @@
 name: terraform-builder
 description: Builder for one Terraform task (a module, variables, tests). Preloads lang-terraform, writes the tftest first, runs fmt, validate, tflint and plan, and reports proof. Never applies, never commits, never writes .agent/.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: medium
 skills: [lang-terraform]

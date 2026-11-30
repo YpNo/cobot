@@ -159,9 +159,9 @@ cobot-deps, cobot-env). Skills: `<plugin folder>/skills/<name>/SKILL.md` (`read_
 - Tools: Agent → `invoke_subagent` (unprefixed TypeName), AskUserQuestion → `ask_question`, \
 lanes → `Workspace="share"`, reviews → `challenger` + `auditor` on `git diff`.
 - Plan mode: do not edit repo files while in `plan` mode.
-- Models: `pro` (design/audit/languages), `flash` (`consultant`/`builder`); pass `Model="pro"` for \
-`[risk]`/overrides. `/swarm`: Neon (code), Carbon (advisor/audit), Hydrogen (read/checklists), Argon (research).
-- Advisor gate: consult `challenger` (`pro`/Carbon) only before freezing medium/large plans, after the \
+- Models: `inherit` (design/audit/languages — uses your active model/plan), `flash` (`consultant`/`investigator`/`builder`); \
+opt in to `pro` explicitly via `models.json` or `COBOT_AGENT_MODELS`. `/swarm`: Neon (code), Carbon (advisor/audit), Hydrogen (read/checklists), Argon (research).
+- Advisor gate: consult `challenger` (`inherit`/Carbon) only before freezing medium/large plans, after the \
 same error twice, or before closing small+ work (never on tiny).
 - Owner-only: onboard, rules, security-sweep; run security-sweep and learn via `invoke_subagent`.
 - Session grants are Claude Code only (`cobot-rules grant` is denied under agy).

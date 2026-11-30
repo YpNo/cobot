@@ -57,22 +57,30 @@ AGY_TOOLS = (
     READ_TOOLS | FILE_TOOLS | ORCHESTRATION_TOOLS | MCP_RESOURCE_TOOLS | {"run_command", "call_mcp_tool"}
 )
 
-# Explicit task-matched tiers under Antigravity (never inherit by default):
-# - pro (Gemini 4 Pro family): adversarial design, security auditing, primary research, language builders
-# - flash (Gemini 3.8 Flash): 8-way parallel domain checklist audits and lightweight generic tasks
-CLAUDE_TO_TIER: dict[str, str] = {"sonnet": "flash", "inherit": "pro", "opus": "pro", "haiku": "flash"}
+# Account-safe task-matched tiers under Antigravity (pro is strictly opt-in):
+# - inherit (caller's active session model/plan): adversarial design, security audit, primary
+#   research, and language builders — avoids 404s when a region/plan lacks the pro preview model
+# - flash: parallel domain checklist audits, read-only probes, and lightweight generic tasks
+# Owners with Pro/Vertex access opt in to `pro` explicitly via models.json, --models, or
+# COBOT_AGENT_MODELS.
+CLAUDE_TO_TIER: dict[str, str] = {
+    "sonnet": "flash",
+    "inherit": "inherit",
+    "opus": "inherit",
+    "haiku": "flash",
+}
 DEFAULT_AGENT_TIERS: dict[str, str] = {
-    "auditor": "pro",
+    "auditor": "inherit",
     "builder": "flash",
-    "challenger": "pro",
+    "challenger": "inherit",
     "consultant": "flash",
-    "go-builder": "pro",
+    "go-builder": "inherit",
     "investigator": "flash",
-    "learner": "pro",
-    "python-builder": "pro",
-    "rust-builder": "pro",
-    "terraform-builder": "pro",
-    "typescript-builder": "pro",
+    "learner": "inherit",
+    "python-builder": "inherit",
+    "rust-builder": "inherit",
+    "terraform-builder": "inherit",
+    "typescript-builder": "inherit",
 }
 TIER_BY_AGENT: dict[str, str] = DEFAULT_AGENT_TIERS
 SWARM_GEMINI4_MODELS: dict[str, str] = {

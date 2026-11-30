@@ -2,7 +2,7 @@
 name: python-builder
 description: Builder for one Python task (packages, pyproject, tests). Preloads lang-python, writes test-first, runs the focused uv/ruff/pytest checks and reports proof. Never commits, never writes .agent/.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-agy_model: pro
+agy_model: inherit
 claude_model: sonnet
 claude_effort: medium
 skills: [lang-python]

@@ -177,6 +177,9 @@ RUNNER_LISTS = {  # the sole word that prints a runner's recipes or scripts
     "pnpm": frozenset({"run"}),
     "bun": frozenset({"run"}),
 }
+# beside the listing word: the file the runner reads (an option that takes a path) and the order
+# it prints in. Neither runs a recipe or evaluates the file (just 1.59.0, checked 2026-11-30)
+RUNNER_LIST_OPTIONS = {"just": (frozenset({"--justfile", "-f"}), frozenset({"--unsorted", "-u"}))}
 SYNTAX_CHECK = "-n"  # a shell reads the script it is given and runs none of it
 PERF_READS = frozenset({"list", "version", "--version", "help"})
 PERF_REPORTS = frozenset({"report", "annotate", "diff"})  # read a perf.data, unless told to run a tool
@@ -2385,12 +2388,41 @@ def runs_nothing(plain: list[str]) -> bool:
         always_opaque = head in OPAQUE or "" in OPAQUE_SUBCOMMANDS.get(head, ())
         informs = always_opaque and head not in COMMAND_BUILTINS and word in RUNNER_INFO_OPTIONS
         return informs or word in RUNNER_LISTS.get(head, ())
+    if plain and plain[0] in RUNNER_LIST_OPTIONS:
+        return lists_only(plain)
     return (
         len(plain) == 3
         and plain[0] in SHELLS
         and plain[1] == SYNTAX_CHECK
         and not plain[2].startswith(("-", "+"))
     )
+
+
+def lists_only(plain: list[str]) -> bool:
+    """``just --list --justfile ../other/justfile``: one listing word, beside it only the file to
+    read (``--justfile x``, ``--justfile=x``, ``-f x``) and the print order. Any other word, a
+    second listing word or a file option with no path keeps the command opaque."""
+    lists = RUNNER_LISTS.get(plain[0], frozenset())
+    valued, flags = RUNNER_LIST_OPTIONS[plain[0]]
+    words, listing, index = plain[1:], 0, 0
+    while index < len(words):
+        word = words[index]
+        if word in valued:
+            index += 1  # its path, which is no option
+            if index == len(words) or words[index].startswith("-"):
+                return False
+        elif word in lists:
+            listing += 1
+        elif word not in flags and not attached_path(word, valued):
+            return False
+        index += 1
+    return listing == 1
+
+
+def attached_path(word: str, valued: frozenset[str]) -> bool:
+    """``--justfile=x``: a long option that takes a path, with the path attached."""
+    name, equals, _ = word.partition("=")
+    return bool(equals) and name.startswith("--") and name in valued
 
 
 def gh_unknown_command(plain: list[str]) -> bool:

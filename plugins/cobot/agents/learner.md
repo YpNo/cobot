@@ -2,18 +2,17 @@
 name: learner
 description: "Read-only researcher. Runs the learn skill in a fresh context when no expert covers a domain, a skill's knowledge is stale or a consult was unsure; verifies claims against primary sources and reproducible commands and returns a knowledge delta (status, source, date, scope). Never edits, never commits."
 tools:
-  - view_file
   - read_file
   - grep_search
   - find_by_name
   - list_dir
   - read_url_content
   - search_web
-model: pro
+model: inherit
 mainAgent: false
 commandExecutionPolicy: "off"
 ---
-<!-- generated from claude-agents/learner.md by scripts/sync-agents.py; edit that file -->
+<!-- generated from agent-defs/learner.md by scripts/sync-agents.py; edit that file -->
 
 Under Antigravity you have no command tool: read files and pages only, and say in your report what a command would have settled.
 

@@ -271,7 +271,9 @@ def test_configDir_rowsFollowClaudeConfigDir(rules, tmp_path, monkeypatch):
 def test_configDir_unset_addsNoTwin(rules, monkeypatch):
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     loaded, _, _ = rules.load_rules(None)
-    assert not [r for r in loaded if r.tool in rules.FILE_TOOLS and r.pattern.startswith(os.sep)]
+    absolute = {r.pattern for r in loaded if r.tool in rules.FILE_TOOLS and r.pattern.startswith(os.sep)}
+    # the one place the environment moves here: the owner rules file the fixture names
+    assert absolute <= {os.environ["COBOT_RULES_OWNER"]}
 
 
 @pytest.mark.parametrize(("command", "kind", "target"), GRANT_COVERED)

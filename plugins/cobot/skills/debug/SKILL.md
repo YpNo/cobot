@@ -112,8 +112,12 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
    journal line (`cobot-memory journal add`) and `cobot-memory findings add` for anything found
    outside the incident.
 
-Under Antigravity the investigator has no command tool: the lead runs the read commands itself
-(the routing reads, one per hypothesis), says so in the report, and keeps the same report shape.
+Under Antigravity use `ask_question` and `invoke_subagent` (`TypeName="investigator"`, unprefixed);
+the investigator has no command tool there, so the lead runs the read commands itself (the routing
+reads, one per hypothesis), says so in the report, and keeps the same report shape. In step 6,
+cluster/cloud/device remedies stay `force_ask`, but if a local remedy command (`docker run`,
+`make`, `npm run`) could be silenced by a session *Always Allow* cache, confirm it with one
+`ask_question` first.
 
 A probe never edits, applies, restarts, scales or deletes. You do so only as step 6 allows, and
 never push from here.

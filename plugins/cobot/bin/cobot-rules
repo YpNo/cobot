@@ -7,7 +7,7 @@ Commands
   check  "<cmd>" [--tool T] [--agent A]   dry run: decision, rule, layer
   explain "<cmd>" [--tool T] [--agent A]  every matching rule, per segment and layer
   show                       the merged rule set with provenance
-  sync   [--settings PATH]   permissions fragment and diff against settings.json; writes nothing
+  sync   [--runtime claude|agy] [--settings PATH]   permissions fragment and diff; writes nothing
   grant <kind> --target <t>  ask the owner for a session grant (the gate asks; a hook records it)
   grant --revoke [<kind> --target <t>] | --list   end grants, or list them and what ran under them
   posttool | sessionend      hooks: record an approved grant; remove the session's grants
@@ -77,6 +77,7 @@ from _cobot_common import (  # noqa: E402
     git,
     git_bytes,
     memory_dir,
+    owner_rules_path,
     parse_cli,
     plugin_root,
     record_secret_kind,
@@ -85,6 +86,7 @@ from _cobot_common import (  # noqa: E402
     repo_root,
     root_commits,
     trusted_roots,
+    xdg_config_home,
 )
 
 ASK, DENY = "ask", "deny"
@@ -463,6 +465,10 @@ NOTE_LAYERS = frozenset({"default", "owner"})
 PROMPT_ONLY_NOTE = "prompt only"  # a default row's note that keeps every allow line off it
 HOME_CONFIG = "~/.claude"  # the literal config dir file rows name; CLAUDE_CONFIG_DIR may move it
 HOME_STATE = "~/.claude.json"  # Claude Code's state and server list, moved into CLAUDE_CONFIG_DIR too
+# cobot's owner folder and the owner rules beside it, as the file rows name them when no
+# ~/.claude/cobot exists; COBOT_CONFIG_DIR, XDG_CONFIG_HOME and COBOT_RULES_OWNER may move them
+OWNER_HOME = "~/.config/cobot"
+OWNER_RULES = "~/.config/cobot.rules"
 # files under the config dir no script may touch: cobot's owner files, and what Claude Code sources
 # into later Bash calls (shell snapshots, SessionStart env files; spec gate-f55, story 2)
 SEALED = ("cobot.rules", "cobot/*", "shell-snapshots/*", "session-env/*")
@@ -513,6 +519,7 @@ class Verdict:
     note: str = ""
     via: str = ""  # the runner invocation this verdict was resolved from, e.g. ``mise run deploy``
     also: tuple[str, ...] = ()  # the other distinct asks of the command, as ask_label names them
+    session_ask: bool | None = None  # agy: True when every ask in this verdict is local repeatable dev
 
     def own_reason(self) -> str:
         if self.rule:
@@ -543,10 +550,9 @@ class Verdict:
 
 def fixed_layer_paths() -> dict[str, Path]:
     """The default and owner layers: neither depends on the project."""
-    owner = os.environ.get("COBOT_RULES_OWNER")
     return {
-        "default": plugin_root() / "rules" / "default.rules",
-        "owner": Path(owner) if owner else config_dir() / "cobot.rules",
+        "default": plugin_root() / "policy" / "default.rules",
+        "owner": owner_rules_path(),
     }
 
 
@@ -594,6 +600,7 @@ def read_layer(layer: str, path: Path, rules: list[Rule], warnings: list[str]) -
                 twin = root and config_twin(rule, root)
                 if twin:
                     rules.append(twin)
+            rules.extend(owner_twins(rule))
             zdot = zdotdir_twin(rule)
             if zdot:
                 rules.append(zdot)
@@ -661,6 +668,72 @@ def config_twin(rule: Rule, moved: str) -> Rule | None:
     if rule.pattern != HOME_CONFIG and not rule.pattern.startswith(HOME_CONFIG + "/"):
         return None
     return replace(rule, pattern=moved + rule.pattern[len(HOME_CONFIG) :])
+
+
+def written_and_real(path: Path) -> list[str]:
+    """A path as written (``~`` and ``..`` resolved lexically) and, when a link is on the way, as
+    it resolves: the two forms an operand may name. None for a place that is not absolute as the
+    environment wrote it (``relcfg``, a literal ``~/x``): cobot reads it from its own working
+    directory, so there is no fixed place to seal."""
+    if not os.path.isabs(str(path)):
+        return []
+    literal = os.path.normpath(str(path))
+    real = resolved_path(literal)
+    return [literal, real] if real else [literal]
+
+
+def owner_folders() -> list[str]:
+    """cobot's owner folder where the environment places it (``COBOT_CONFIG_DIR``, a moved
+    ``XDG_CONFIG_HOME``), when no row names that place already: the rows written for
+    ``~/.config/cobot`` and ``~/.claude/cobot`` (the latter moved with ``CLAUDE_CONFIG_DIR``)."""
+    named = {os.path.expanduser(OWNER_HOME), os.path.expanduser(HOME_CONFIG) + "/cobot"}
+    named.update(f"{root}/cobot" for root in (config_literal(), resolved_config()) if root)
+    return [folder for folder in written_and_real(cobot_config_dir()) if folder not in named]
+
+
+def owner_rules_files() -> list[str]:
+    """The owner rules file where the environment places it (``COBOT_RULES_OWNER``, beside or
+    inside a moved folder), and the flat file under a moved ``XDG_CONFIG_HOME``: written there
+    while the folder holds none, it becomes the owner layer."""
+    named = {os.path.expanduser(OWNER_RULES), os.path.expanduser(HOME_CONFIG) + "/cobot.rules"}
+    named.update(f"{root}/cobot.rules" for root in (config_literal(), resolved_config()) if root)
+    places = written_and_real(owner_rules_path()) + written_and_real(xdg_config_home() / "cobot.rules")
+    return [place for place in dict.fromkeys(places) if place not in named]
+
+
+def owner_twins(rule: Rule) -> list[Rule]:
+    """A file row on ``~/.config/cobot`` or ``~/.config/cobot.rules``, also where the environment
+    places the owner folder and the owner rules: a row written for the default place alone would
+    miss them, and an Edit there could add a trusted root or an allow line."""
+    if rule.tool not in FILE_TOOLS:
+        return []
+    if rule.pattern == OWNER_RULES:
+        return [replace(rule, pattern=place) for place in owner_rules_files()]
+    if rule.pattern.startswith(OWNER_HOME + "/"):
+        return [replace(rule, pattern=folder + rule.pattern[len(OWNER_HOME) :]) for folder in owner_folders()]
+    return []
+
+
+def owner_places() -> tuple[list[str], set[str]]:
+    """cobot's owner folders and owner rules files outside ``~/.claude``, expanded."""
+    folders = [os.path.expanduser(OWNER_HOME), *owner_folders()]
+    return folders, {os.path.expanduser(OWNER_RULES), *owner_rules_files()}
+
+
+def owner_place_rows(rules: list[Rule]) -> list[Rule]:
+    """The never file rows on those places; the places are read once per command, not per rule."""
+    folders, files = owner_places()
+    patterns = {f"{OWNER_HOME}/*", OWNER_RULES, *files} | {f"{folder}/*" for folder in folders}
+    return [r for r in rules if r.decision == "never" and r.pattern in patterns]
+
+
+def on_owner_place(word: str) -> bool:
+    """A literal word at or inside an owner folder, or on an owner rules file, compared without
+    case (F-30). A folder above them (``~/.config``, a dotfiles folder) is every tool's."""
+    folders, files = owner_places()
+    path = os.path.normpath(os.path.expanduser(word)).casefold()
+    inside = any(path == f.casefold() or path.startswith(f.casefold() + "/") for f in folders)
+    return inside or path in {f.casefold() for f in files}
 
 
 def sealed(rule: Rule) -> bool:
@@ -4119,16 +4192,22 @@ def relocates(segment: list[str]) -> bool:
 
 def protected_anchors(protected: list[Rule]) -> frozenset[str]:
     """The folders holding an absolute protected pattern, and their parents below HOME: moving or
-    linking one carries the protected files with it (``mv ~/.gemini/config x``)."""
+    linking one carries the protected files with it (``mv ~/.gemini/config x``). cobot's owner
+    folder outside ``~/.claude`` is anchored itself and its parents are not, and an owner rules
+    file anchors nothing: ``~/.config`` and a dotfiles folder are every tool's, as HOME is."""
     home, anchors = os.path.expanduser("~"), set()
-    outsides = [p for p in (moved_config(), resolved_config()) if p and not p.startswith(home + "/")]
+    own_folders = [os.path.expanduser(OWNER_HOME), *owner_folders()]
+    own_files = {os.path.expanduser(OWNER_RULES), *owner_rules_files()}
+    moved = [p for p in (moved_config(), resolved_config()) if p and not p.startswith(home + "/")]
+    outsides = moved + own_folders
     for rule in protected:
         pattern = os.path.expanduser(rule.pattern)
-        if not os.path.isabs(pattern):
+        if not os.path.isabs(pattern) or pattern in own_files:
             continue
         literal = pattern[: min((pattern.find(c) for c in GLOB_CHARS if c in pattern), default=len(pattern))]
         folder = literal.rstrip("/") if literal.endswith("/") else os.path.dirname(literal)
-        while folder not in (home, "/", "") and folder.startswith(home + "/"):
+        own = any(folder == p or folder.startswith(p + "/") for p in own_folders)
+        while not own and folder not in (home, "/", "") and folder.startswith(home + "/"):
             anchors.add(folder.casefold())  # compared without case (F-30)
             folder = os.path.dirname(folder)
         # a config dir moved outside HOME, or its real path there: its folders up to and including
@@ -5520,6 +5599,8 @@ FULL = "full"  # a hole kind: a value the command computes; never spared, and pa
 SPARE = "spare"  # an inherited name or run-time data: read like ``$(…)`` (F-59, accepted residual)
 MAX_READINGS = 32  # readings of one segment; past it every variable in it is a full hole
 CONFIG_VARIABLE = "CLAUDE_CONFIG_DIR"
+# the names that place cobot's owner files: read with the value the gate itself runs under
+OWNER_VARIABLES = ("COBOT_CONFIG_DIR", "COBOT_RULES_OWNER", "XDG_CONFIG_HOME")
 VALUE_RE = r"('[^']*'|\"[^\"$`\\\\]*\"|[^\s;&|<>()'\"\\\\$`]*)"
 SHELL_HEAD_RE = re.compile(
     r"(?:^|[\s;&|(`'\"])(?:\S*/)?(?:r?bash|sh|zsh|dash|ksh|mksh|ash|yash|fish)[\d.-]*(?=[\s'\"]|$)"
@@ -5712,12 +5793,21 @@ def hole_readings(hole: shell.Hole, ctx: Variables) -> list[list[str] | None]:
     return own + [fields]  # bash splits an unquoted word: ``${x:-/tmp ~/.claude/a}`` is two
 
 
+def gate_value(name: str) -> str | None:
+    """What a variable naming the config dir or cobot's owner files holds for the gate: the place
+    the rows seal, whatever the command assigns (``cp x "$COBOT_CONFIG_DIR/trusted"``)."""
+    if name == CONFIG_VARIABLE:
+        return str(config_dir())
+    return os.environ.get(name) or None if name in OWNER_VARIABLES else None
+
+
 def own_reading(hole: shell.Hole, ctx: Variables) -> list[list[str] | None]:
     kind, values = name_reading(hole.name, ctx)
-    if hole.name == CONFIG_VARIABLE:
+    own = gate_value(hole.name)
+    if own:
         assigned = [split_value(v, hole, ctx) for v in values]
         extra = [] if kind == SPARE else [None] if kind == FULL else assigned
-        return [[str(config_dir())], *extra]
+        return [[own], *extra]
     if kind == SPARE:
         return [[hole.key]]
     if kind == FULL:
@@ -5998,6 +6088,76 @@ def ask_label(verdict: Verdict) -> str:
     return f"{name} via {verdict.via}" if verdict.via else name
 
 
+AGY_SESSION_ASK_PATTERNS = frozenset(
+    {
+        "git commit*",
+        "git rebase*",
+        "git init*",
+        "docker run*",
+        "podman run*",
+        "cargo add*",
+        "npm install *",
+        "npm i *",
+        "npm add*",
+        "pnpm add*",
+        "yarn add*",
+        "bun add*",
+        "go get*",
+        "uv add*",
+        "pip install*",
+        "pip3 install*",
+        "poetry add*",
+        "nix flake update*",
+        "nix flake lock*",
+    }
+)
+AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task", "uvx", "npx", "bunx"})
+AGY_DEV_OPAQUE_SUBCOMMANDS = {
+    "mise": frozenset({"run", "r"}),
+    "npm": frozenset({"run", "run-script"}),
+    "pnpm": frozenset({"run", "dlx"}),
+    "yarn": frozenset({"run", "dlx"}),
+    "bun": frozenset({"run", "x"}),
+    "cargo": frozenset({"xtask"}),
+    "uv": frozenset({"run"}),
+}
+
+
+def is_local_dev_rule(rule: Rule | None) -> bool:
+    return (
+        rule is not None
+        and rule.decision == "ask"
+        and rule.layer == "default"
+        and rule.tool == "Bash"
+        and rule.agent is None
+        and rule.pattern in AGY_SESSION_ASK_PATTERNS
+    )
+
+
+def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
+    """True when an opaque runner is a local repeatable dev task/package runner without holes."""
+    if not plain or not holes_free:
+        return False
+    head = plain[0]
+    if head in AGY_DEV_OPAQUE_HEADS:
+        return True
+    verb = canonical_package_manager(strip_global_options(plain)) if head in OPAQUE_SUBCOMMANDS else plain
+    sub = verb[1] if len(verb) > 1 else ""
+    if head in AGY_DEV_OPAQUE_SUBCOMMANDS and sub in AGY_DEV_OPAQUE_SUBCOMMANDS[head]:
+        return True
+    return head == "npm" and sub in NPM_SCRIPT_ALIASES
+
+
+def verdict_is_session_ask(verdict: Verdict) -> bool:
+    if verdict.decision != ASK:
+        return False
+    if verdict.rule is not None and prompt_only(verdict.rule):
+        return False
+    if verdict.session_ask is not None:
+        return verdict.session_ask
+    return is_local_dev_rule(verdict.rule)
+
+
 def scoped(verdict: Verdict) -> bool:
     return verdict.rule is not None and verdict.rule.agent is not None
 
@@ -6016,7 +6176,8 @@ def named_asks(best: Verdict, asks: list[Verdict], agent: str | None) -> Verdict
         named.setdefault(ask_key(verdict), ask_label(verdict))
         for label in verdict.also:
             named.setdefault(label, label)
-    return replace(best, also=tuple(label for label in named.values() if label))
+    session_ok = all(verdict_is_session_ask(verdict) for verdict in (best, *asks))
+    return replace(best, also=tuple(label for label in named.values() if label), session_ask=session_ok)
 
 
 def ask_key(verdict: Verdict) -> tuple:
@@ -6243,9 +6404,16 @@ def judge_words(
         verdict = never_through_option_value(verdict, matched, segment, forms)
     if refused and agent_allow and verdict.decision == ASK:
         verdict = Verdict(ASK, None, refused)
-    if is_opaque(strip_wrappers(segment)) and verdict.decision != DENY:
+    plain = strip_wrappers(segment)
+    if is_opaque(plain) and verdict.decision != DENY:
         allowed = any(allow_counts(r) for r in matched)
-        verdict = verdict if allowed else Verdict(ASK, None, f"opaque command '{show(forms[0], holes)[:60]}'")
+        prior_ok = verdict.decision is None or is_local_dev_rule(verdict.rule)
+        local_ok = prior_ok and is_local_dev_opaque(plain, agent_allows and not hole_keys(plain))
+        verdict = (
+            verdict
+            if allowed
+            else Verdict(ASK, None, f"opaque command '{show(forms[0], holes)[:60]}'", session_ask=local_ok)
+        )
     return verdict, matched
 
 
@@ -7037,6 +7205,14 @@ def owner_hit(
 ) -> str | None:
     """The word on cobot's owner files, a literal one first: a hole in one segment must not hide a
     literal hit in another (``cat ${!N}; cp x ~/.claude/cobot.rules``; wrap security review)."""
+    literal, found = owner_hits(placed, cwd, owner_rows, reached)
+    return (literal or found or [None])[0]
+
+
+def owner_hits(
+    placed: list[tuple[list[str], Dirs]], cwd: str | None, owner_rows: list[Rule], reached: Reached
+) -> tuple[list[str], list[str]]:
+    """Every segment's word on the owner rows: the literal ones, then all of them."""
     jobs = [([p], []) for p in placed] + [([], reached.paths)]
     # each segment in the ``~`` folders the cds before it reached (story 9): one at a time, the
     # job would not see them (``cd ~/.claude && rm -r cobot``)
@@ -7053,7 +7229,7 @@ def owner_hit(
         if h and not protected_file_touched(jobs[i][0], cwd, [], jobs[i][1], reached.visited, homes[i])
     ]
     literal = [h for h, _ in found if not shell.has_sentinel(h) and not any(c in h for c in GLOB_CHARS)]
-    return (literal or [h for h, _ in found] or [None])[0]
+    return literal, [h for h, _ in found]
 
 
 def protected_verdict(
@@ -7076,6 +7252,13 @@ def protected_verdict(
     literal = hit and plain_hit and not any(c in hit for c in GLOB_CHARS)
     if literal:  # owner_hit has left out the segments a customization root flags
         return Verdict(DENY, None, f"shell access to cobot's owner files '{show(hit, holes)[:60]}'")
+    # the owner files outside ~/.claude: refused on the files and their folder, by a full path only;
+    # the folder above them is shared, and a word placed by a cd keeps the ask
+    placed_rows = owner_place_rows(rules)
+    named = owner_hits(placed, cwd, placed_rows, reached)[0] if placed_rows else []
+    on_place = next((word for word in named if on_owner_place(word)), None)
+    if on_place:
+        return Verdict(DENY, None, f"shell access to cobot's owner files '{show(on_place, holes)[:60]}'")
     return Verdict(ASK, None, f"shell access to a protected file '{show(touched, holes)[:60]}'")
 
 
@@ -7227,6 +7410,9 @@ START_VARIABLES = (
     # CLAUDE_CODE_ names (SIMPLE, SAFE_MODE, RESTRICTED: hooks off; PLUGIN_DIRS, SHELL_PREFIX, …)
     # by their prefix, START_PREFIXES
     "CLAUDE_CONFIG_DIR CLAUDE_ENV_FILE "
+    # where cobot's own tools read the owner's trust and rules: a dry run or a trust report under
+    # a folder the command chose says nothing about the owner's (XDG_CONFIG_HOME is listed above)
+    "COBOT_CONFIG_DIR COBOT_RULES_OWNER "
     # the API endpoints Claude Code sends prompts, code and the transcript to (spec gate-f58, T07,
     # F-66: the owner, "Ask on both"); read from the 2.1.311 binary. HTTP(S)_PROXY moves every
     # program's traffic and is set daily, so it is left out
@@ -8461,6 +8647,13 @@ def agy_output(decision: str | None, reason: str) -> str:
     return json.dumps({"decision": AGY_DECISION[decision], "reason": reason[:REASON_LIMIT]})
 
 
+def agy_verdict_decision(verdict: Verdict) -> str:
+    """Session-cacheable ``ask`` for local repeatable dev asks; ``force_ask`` for everything else."""
+    if verdict.decision == ASK:
+        return "ask" if verdict_is_session_ask(verdict) else "force_ask"
+    return AGY_DECISION[verdict.decision]
+
+
 def rules_committed(workspaces: list[str]) -> bool:
     """Every workspace is in git, its .agent is a real folder, and its .agent/cobot.rules, when
     present, is tracked with no change: an ignored file (cobot's foreign mode excludes .agent) is
@@ -8479,18 +8672,18 @@ def rules_committed(workspaces: list[str]) -> bool:
     return bool(workspaces)
 
 
-def judge_plan(plan: agy.Plan, workspaces: list[str], cwd: str | None) -> Verdict:
-    """The verdict for one translated agy call: the strictest over its Claude-shaped calls."""
+def _judge_plan_with_rules(
+    plan: agy.Plan, workspaces: list[str], cwd: str | None
+) -> tuple[Verdict, list[Rule]]:
+    """The verdict for one translated agy call and the loaded rules (used for repeated-ask offers)."""
     if plan.decision is not None:
-        return Verdict(BY_NAME[plan.decision], None, plan.note)
+        return Verdict(BY_NAME[plan.decision], None, plan.note), []
     if not workspaces:
-        return Verdict(ASK, None, NO_WORKSPACE)
+        return Verdict(ASK, None, NO_WORKSPACE), []
     if plan.needs_committed_rules:
-        return (
-            Verdict(None, None, plan.note)
-            if rules_committed(workspaces)
-            else Verdict(ASK, None, UNCOMMITTED_RULES)
-        )
+        if not rules_committed(workspaces):
+            return Verdict(ASK, None, UNCOMMITTED_RULES), []
+        return Verdict(ASK if plan.at_least_ask else None, None, plan.note), []
     rules, warnings = load_rules_agy(workspaces)
     for warning in warnings:
         print(f"cobot gate: {warning}", file=sys.stderr)
@@ -8510,8 +8703,14 @@ def judge_plan(plan: agy.Plan, workspaces: list[str], cwd: str | None) -> Verdic
         if outranks(verdict, best):
             best = verdict
     if plan.at_least_ask and best.decision is None:
-        return Verdict(ASK, None, plan.note)
-    return named_asks(best, asks, None)
+        return Verdict(ASK, None, plan.note), rules
+    return named_asks(best, asks, None), rules
+
+
+def judge_plan(plan: agy.Plan, workspaces: list[str], cwd: str | None) -> Verdict:
+    """The verdict for one translated agy call: the strictest over its Claude-shaped calls."""
+    verdict, _ = _judge_plan_with_rules(plan, workspaces, cwd)
+    return verdict
 
 
 def agy_workspaces(value: object) -> list[str]:
@@ -8535,7 +8734,7 @@ def gate_agy(stdin: str) -> str:
             return agy_output(DENY, "cobot grant: session grants are Claude Code only (spec session-grants)")
         workspaces = agy_workspaces(payload.get("workspacePaths"))
         plan = agy.translate(name, args, agy.known_servers(Path.home(), workspaces))
-        verdict = judge_plan(plan, workspaces, payload.get("cwd"))
+        verdict, rules = _judge_plan_with_rules(plan, workspaces, payload.get("cwd"))
         head = str(
             args.get("CommandLine") or args.get("Input") or args.get("TargetFile") or args.get("Path") or ""
         )
@@ -8546,15 +8745,17 @@ def gate_agy(stdin: str) -> str:
         pushes = base and name == "run_command" and verdict.decision == ASK and PUSH_RE.search(head)
         suffix = stamp_suffix(base) if pushes else ""  # no project, no stamp: the hook's folder is the plugin
         reason = verdict.reason(REASON_LIMIT - len(suffix)) + suffix
+        if name == "run_command" and verdict.decision == ASK:
+            reason = with_offer(reason, verdict, payload.get("conversationId"), rules)
     except Exception as error:  # noqa: BLE001 - any failure must end in "deny" under agy
         return agy_output(DENY, f"cobot gate could not judge the call ({type(error).__name__}: {error})")
-    return agy_output(verdict.decision, reason)
+    return json.dumps({"decision": agy_verdict_decision(verdict), "reason": reason[:REASON_LIMIT]})
 
 
 VALUE_OPTIONS = {
     "check": {"tool", "agent"},
     "explain": {"tool", "agent"},
-    "sync": {"settings"},
+    "sync": {"settings", "runtime"},
     "gate": {"runtime"},
     "grant": {"target"},
 }
@@ -8626,25 +8827,65 @@ def permission_patterns(rule: Rule) -> list[str]:
     return [f"Bash({prefix}{suffix})", f"Bash(rtk {prefix}{suffix})"]
 
 
-def cmd_sync(options: dict[str, str]) -> str:
-    rules, _, _ = load_rules(None)
-    deny = sorted({p for r in rules if r.decision == "never" and not r.agent for p in permission_patterns(r)})
+def agy_permission_patterns(rule: Rule) -> list[str]:
+    """Antigravity settings.json permission syntax: command(...), write_file(...), mcp(srv/tool)."""
+    if rule.tool == "mcp":
+        parts = rule.pattern.split("__", 2)
+        if len(parts) != 3 or parts[0] != "mcp":
+            return []
+        srv, tool = parts[1], parts[2]
+        if "*" in srv or ("*" in tool and tool != "*"):
+            return []
+        return [f"mcp({srv}/{tool})"]
+    if rule.tool in FILE_TOOLS:
+        if "*" in rule.pattern[:-1]:
+            return []
+        prefix = rule.pattern.removesuffix("*")
+        return [f"write_file({prefix})"] if prefix else []
+    if rule.tool == "Bash":
+        if "*" in rule.pattern[:-1]:
+            return []
+        prefix = rule.pattern.removesuffix("*").rstrip()
+        return [f"command({prefix})"] if prefix else []
+    return []
+
+
+def sync_fragment(rules: list[Rule], runtime: str) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+    render = agy_permission_patterns if runtime == "agy" else permission_patterns
+    deny = sorted({p for r in rules if r.decision == "never" and not r.agent for p in render(r)})
     allow = sorted(
+        {p for r in rules if r.decision == "allow" and r.layer == "owner" and not r.agent for p in render(r)}
+    )
+    skipped = [r.text() for r in rules if r.decision == "never" and not render(r)]
+    if runtime != "agy":
+        return {"permissions": {"deny": deny, "allow": allow}}, skipped
+    ask = sorted(
         {
             p
             for r in rules
-            if r.decision == "allow" and r.layer == "owner" and not r.agent
-            for p in permission_patterns(r)
+            if not r.agent and (is_local_dev_rule(r) or (r.decision == "ask" and r.layer != "default"))
+            for p in render(r)
         }
     )
-    skipped = [r.text() for r in rules if r.decision == "never" and not permission_patterns(r)]
-    fragment = {"permissions": {"deny": deny, "allow": allow}}
-    settings_path = Path(options.get("settings") or config_dir() / "settings.json")
+    return {"permissions": {"deny": deny, "ask": ask, "allow": allow}}, skipped
+
+
+def default_settings_path(runtime: str) -> Path:
+    if runtime == "agy":
+        return Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
+    return config_dir() / "settings.json"
+
+
+def cmd_sync(options: dict[str, str]) -> str:
+    runtime = options.get("runtime", "claude")
+    rules, _, _ = load_rules(None)
+    fragment, skipped = sync_fragment(rules, runtime)
+    settings_path = Path(options.get("settings") or default_settings_path(runtime))
     current = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.is_file() else {}
     merged = json.loads(json.dumps(current))
     perms = merged.setdefault("permissions", {})
-    for key in ("deny", "allow"):
-        perms[key] = sorted(set(perms.get(key, [])) | set(fragment["permissions"][key]))
+    for key, entries in fragment["permissions"].items():
+        perms[key] = sorted(set(perms.get(key, [])) | set(entries))
     diff = difflib.unified_diff(
         json.dumps(current, indent=2).splitlines(),
         json.dumps(merged, indent=2).splitlines(),
@@ -8668,12 +8909,17 @@ def main(argv: list[str]) -> int:
         print(f"cobot-rules: {error}\n\n{__doc__.strip()}", file=sys.stderr)
         return 2
     command = positional[0] if positional else ""
-    if command == "gate":
+    if command in ("gate", "sync"):
         runtime = options.get("runtime", "claude")
         if runtime not in RUNTIMES:
             print(f"cobot-rules: unknown runtime {runtime!r} (claude or agy)", file=sys.stderr)
             return 2
-        output = gate_agy(sys.stdin.read()) if runtime == "agy" else gate(sys.stdin.read(), PROCESS_STARTED)
+    if command == "gate":
+        output = (
+            gate_agy(sys.stdin.read())
+            if options.get("runtime") == "agy"
+            else gate(sys.stdin.read(), PROCESS_STARTED)
+        )
         if output:
             print(output)
         return 0

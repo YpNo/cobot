@@ -7,7 +7,7 @@
   <a href="https://github.com/YpNo/cobot/releases"><img src="https://img.shields.io/github/v/release/YpNo/cobot?sort=semver" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://code.claude.com/docs/en/plugins"><img src="https://img.shields.io/badge/Claude%20Code-%E2%89%A5%202.1.285-d97757" alt="Claude Code 2.1.285 or newer"></a>
-  <a href="docs/harnesses.md"><img src="https://img.shields.io/badge/Antigravity%20CLI-%E2%89%A5%201.5.9-4285f4" alt="Antigravity CLI 1.5.9 or newer"></a>
+  <a href="docs/harnesses.md"><img src="https://img.shields.io/badge/Antigravity%20CLI-%E2%89%A5%201.5.11-4285f4" alt="Antigravity CLI 1.5.11 or newer"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-3776ab" alt="Python 3.12 or newer"></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage%20gate-85%25-brightgreen" alt="Coverage gate 85 %"></a>
 </p>
@@ -51,8 +51,8 @@ cobot is a plugin. It runs inside one of two supported hosts, from the same chec
 
 | Host | Version | You type a command as | Status |
 |---|---|---|---|
-| Claude Code | 2.1.285 or newer | `/cobot:onboard` | the reference host: every feature |
-| Antigravity CLI (`agy`) | 1.5.9 or newer | `/onboard` | gate, brief, skills and agents; [the gaps](#differences-under-antigravity) are named |
+| Claude Code | 2.1.285 or newer | `/cobot:onboard` | reference host |
+| Antigravity CLI (`agy`) | 1.5.11 or newer | `/onboard` | pure staged bundle, mode-aware gate, explicit Gemini tiers; [gaps](#differences-under-antigravity) named |
 
 What was run on which version is recorded in [docs/harnesses.md](docs/harnesses.md).
 
@@ -76,11 +76,14 @@ flowchart LR
 - **The gate.** A hook judges every tool call before it runs, from three rule layers: cobot's
   defaults, yours, and the repository's (which can only tighten).
 - **Skills and agents.** Workflow skills (onboard, spec, build, wrap, ship, …), knowledge skills
-  per language and domain, and eleven agents: a challenger, a read-only consultant, learner,
-  security auditor and debug investigator, and six builders.
-- **The tools behind them.** `cobot-memory`, `cobot-rules`, `cobot-env`, `cobot-deps`,
-  `cobot-session` and `cobot-usage` in `plugins/cobot/bin/`: Python standard library only, tested, called by the
-  hooks and skills.
+  per language and domain, and eleven canonical agents defined in `plugins/cobot/agent-defs/` and
+  rendered per host (`claude-agents/` and `agents/` via `scripts/sync-agents.py`): a challenger,
+  a read-only consultant, learner, security auditor and debug investigator, and six builders.
+- **The tools behind them.** `cobot-memory`, `cobot-rules` (reading `policy/default.rules`),
+  `cobot-env`, `cobot-deps`, `cobot-session` and `cobot-usage` in `plugins/cobot/bin/`: Python
+  standard library only, tested, called by the hooks and skills. `scripts/package-plugin.py`
+  stages pure host-specific bundles (`install.sh --agy` and the release archives
+  `cobot-claude.zip` / `cobot-agy.zip`) from this single canonical tree.
 
 Small requests are done directly. Bigger ones go spec → build → wrap, one pull request each.
 
@@ -92,12 +95,13 @@ Read further:
 | install options, rule syntax, files, environment, MCP servers | [docs/configuration.md](docs/configuration.md) |
 | checks, evals, CI/CD, releasing, contributing | [docs/development.md](docs/development.md) |
 | what ran on which host and version | [docs/harnesses.md](docs/harnesses.md) |
-| the design and its decisions | [docs/02-design.md](docs/02-design.md), [docs/01-decisions.md](docs/01-decisions.md), [docs/adr/](docs/adr/) |
+| the design and its decisions | [docs/02-design.md](docs/02-design.md), [docs/01-decisions.md](docs/01-decisions.md), [docs/adr/](docs/adr/) (notably [ADR-0008](docs/adr/0008-session-grants.md) and [ADR-0009](docs/adr/0009-host-agnostic-core-and-agy-modes.md)) |
+| the host-agnostic & `agy` implementation plan | [`.agent/specs/agy-agnostic.md`](.agent/specs/agy-agnostic.md) |
 | this repository's own working context | [`.agent/CONTEXT.md`](.agent/CONTEXT.md) |
 
 ## Prerequisites
 
-- One host: Claude Code 2.1.285 or newer, or the Antigravity CLI 1.5.9 or newer (or both).
+- One host: Claude Code 2.1.285 or newer, or the Antigravity CLI 1.5.11 or newer (or both).
 - Python 3.12 or newer on `PATH` as `python3`; cobot's tools use the standard library only.
 - POSIX `sh` and `git`.
 
@@ -139,13 +143,15 @@ cobot works without configuration. What you can set, all optional:
 
 | File | What it holds |
 |---|---|
-| `~/.claude/cobot.rules` | your rule layer, read under both hosts: `allow` lines quiet a default `ask`, `never` and `ask` lines tighten |
+| `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`) | your rule layer, read under both hosts: `allow` lines quiet a default `ask`, `never` and `ask` lines tighten |
 | `.agent/cobot.rules` | the repository's rule layer, committed: `never` and `ask` only |
-| `~/.claude/cobot/identities`, `~/.claude/cobot/trusted` | the repositories you trust, by owner or by root commit; onboarding writes them |
-| `~/.claude/cobot/machine.md` | your answers about this machine: install route, helpers you declined |
+| `~/.config/cobot/identities`, `~/.config/cobot/trusted` | the repositories you trust, by owner or by root commit; onboarding writes them (`~/.claude/cobot/` if already present) |
+| `~/.config/cobot/machine.md` | your answers about this machine: install route, helpers you declined |
+| `~/.config/cobot/models.json`, `COBOT_AGENT_MODELS` | optional per-agent model overrides (e.g. switch `consultant` or `builder` to `pro`). Antigravity: written into the agents by `./install.sh --agy`, so reinstall to change them. Claude Code: the session brief asks the lead to pass each one on the Agent call, and a trusted `.agent/models.json` counts too |
 
 A rule is one line, for example `allow Bash(cargo test*)`, `ask Bash(git push*)` or
-`allow mcp__claude-in-chrome__*`. `CLAUDE_CONFIG_DIR` moves the `~/.claude` folder above.
+`allow mcp__claude-in-chrome__*`. `COBOT_CONFIG_DIR` or `CLAUDE_CONFIG_DIR` moves the owner
+config folder above (`~/.config/cobot` is the default when no `~/.claude/cobot*` exists).
 cobot ships no MCP server and no credentials: register the servers you want yourself, and the
 gate judges their tools. The rule syntax, every file and variable, and the MCP setup for Google
 Stitch and Google Cloud: [docs/configuration.md](docs/configuration.md).
@@ -179,7 +185,7 @@ The commands you type, shown as Claude Code names them (under agy, drop `cobot:`
 | `/cobot:wrap [spec slug]` | full checks, reviews, journal; ready for a pull request |
 | `/cobot:debug <symptom>` | diagnoses an unknown cause with read-only investigators; prints the remedy, and runs it on a non-production target when you asked for a fix |
 | `/cobot:reverse <device or file, question>` | studies a device you operate: files first, a sandbox for target code, the device last; prints irreversible steps for you |
-| `/cobot:rules show \| check "<cmd>" \| explain "<cmd>" \| sync` | shows the rules and what the gate would do with a command; `sync` prints a Claude Code settings block for you to apply |
+| `/cobot:rules show \| check "<cmd>" \| explain "<cmd>" \| sync` | shows the rules and what the gate would do with a command; `sync` prints a Claude Code (or `--runtime agy`) settings block for you to apply |
 | `/cobot:learn <skill or topic> [question]` | researches a topic from primary sources into dated knowledge |
 | `/cobot:ship [ci \| release \| image \| all]` | writes the CI/CD pipeline from your verified commands |
 | `/cobot:contribute [spec slug or branch]` | prepares a pull request to someone else's project, under their rules |
@@ -192,8 +198,9 @@ Language skills, experts and builders load on their own when your files need the
 
 The gate, the session brief, the skills and the eleven agents come along. What agy cannot carry:
 
-- **Builder proof is asked for, not enforced.** No agy hook sees a subagent's report: read the
-  commands and exit codes yourself before you trust one.
+- **Builder proof and notices are asked for, not enforced.** No agy hook sees a subagent's report
+  (`PostToolUse` sees no tool output, no `SubagentHandback`): read the commands and exit codes
+  yourself before trusting a task, and pass any `Noticed:` items to `cobot-memory noticed add`.
 - **Builders are not fully proven gated.** The gate judged a subagent's calls in the smoke run;
   a cobot builder itself and calls inside `run_workflow` have not run there yet. Review a
   builder's diff before anything outward.
@@ -207,9 +214,21 @@ The gate, the session brief, the skills and the eleven agents come along. What a
   whatever agy does with a failing hook. A machine without `sh` would still fail open.
 - **A repository's own agy hooks run beside the gate.** The brief warns when a workspace holds
   hooks or plugins: read them before you let the session run.
+- **The gate respects `agy` execution modes.** Local repeatable dev commands (`git commit`, `uv add`,
+  `make`, `uvx`, `npx`) emit `ask` (honoring *Always Allow* per session; the third `git commit`
+  or `git rebase` ask in a session also suggests the `allow` rule for your owner rules file),
+  while outward, destructive, credential, `swarm add`, and shell-wrapper calls emit `force_ask`,
+  and `never` rows emit `deny`. `/rules sync --runtime agy` renders
+  `~/.gemini/antigravity-cli/settings.json` permissions without writing to it.
+- **Account-safe Gemini agent tiers + opt-in `pro` overrides.** Agents default to `inherit`
+  (matching your active session model/plan, avoiding `pro` 404s on accounts or Vertex regions
+  without access) for adversarial/security/language roles and `flash` for parallel `consultant`
+  checklists, `investigator` probes, and lightweight `builder` tasks. Opt in to `pro` in
+  `~/.config/cobot/models.json` or `COBOT_AGENT_MODELS`, then run `./install.sh --agy` again: the
+  tier is written into the installed agents, and the session brief names an override they lack.
 - **Every `agy` command asks**, because `agy plugin install` replaces plugins and a nested
   `agy -p` runs outside the gate. To quiet the read-only form, add
-  `allow Bash(agy plugin validate*)` to `~/.claude/cobot.rules`.
+  `allow Bash(agy plugin validate*)` to `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`).
 
 The evidence for each line: [docs/harnesses.md](docs/harnesses.md) and
 [docs/reference/antigravity-mechanics.md](docs/reference/antigravity-mechanics.md).
@@ -228,18 +247,21 @@ graded against expected behaviour) are in [docs/development.md](docs/development
 
 ## CI/CD
 
-`ci.yml` runs every check on each pull request and each push to `main`, behind one required check, `ci-ok`; the
-evals run on manual dispatch. A `vX.Y.Z` tag runs `release.yml`, which publishes the GitHub
-release from this changelog. `knowledge-refresh.yml` opens a weekly pull request that refreshes
-the stalest knowledge. Details: [docs/development.md](docs/development.md#cicd).
+`ci.yml` runs every check on each pull request and each push to `main`, behind one required check,
+`ci-ok`; the evals run on manual dispatch. A `vX.Y.Z` tag runs `release.yml`, which attaches pure
+host bundles (`cobot-claude.zip` and `cobot-agy.zip`) and publishes the GitHub release from this
+changelog. `cobot-agy.zip` keeps the hook group name `cobot`, which a repository's
+`.agents/hooks.json` can switch off: install with `./install.sh --agy` from a checkout, which
+names the group at random, and a session on a zip install warns about it. `knowledge-refresh.yml` opens a weekly pull request that refreshes the stalest
+knowledge. Details: [docs/development.md](docs/development.md#cicd).
 
 ## Security
 
 - The gate asks before anything outward or hard to undo, and some things it never allows. It
   never approves a call on its own: the host's own permissions still decide what the gate lets
   through.
-- cobot never edits your host's settings. `/cobot:rules sync` prints the Claude Code
-  settings block for you to apply.
+- cobot never edits your host's settings. `/cobot:rules sync` (`/rules sync --runtime agy` under
+  agy) prints the settings block for you to apply.
 - The memory of a repository you don't trust is never loaded into the session.
 - A reverse study's limits: a probe's transcript holds what it decoded (the Read and Grep tools
   are not gated), the record check is a pattern list and not a scanner, `git add .` is not

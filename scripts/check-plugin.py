@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins" / "cobot" / "bin"))
 
-from _cobot_agy import AGENT_TIERS, AGY_TOOLS, agent_fields  # noqa: E402
+from _cobot_agy import AGENT_TIERS, AGY_TOOLS, TOOL_ALIAS_GROUPS, agent_fields  # noqa: E402
 
 SKILL_MAX_LINES = 500
 SKILL_BODY_MAX_BYTES = 24_000  # agy skips a SKILL.md whose body is larger
@@ -35,6 +35,7 @@ AGY_MANIFEST = ".antigravity-plugin/plugin.json"  # agy reads it first and ignor
 MANIFEST_AGREE = ("name", "version", "description", "license", "repository")
 CLAUDE_AGENTS = "claude-agents"  # Claude Code's agents, listed by file; agents/ holds agy's
 AGY_AGENTS = "agents"
+AGENT_DEFS = "agent-defs"
 # strict YAML (agy parses frontmatter with a strict parser; Claude Code tolerates more)
 KEY_LINE = re.compile(r"([A-Za-z0-9_-]+):(?: (.*))?")
 BLOCK_SCALAR = re.compile(r"[|>][+-]?")
@@ -171,7 +172,7 @@ def agent_list_problems(plugin: Path) -> list[str]:
 
 
 def twin_problems(plugin: Path) -> list[str]:
-    """Every Claude Code agent has its agy twin and the reverse (scripts/sync-agents.py writes them)."""
+    """Every Claude Code agent has its agy twin and canonical agent-def when agent-defs/ is present."""
     claude = {p.stem for p in (plugin / CLAUDE_AGENTS).glob("*.md")}
     agy = {p.stem for p in (plugin / AGY_AGENTS).glob("*.md")}
     problems = [
@@ -181,6 +182,15 @@ def twin_problems(plugin: Path) -> list[str]:
     problems += [
         f"{plugin / AGY_AGENTS / name}.md: no {CLAUDE_AGENTS}/{name}.md" for name in sorted(agy - claude)
     ]
+    defs_dir = plugin / AGENT_DEFS
+    if defs_dir.is_dir():
+        defs = {p.stem for p in defs_dir.glob("*.md")}
+        for def_file in sorted(defs_dir.glob("*.md")):
+            problems.extend(strict_yaml(def_file))
+        for name in sorted((claude | agy) - defs):
+            problems.append(f"{defs_dir / name}.md: missing canonical definition")
+        for name in sorted(defs - (claude & agy)):
+            problems.append(f"{defs_dir / name}.md: out of sync (python3 scripts/sync-agents.py)")
     return problems
 
 
@@ -196,6 +206,11 @@ def agy_agent_problems(agent: Path) -> list[str]:
         problems.append(f"{agent}: tools must be a YAML list")
     else:
         problems += [f"{agent}: unknown agy tool {tool}" for tool in tools if tool not in AGY_TOOLS]
+        tool_set = set(tools)
+        for group in TOOL_ALIAS_GROUPS:
+            overlap = sorted(group & tool_set)
+            if len(overlap) > 1:
+                problems.append(f"{agent}: conflicting agy tool aliases {', '.join(overlap)}")
     if fields.get("model") not in AGENT_TIERS:
         problems.append(
             f"{agent}: model {fields.get('model')!r} is not one of {', '.join(sorted(AGENT_TIERS))}"
@@ -302,8 +317,22 @@ def protocol_problems(plugin: Path) -> tuple[list[str], int]:
     return [], chars
 
 
+def policy_problems(plugin: Path) -> list[str]:
+    """Policy DSL lives under policy/default.rules; agy ingests plugins/<name>/rules/* as LLM prompt rules."""
+    problems: list[str] = []
+    if not (plugin / "policy" / "default.rules").is_file():
+        problems.append("policy/default.rules: missing")
+    rules_dir = plugin / "rules"
+    if rules_dir.is_dir():
+        for leaked in sorted(rules_dir.rglob("*.rules")):
+            rel = leaked.relative_to(plugin)
+            problems.append(f"{rel}: gate policy under rules/ is ingested by agy as an LLM prompt rule")
+    return problems
+
+
 def check(plugin: Path) -> list[str]:
     problems = [*manifest_problems(plugin), *agent_list_problems(plugin), *background_spawns(plugin)]
+    problems.extend(policy_problems(plugin))
     problems.extend(consult_problems(plugin))
     problems.extend(twin_problems(plugin))
     for agent in sorted((plugin / AGY_AGENTS).glob("*.md")):

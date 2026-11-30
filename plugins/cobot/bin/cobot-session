@@ -20,7 +20,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I drops the script dir
 import _cobot_agy as agy  # noqa: E402
-from _cobot_common import plugin_root  # noqa: E402
+from _cobot_common import (  # noqa: E402
+    memory_dir,
+    plugin_root,
+    repo_root,
+    repo_trust,
+    resolve_model_overrides,
+)
 
 TOTAL_CAP = 10_000
 BRIEF_CAP = 6_000
@@ -28,7 +34,10 @@ MACHINE_LINE_CAP = 160  # cobot-env brief (_cobot_env.BRIEF_CAP)
 LINES_RESERVE = 500 + MACHINE_LINE_CAP  # room kept for the machine, knowledge and dependency lines
 DEADLINE = 25  # seconds shared by every tool call; the hook has 30
 RUNTIMES = ("claude", "agy")
-AGY_SECTION_CAP = 1_200
+CLAUDE_MODELS = frozenset({"sonnet", "opus", "haiku", "inherit"})
+PER_CALL_MODELS = frozenset({"sonnet", "opus", "haiku"})  # what an Agent call takes as `model`
+AGY_INSTALL = "./install.sh --agy"
+AGY_SECTION_CAP = 1_850
 AGY_HEADING = "## cobot under Antigravity"
 # a hook or plugin in a customization root runs beside the gate and may answer before it
 CUSTOMIZATION_FILES = ("hooks.json", "plugins.json", "plugins")
@@ -109,11 +118,86 @@ def error_line(error: Exception) -> str:
     return f"cobot session: brief unavailable ({type(error).__name__}: {error})"
 
 
+def shown(models: dict[str, str]) -> str:
+    return ", ".join(f"{agent}={model}" for agent, model in sorted(models.items()))
+
+
+def configured_overrides(runtime: str, cwd: str | None) -> dict[str, str]:
+    """The overrides set for this host (project < owner < COBOT_AGENT_MODELS). A trusted project's
+    ``.agent/models.json`` counts under Claude Code only: no install step reads it, and a model
+    passed per call is not proven under agy."""
+    agent_dir: Path | None = None
+    trusted = False
+    if runtime == "claude" and cwd and os.path.isdir(cwd):
+        agent_dir = memory_dir(cwd)
+        trusted = repo_trust(repo_root(cwd), agent_dir)[0]
+    allowed = agy.AGENT_TIERS if runtime == "agy" else CLAUDE_MODELS
+    return resolve_model_overrides(runtime, allowed, agent_dir=agent_dir, trusted=trusted)
+
+
+def claude_overrides_line(overrides: dict[str, str]) -> str:
+    """Under Claude Code the agent files keep their model: an override holds only where the lead
+    passes it on the Agent call, which takes a model name and no ``inherit``."""
+    passed = {agent: model for agent, model in overrides.items() if model in PER_CALL_MODELS}
+    left = {agent: model for agent, model in overrides.items() if agent not in passed}
+    every = " (`*` is every cobot agent)" if "*" in passed else ""
+    parts = []
+    if passed:
+        parts.append(
+            f"agent models (overrides): {shown(passed)}. Pass each as `model` on that agent's "
+            f"Agent call{every}; the agent files keep their own."
+        )
+    if left:
+        parts.append(f"agent models not applied here: {shown(left)} (`inherit` cannot be passed per call).")
+    return " ".join(parts)
+
+
+def installed_agy_tiers() -> dict[str, str]:
+    """Each installed agy agent's tier, from ``agents/<name>.md`` in the plugin folder."""
+    tiers = {}
+    for path in sorted((plugin_root() / "agents").glob("*.md")):
+        tier = agy.agent_fields(path.read_text(encoding="utf-8")).get("model")
+        if isinstance(tier, str):
+            tiers[path.stem] = tier
+    return tiers
+
+
+def agy_overrides_line(overrides: dict[str, str]) -> str:
+    """Under agy an override is written into the agents when the bundle is installed: say which
+    ones the installed agents carry, and which wait for the next install."""
+    installed = installed_agy_tiers()
+    wanted = {name: overrides.get(name, overrides.get("*")) for name in installed}
+    done = {name: tier for name, tier in wanted.items() if tier and tier == installed[name]}
+    missing = {name: tier for name, tier in wanted.items() if tier and tier != installed[name]}
+    parts = []
+    if done:
+        parts.append(f"agent models (overrides, installed): {shown(done)}")
+    if missing:
+        parts.append(
+            f"agent models not installed: {shown(missing)} "
+            f"(the installed agents keep their own until `{AGY_INSTALL}` runs again)"
+        )
+    return " · ".join(parts)
+
+
+def model_overrides_line(runtime: str, cwd: str | None) -> str:
+    """What the per-agent model overrides mean in this session, or empty when none is set."""
+    try:
+        overrides = configured_overrides(runtime, cwd)
+        return agy_overrides_line(overrides) if runtime == "agy" else claude_overrides_line(overrides)
+    except (OSError, ValueError) as error:
+        return f"agent models: invalid override ({error})"
+
+
 def build_payload(stdin: str) -> str:
     protocol = protocol_text()
     try:
         payload = json.loads(stdin) if stdin.strip() else {}
-        parts = [protocol, *brief_parts(payload.get("cwd"), TOTAL_CAP - len(protocol))]
+        cwd = payload.get("cwd")
+        overrides = model_overrides_line("claude", cwd)
+        head_parts = [p for p in (protocol, overrides) if p]
+        room = TOTAL_CAP - sum(len(p) for p in head_parts)
+        parts = [*head_parts, *brief_parts(cwd, room)]
     except Exception as error:  # noqa: BLE001 - a session must still start
         parts = [protocol, error_line(error)]
     return "\n\n".join(p for p in parts if p)[:TOTAL_CAP]
@@ -123,22 +207,21 @@ def build_payload(stdin: str) -> str:
 
 
 def agy_section() -> str:
-    """What the protocol cannot say under agy: where the tools are (agy puts nothing on PATH and
-    does not expand skill text), its tool names, and the gaps against Claude Code. Within
-    AGY_SECTION_CAP for a plugin path up to about 400 characters; never cut, so a longer path
-    costs brief budget, not a gap line."""
+    """Antigravity host adapter: tool/skill/agent mapping, plan mode, model routing and gaps."""
     return f"""{AGY_HEADING}
-- The plugin folder is `{plugin_root()}`. Its bin/ is not on PATH: run `python3 -I <plugin \
-folder>/bin/<tool> ...` for cobot-memory, cobot-rules, cobot-deps and cobot-env. A skill is `<plugin \
-folder>/skills/<name>/SKILL.md`: read it with view_file, or type /<name>.
-- Tool names: Agent is invoke_subagent, AskUserQuestion is ask_question, Skill is reading the \
-skill file.
-- onboard, rules and security-sweep run only when the owner types them.
-- security-sweep and learn run through invoke_subagent or not at all, never inline.
-- A builder's proof (command and exit code) is requested, not enforced: read it before you trust \
-the report.
-- Children receive the workspace's AGENTS.md and GEMINI.md.
-- Builders' tool calls are not proven gated under agy: review their diff before any outward step."""
+- Plugin `{plugin_root()}`: run `python3 -I <plugin folder>/bin/<tool>` (cobot-memory, cobot-rules, \
+cobot-deps, cobot-env). Skills: `<plugin folder>/skills/<name>/SKILL.md` (`read_file` or `/<name>`).
+- Tools: Agent → `invoke_subagent` (unprefixed TypeName), AskUserQuestion → `ask_question`, \
+lanes → `Workspace="share"`, reviews → `challenger` + `auditor` on `git diff`.
+- Plan mode: do not edit repo files while in `plan` mode.
+- Models: `inherit` (design/audit/languages — uses your active model/plan), `flash` (`consultant`/`investigator`/`builder`); \
+opt in to `pro` in `models.json` or `COBOT_AGENT_MODELS`, then reinstall (`./install.sh --agy`). `/swarm`: Neon (code), Carbon (advisor/audit), Hydrogen (read/checklists), Argon (research).
+- Advisor gate: consult `challenger` (`inherit`/Carbon) only before freezing medium/large plans, after the \
+same error twice, or before closing small+ work (never on tiny).
+- Owner-only: onboard, rules, security-sweep; run security-sweep and learn via `invoke_subagent`.
+- Session grants are Claude Code only (`cobot-rules grant` is denied under agy).
+- Children inherit workspace AGENTS.md and GEMINI.md.
+- Builder proof is requested, not enforced; builders are not proven gated: review their diff before any outward step."""
 
 
 def workspace_warning(workspaces: list[str]) -> str:
@@ -201,7 +284,7 @@ def agy_answer(stdin: str) -> str:
         warning = workspace_warning(
             [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
         )
-        head += [line for line in (default_group_warning(), warning) if line]
+        head += [line for line in (model_overrides_line("agy", project), default_group_warning(), warning) if line]
         room = TOTAL_CAP - sum(len(part) for part in head)
         tail = (
             brief_parts(project, room)

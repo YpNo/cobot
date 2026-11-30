@@ -58,6 +58,8 @@ def plugin(tmp_path):
     manifests(tmp_path, [])
     agent(tmp_path, "a")
     (tmp_path / "protocol.md").write_text("protocol\n")
+    (tmp_path / "policy").mkdir()
+    (tmp_path / "policy" / "default.rules").write_text("# policy\n")
     return tmp_path
 
 
@@ -261,6 +263,21 @@ def test_check_claudeAgentWithoutAgyTwin_andTheReverse_fail(contract, plugin):
     "old, new, expected",
     [
         ("  - view_file\n", "  - view_file\n  - teleport\n", "unknown agy tool teleport"),
+        (
+            "  - view_file\n",
+            "  - view_file\n  - read_file\n",
+            "conflicting agy tool aliases read_file, view_file",
+        ),
+        (
+            "  - view_file\n",
+            "  - read_file\n  - edit_file\n  - replace_file_content\n",
+            "conflicting agy tool aliases edit_file, replace_file_content",
+        ),
+        (
+            "  - view_file\n",
+            "  - read_file\n  - write_file\n  - write_to_file\n",
+            "conflicting agy tool aliases write_file, write_to_file",
+        ),
         ("tools:\n  - view_file\n", "tools: view_file, grep_search\n", "tools must be a YAML list"),
         ("model: flash", "model: sonnet", "model 'sonnet'"),
         ("model: flash", "model: flash_lite", "model 'flash_lite'"),
@@ -290,3 +307,13 @@ def test_installNames_aLiveHookGroupNameInTheTree_fails(tmp_path):
         f"docs/run.md: an installed hook group name ({name}): redact it"
     ]
     assert module.install_name_problems(tmp_path / "docs" / "..") != []
+
+
+def test_check_policyDefaultRulesMissingOrRulesDslUnderRulesDir_fails(contract, plugin):
+    (plugin / "policy" / "default.rules").unlink()
+    assert any("policy/default.rules: missing" in p for p in contract.check(plugin))
+    (plugin / "policy" / "default.rules").write_text("# policy\n")
+    (plugin / "rules").mkdir()
+    (plugin / "rules" / "default.rules").write_text("never Bash(rm -rf /)\n")
+    problems = contract.check(plugin)
+    assert any("rules/default.rules" in p and "prompt rule" in p for p in problems)

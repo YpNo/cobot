@@ -4,6 +4,7 @@ claude-agents/, with agy's tools and model tiers (spec antigravity, story 2)."""
 from __future__ import annotations
 
 import importlib.util
+import re
 
 import pytest
 from conftest import PLUGIN, REPO
@@ -34,22 +35,41 @@ def test_agents_committedCopies_matchTheSync(sync):
 
 
 def test_agents_everyClaudeAgentHasAnAgyTwin():
+    defs_names = {p.stem for p in (PLUGIN / "agent-defs").glob("*.md")}
     claude_names = {p.stem for p in (PLUGIN / "claude-agents").glob("*.md")}
-    assert claude_names == {p.stem for p in (PLUGIN / "agents").glob("*.md")}
-    assert len(claude_names) == 11  # the auditor (spec security-auditor), the investigator (debug-path)
+    agy_names = {p.stem for p in (PLUGIN / "agents").glob("*.md")}
+    assert defs_names == claude_names == agy_names
+    assert len(defs_names) == 11  # the auditor (spec security-auditor), the investigator (debug-path)
 
 
-def test_agents_builderTools_mappedToBothFileToolFamilies_skillDropped(sync):
+def test_agents_taskMatchedDefaultModels_proIsStrictlyOptInUnderAgy(sync):
+    expected = {
+        "auditor": "inherit",
+        "challenger": "inherit",
+        "learner": "inherit",
+        "rust-builder": "inherit",
+        "go-builder": "inherit",
+        "python-builder": "inherit",
+        "typescript-builder": "inherit",
+        "terraform-builder": "inherit",
+        "consultant": "flash",
+        "investigator": "flash",
+        "builder": "flash",
+    }
+    actual = {
+        p.stem: fields(sync, p.read_text(encoding="utf-8"))["model"] for p in (PLUGIN / "agents").glob("*.md")
+    }
+    assert actual == expected
+    assert "pro" not in actual.values()
+
+
+def test_agents_builderTools_mappedToCanonicalFileTools_skillDropped(sync):
     out = fields(
         sync, sync.render(claude("builder", "Read, Edit, Write, Bash, Grep, Glob, Skill"), "builder")
     )
     assert out["tools"] == [
-        "view_file",
         "read_file",
-        "replace_file_content",
-        "multi_replace_file_content",
         "edit_file",
-        "write_to_file",
         "write_file",
         "run_command",
         "manage_task",
@@ -65,17 +85,20 @@ def test_agents_builderTools_mappedToBothFileToolFamilies_skillDropped(sync):
 def test_agents_readOnlyResearchers_getNoRunCommand_andCommandsOff(sync, name):
     out = fields(sync, sync.render(claude(name, "Read, Grep, Glob, Bash, WebFetch, WebSearch"), name))
     assert "run_command" not in out["tools"] and "manage_task" not in out["tools"]
-    assert {"read_url_content", "search_web", "view_file"} <= set(out["tools"])
+    assert {"read_url_content", "search_web", "read_file"} <= set(out["tools"])
+    assert "view_file" not in out["tools"]
     assert out["commandExecutionPolicy"] == "off"
     assert "no command tool: read files and pages only" in sync.render(claude(name, "Read, Bash"), name)
 
 
-def test_agents_models_sonnetToFlash_inheritKept_learnerOnPro(sync):
+def test_agents_models_taskTierMappingAndOptInPro(sync):
     assert fields(sync, sync.render(claude("x", "Read"), "x"))["model"] == "flash"
     assert (
         fields(sync, sync.render(claude("challenger", "Read", "inherit"), "challenger"))["model"] == "inherit"
     )
-    assert fields(sync, sync.render(claude("learner", "Read"), "learner"))["model"] == "pro"
+    assert fields(sync, sync.render(claude("rust-builder", "Read"), "rust-builder"))["model"] == "inherit"
+    assert fields(sync, sync.render(claude("consultant", "Read"), "consultant"))["model"] == "flash"
+    assert fields(sync, sync.render(claude("learner", "Read"), "learner"))["model"] == "inherit"
 
 
 def test_agents_descriptionWithAColon_isQuotedStrictYaml(sync):
@@ -90,15 +113,23 @@ def test_agents_descriptionWithAColon_isQuotedStrictYaml(sync):
         "Names a framework skill, call it with the Skill tool (`cobot:fw-react` …) before you write code.\n",
     ],
 )
-def test_agents_skillToolLine_becomesAViewFileRead(sync, line):
+def test_agents_skillToolLine_becomesReadFileRead(sync, line):
     body = sync.render(claude("x", "Read, Skill", body=line), "x")
     assert "Skill tool" not in body and "cobot:fw-react" not in body
-    assert "read its `skills/<name>/SKILL.md` under the plugin path in your brief with `view_file`" in body
+    expected = (
+        "read its `skills/<name>/SKILL.md` under the plugin path in your brief "
+        "with `read_file` (or `view_file`)"
+    )
+    assert expected in body
 
 
 def test_agents_preloadedSkill_becomesAnExplicitRead(sync):
     body = sync.render(claude("rust-builder", "Read", extra="skills: [lang-rust]\n"), "rust-builder")
-    assert "read `skills/lang-rust/SKILL.md` under the plugin path in your brief with `view_file`" in body
+    expected = (
+        "read `skills/lang-rust/SKILL.md` under the plugin path in your brief "
+        "with `read_file` (or `view_file`)"
+    )
+    assert expected in body
     assert "skills:" not in body.split("---")[1]  # agy's own preload is not relied on
 
 
@@ -116,10 +147,11 @@ def test_agents_everyBodyRewriteStillMatchesAClaudeAgent(sync):
         assert pattern.search(bodies), f"rewrite {pattern.pattern!r} matches no Claude agent any more"
 
 
-@pytest.mark.parametrize("tools, model", [("Read, Teleport", "sonnet"), ("Read", "opus")])
-def test_agents_unknownToolOrModel_failsFast(sync, tools, model):
-    with pytest.raises(ValueError, match="Teleport|opus"):
-        sync.render(claude("x", tools, model), "x")
+def test_agents_unknownToolOrModel_failsFast(sync):
+    with pytest.raises(ValueError, match="Teleport"):
+        sync.render(claude("x", "Read, Teleport", "sonnet"), "x")
+    with pytest.raises(ValueError, match="gpt-4"):
+        sync.render(claude("x", "Read", "gpt-4"), "x")
 
 
 def test_agents_syncWritesThenChecksClean(sync, tmp_path):
@@ -166,3 +198,13 @@ def test_agents_realTwinsKeepTheirClaudeBody(sync):
     source = (PLUGIN / "claude-agents" / "challenger.md").read_text(encoding="utf-8")
     twin = (PLUGIN / "agents" / "challenger.md").read_text(encoding="utf-8")
     assert source.split("---\n", 2)[2].strip() in twin
+
+
+@pytest.mark.parametrize("folder", ["claude-agents", "agents"])
+@pytest.mark.parametrize("name", sorted(p.stem for p in (PLUGIN / "claude-agents").glob("*.md")))
+def test_agents_nameCobotSkillsWithThePluginPrefix(folder, name):
+    """Under Claude Code a bare /spec or /security-sweep is the owner's legacy command (protocol)."""
+    text = (PLUGIN / folder / f"{name}.md").read_text(encoding="utf-8")
+    skills = {p.name for p in (PLUGIN / "skills").iterdir() if p.is_dir()}
+    bare = {word for word in re.findall(r"(?<![\w/:.-])/([a-z][a-z-]+)\b", text) if word in skills}
+    assert not bare, f"{name}: /{sorted(bare)[0]} without cobot:"

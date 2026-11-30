@@ -8,6 +8,47 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Host-agnostic core, pure per-host packaging, explicit Gemini tiers, and `agy` mode alignment
+  (ADR-0009, decision 39).**
+  - Moved `plugins/cobot/rules/default.rules` → `plugins/cobot/policy/default.rules` so Antigravity
+    never ingests gate policy lines as prompt instructions (`rules: 0` under `agy plugin list`),
+    enforced by `scripts/check-plugin.py`.
+  - Added `scripts/package-plugin.py` (`--host agy|claude`, optional `--zip`, `--models`) used by
+    `install.sh --agy` and `release.yml` (`cobot-agy.zip`, `cobot-claude.zip`) so each host
+    installs a pure bundle (stripping Claude-only hooks such as `hooks/grant.sh` from `agy`
+    bundles; `agy plugin validate --strict` passes with 0 warnings).
+  - Resolved owner state (`identities`, `trusted`, `machine.md`, `cobot.rules`, `models.json`)
+    host-agnostically via `~/.config/cobot/` (`$COBOT_CONFIG_DIR` / `$XDG_CONFIG_HOME/cobot`)
+    when no existing `~/.claude/cobot*` is present, with automatic legacy fallback and `never`
+    self-protection rules for both locations.
+  - Added canonical host-neutral agent definitions (`plugins/cobot/agent-defs/*.md`) compiled by
+    `scripts/sync-agents.py` to `claude-agents/` and `agents/` with account-safe task-matched
+    Gemini tiers (`inherit` for design/auditor/learner/language builders so they match the user's
+    active model/plan, `flash` for `consultant`, `investigator`, and `builder`, with `pro`
+    strictly opt-in), per-agent overrides (`~/.config/cobot/models.json` < `--models` <
+    `COBOT_AGENT_MODELS`) written into the agents by `install.sh --agy`; under Claude Code the
+    session brief asks the lead to pass each override on the Agent call, and a trusted
+    `.agent/models.json` counts there too,
+    concrete Gemini 4 `/swarm` role mapping (`Neon` for language builders, `Carbon` advisor for
+    `challenger`/`auditor`, `Hydrogen` medium for `consultant`/`investigator`/`builder`, `Argon`
+    for `learner`), a proportional Advisor gate (`challenger` consulted after hitting the exact
+    same error twice in `build`), and a session line saying which overrides hold: under
+    Antigravity, the ones the installed agents carry and the ones waiting for a reinstall.
+  - The `never` rows on cobot's owner folder follow it wherever `COBOT_CONFIG_DIR`, a moved
+    `XDG_CONFIG_HOME` or `COBOT_RULES_OWNER` places it; a command naming the folder, a file in it
+    or the owner rules by a full path is refused, the folder above them is judged as before, and
+    `COBOT_CONFIG_DIR=…` or `COBOT_RULES_OWNER=…` in front of a command asks.
+  - `cobot-agy.zip` keeps the hook group name `cobot`: install with `./install.sh --agy`, which
+    names the group at random; a session on a zip install warns about it.
+  - Split Antigravity gate asks into session-cacheable `ask` for local repeatable dev commands
+    (`git commit/rebase/init`, `docker/podman run`, dependency adds, `make`, `just`, `uvx`, `npx`,
+    `npm run`) vs `force_ask` for outward/destructive/privilege/prompt-only/`swarm add`/`swarm
+    model` calls, wired repeated-ask allow suggestions (`with_offer` via `conversationId`) into
+    `gate_agy`, extended `cobot-memory` `config_prefix()` to propagate `COBOT_CONFIG_DIR` in
+    `trust not recorded:`, added `cobot-rules sync --runtime agy`, added `1.5.11` native `swarm`
+    and `list_resources`/`read_resource` governance plus `1.5.16–1.5.19` `update_steps` support
+    in `_cobot_agy.py`, sealed `~/.agents/skills/*` and aligned `agy *plugin*` rules with F-58
+    (`--all`, `-a`, `remove`, case-insensitive cobot matching) in `default.rules`.
 - `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
   project, so a change that adds or removes an ask has to say so.
 - **`expert-iot-protocols` (decision 42).** Zigbee (ZHA, Zigbee2MQTT), Z-Wave (Z-Wave JS),
@@ -46,6 +87,12 @@ All notable changes to this project are documented here. The format follows
 - **Commands that print a Thread or ESPHome key now ask.** `ot-ctl dataset active` (and `-x`,
   `pending`, `tlvs`), `ot-ctl networkkey`, `ot-ctl pskc` and `esphome config --show-secrets`
   were silent. The redacted read `ot-ctl dataset active -ns` stays silent.
+- **Antigravity subagent startup crash (`tool name conflict: "read_file"`).** Generated
+  `plugins/cobot/agents/*.md` previously listed both aliased file-tool families (`view_file` +
+  `read_file`, `replace_file_content` + `edit_file`, `write_to_file` + `write_file`), crashing
+  subagent executor construction on `agy 1.5.19+`. `CLAUDE_TO_AGY` now emits only canonical
+  `read_file`/`edit_file`/`write_file` (enforced by `TOOL_ALIAS_GROUPS` in `check-plugin.py`),
+  while the gate keeps recognizing both families. Confirmed live on `agy 1.5.20`.
 
 ## [0.4.0] - 2026-11-28
 

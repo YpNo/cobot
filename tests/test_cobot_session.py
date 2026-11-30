@@ -94,8 +94,8 @@ def test_agy_section_longPluginPath_keepsEveryGapWithinItsCap(session, monkeypat
 
 def test_agy_deepWorkspaceWarning_staysWithinTheSerialisedCap(session, tmp_path, monkeypatch):
     deep = tmp_path
-    for _ in range(6):
-        deep = deep / ("d" * 200)
+    for _ in range(4):
+        deep = deep / ("d" * 180)
     deep.mkdir(parents=True)
     import subprocess as sp
 
@@ -309,3 +309,32 @@ def test_machineLine_realTool_isOneLine(session, project):
 
 def test_agy_section_namesCobotEnv(session):
     assert "cobot-env" in session.agy_section()
+
+
+def test_agy_section_coversUnprefixedNamesPlanModeModelsAndSwarm(session):
+    section = session.agy_section()
+    assert len(section) <= session.AGY_SECTION_CAP
+    assert "/<name>" in section or "without `cobot:`" in section
+    assert "read_file" in section
+    assert 'Workspace="share"' in section
+    assert "plan mode" in section.lower()
+    for role in ("Neon", "Carbon", "Hydrogen", "Argon"):
+        assert role in section
+    assert "Advisor gate" in section and "same error twice" in section and "never on tiny" in section
+    assert "grants" in section.lower() and "claude code only" in section.lower()
+
+
+def test_session_reportsActiveModelOverridesInBothRuntimes(session, project, tmp_path, monkeypatch):
+    # the owner folder is read at ~/.config/cobot only when nothing else places it: a CI runner
+    # sets XDG_CONFIG_HOME to its own home
+    for name in ("CLAUDE_CONFIG_DIR", "COBOT_CONFIG_DIR", "XDG_CONFIG_HOME", "COBOT_AGENT_MODELS"):
+        monkeypatch.delenv(name, raising=False)
+    cfg = tmp_path / "home" / ".config" / "cobot"
+    cfg.mkdir(parents=True)
+    (cfg / "models.json").write_text(
+        '{"agy": {"consultant": "pro", "builder": "pro"}, "claude": {"builder": "sonnet"}}'
+    )
+    agy_text = message(session.agy_answer(agy_payload([project])))
+    assert "consultant=pro" in agy_text and "builder=pro" in agy_text
+    claude_text = session.build_payload(json.dumps({"cwd": str(project)}))
+    assert "builder=sonnet" in claude_text

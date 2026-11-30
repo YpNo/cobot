@@ -8,8 +8,8 @@ argument-hint: <spec slug, or the small change in one sentence>
 
 **Small or tiny work (no spec):** state the size, write a five-line plan for small, make the
 change (inline, or one builder when isolation helps), run the focused check from CONTEXT.md's
-verified commands, run `/code-review low` for small, then one journal line through
-`cobot-memory journal add`. Stop.
+verified commands, run `/code-review low` (`challenger` on `git diff` under Antigravity) for small,
+then one journal line through `cobot-memory journal add`. Stop.
 
 **From a spec** (`.agent/specs/<slug>.md`):
 
@@ -28,9 +28,11 @@ verified commands, run `/code-review low` for small, then one journal line throu
      task row, its acceptance, the files in scope, the verified commands, nothing more (not the
      whole spec). Every builder call sets `run_in_background: false` where the host offers it;
      where a call comes back "Async agent launched", wait for every hand-back: step 3 needs its
-     report.
+     report (under Antigravity call `invoke_subagent` with unprefixed `TypeName`, wait for every
+     hand-back, and never edit repo files while in `plan` mode).
    - Tasks with disjoint file sets and no mutual deps may run as parallel lanes: at most three
-     Agent calls in one message with `isolation: worktree`. You integrate; builders never merge.
+     Agent calls in one message with `isolation: worktree` (`Workspace="share"` under Antigravity).
+     You integrate; builders never merge.
 3. On each report: refuse it if `Checks:` lacks a command, an exit code or output; re-run the
    focused check yourself when in doubt. Refuse a `Deps added:` entry the spec does not name
    (decision 22). A report that starts with `UNPROVEN:` (the report hook refused it once, then
@@ -41,12 +43,15 @@ verified commands, run `/code-review low` for small, then one journal line throu
    run `cobot-memory check`, and print the owner-layer allow lines as onboard step 7 does.
    Items under `Noticed:` never go into the code. The report hook parks them in
    `.agent/noticed.md` for wrap, from the `Agent` result or the hand-back. Where no hook saw the
-   report (agy), pass its items to `cobot-memory noticed add` yourself.
+   report (Antigravity `invoke_subagent` or `swarm`), verify the proof yourself before ticking and
+   pass any `Noticed:` items to `cobot-memory noticed add` yourself.
    Then commit the task on the spec's branch with a Conventional Commit message (one task = one
    commit, decision 20; no attribution footer, decision 18). `git commit` asks unless the owner's
    layer allows it; never push from here.
-4. A builder that fails the same check twice hands back: decide yourself whether to fix inline,
-   split the task, or stop and ask the owner. Never let a builder loop.
+4. A builder (or the main thread) that hits the exact same error twice stops looping: consult
+   `cobot:challenger` once as an advisor (`run_in_background: false` where the host offers it;
+   `invoke_subagent` `challenger` under Antigravity; wait for every hand-back)
+   with the failing command and error, then decide whether to fix inline, split, or ask the owner.
 5. After a task group (a lane, or three tasks): one journal entry (`Changed / Why / Proof / Open /
    Next`) through `cobot-memory journal add`, committed with the task's code in one commit when
    it carries a stamp (`cobot-memory stamp --tree`, as wrap's journal step does).

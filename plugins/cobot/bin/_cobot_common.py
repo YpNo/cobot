@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -175,11 +176,101 @@ def plugin_root() -> Path:
 
 
 def config_dir() -> Path:
+    """Claude Code's configuration folder (marketplaces, Claude settings.json)."""
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
 
+def xdg_config_home() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def legacy_claude_cobot_present() -> bool:
+    legacy = Path.home() / ".claude"
+    return (legacy / "cobot").exists() or (legacy / "cobot.rules").exists()
+
+
 def cobot_config_dir() -> Path:
-    return config_dir() / "cobot"
+    """Host-agnostic owner folder for identities, trusted, machine.md and models.json.
+
+    Resolution: ``$COBOT_CONFIG_DIR``, then ``$CLAUDE_CONFIG_DIR/cobot``, then existing
+    ``~/.claude/cobot`` (zero breaking change), else ``$XDG_CONFIG_HOME/cobot`` (``~/.config/cobot``).
+    """
+    if explicit := os.environ.get("COBOT_CONFIG_DIR"):
+        return Path(explicit)
+    if claude_env := os.environ.get("CLAUDE_CONFIG_DIR"):
+        return Path(claude_env) / "cobot"
+    if legacy_claude_cobot_present():
+        return Path.home() / ".claude" / "cobot"
+    return xdg_config_home() / "cobot"
+
+
+def owner_rules_path() -> Path:
+    """Host-agnostic owner rules file (``cobot.rules``)."""
+    if explicit := os.environ.get("COBOT_RULES_OWNER"):
+        return Path(explicit)
+    if cobot_env := os.environ.get("COBOT_CONFIG_DIR"):
+        return Path(cobot_env) / "cobot.rules"
+    if claude_env := os.environ.get("CLAUDE_CONFIG_DIR"):
+        return Path(claude_env) / "cobot.rules"
+    if legacy_claude_cobot_present():
+        return Path.home() / ".claude" / "cobot.rules"
+    xdg = xdg_config_home()
+    flat = xdg / "cobot.rules"
+    nested = xdg / "cobot" / "cobot.rules"
+    return flat if flat.exists() and not nested.exists() else nested
+
+
+AGENT_NAME_RE = re.compile(r"^\*|[a-z][a-z0-9-]*$")
+
+
+def parse_models_file(path: Path, host: str, allowed: frozenset[str]) -> dict[str, str]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    mapping = raw.get(host, {}) if isinstance(raw, dict) else {}
+    if not isinstance(mapping, dict):
+        raise ValueError(f"{path}: '{host}' must map agent names to model names")
+    for agent, model in mapping.items():
+        named = isinstance(agent, str) and AGENT_NAME_RE.fullmatch(agent) and isinstance(model, str)
+        if not named or model not in allowed:
+            raise ValueError(f"{path}: invalid model {model!r} for {agent!r} (allowed: {sorted(allowed)})")
+    return dict(mapping)
+
+
+def parse_models_env(spec: str, allowed: frozenset[str]) -> dict[str, str]:
+    """Parse ``COBOT_AGENT_MODELS`` (``consultant=pro,builder=pro`` or global ``pro`` / ``*=pro``)."""
+    entries: dict[str, str] = {}
+    for item in (part.strip() for part in spec.split(",") if part.strip()):
+        agent, sep, model = item.partition("=")
+        if not sep:
+            agent, model = "*", agent
+        agent, model = agent.strip(), model.strip()
+        if not AGENT_NAME_RE.fullmatch(agent) or model not in allowed:
+            raise ValueError(
+                f"COBOT_AGENT_MODELS: invalid model {model!r} for {agent!r} (allowed: {sorted(allowed)})"
+            )
+        entries[agent] = model
+    return entries
+
+
+def resolve_model_overrides(
+    host: str,
+    allowed: frozenset[str],
+    *,
+    agent_dir: Path | None = None,
+    trusted: bool = False,
+    explicit_file: Path | None = None,
+    skip_user: bool = False,
+) -> dict[str, str]:
+    """Per-agent model overrides (project < owner < explicit file < COBOT_AGENT_MODELS)."""
+    merged: dict[str, str] = {}
+    if trusted and agent_dir is not None and (agent_dir / "models.json").is_file():
+        merged.update(parse_models_file(agent_dir / "models.json", host, allowed))
+    if not skip_user and (cobot_config_dir() / "models.json").is_file():
+        merged.update(parse_models_file(cobot_config_dir() / "models.json", host, allowed))
+    if explicit_file is not None:
+        merged.update(parse_models_file(explicit_file, host, allowed))
+    if env_spec := os.environ.get("COBOT_AGENT_MODELS", "").strip():
+        merged.update(parse_models_env(env_spec, allowed))
+    return merged
 
 
 def data_dir() -> Path:
@@ -302,7 +393,7 @@ def external_memory(root: Path) -> Path | None:
 
 
 def remote_owners(root: Path) -> tuple[dict[str, str], set[str]]:
-    """Each remote's ``host/owner`` and the owner's identities (``~/.claude/cobot/identities``)."""
+    """Each remote's ``host/owner`` and the owner's identities (``identities`` in ``cobot_config_dir``)."""
     owners = {name: f"{p[0]}/{p[1]}" for name, url in remotes(root).items() if (p := host_owner_repo(url))}
     return owners, {line.lower() for line in read_lines(cobot_config_dir() / "identities")}
 
@@ -313,8 +404,8 @@ def trusted_roots() -> set[str]:
 
 def repo_trust(root: Path, agent_dir: Path) -> tuple[bool, str]:
     """Whether the memory at ``agent_dir`` may be read as the owner's: foreign mode resolving to the
-    external memory, every remote owner an identity, or a root commit listed in
-    ``~/.claude/cobot/trusted``. Reads remotes, root commits and two config files; scans no tree."""
+    external memory, every remote owner an identity, or a root commit listed in ``trusted`` under
+    ``cobot_config_dir()``. Reads remotes, root commits and two config files; scans no tree."""
     if agent_dir.is_symlink():
         expected = external_memory(root)
         if expected and agent_dir.resolve() == expected.resolve():
@@ -334,7 +425,7 @@ def repo_trust(root: Path, agent_dir: Path) -> tuple[bool, str]:
         ]
     roots = set(root_commits(root))
     if roots and roots & trusted_roots():
-        return True, "root commit listed in ~/.claude/cobot/trusted"
+        return True, f"root commit listed in {cobot_config_dir() / 'trusted'}"
     if not remote_map and not roots:
         return False, "no remote and no commit: /cobot:onboard starts it"
     detail = f" ({', '.join(strangers)})" if strangers else ""

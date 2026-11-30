@@ -71,8 +71,9 @@ operates, for interoperability. A request about someone else's device stops here
    carries a `grade` column (`observed`, `derived` or `inferred`, with its authority), and an
    inference is never written as fact.
 
-Under Antigravity the investigator has no command tool: run the inspect reads yourself, one per
-hypothesis, say so in the record, and keep the same report shape.
+Under Antigravity use `ask_question` and `invoke_subagent` (`TypeName="investigator"`, unprefixed);
+the investigator has no command tool there, so run the inspect reads yourself, one per hypothesis,
+say so in the record, and keep the same report shape.
 
 Never run target code on the host, never register binfmt handlers, never commit a capture or a
 dump, and never run an irreversible device operation, in the lead or in a probe.

@@ -14,7 +14,7 @@ import pytest
 from conftest import PLUGIN
 
 SHIM = PLUGIN / "hooks" / "gate-agy.sh"
-DECISIONS = {"allow", "force_ask", "deny"}
+DECISIONS = {"allow", "ask", "force_ask", "deny"}
 CORPUS: list[str] = []  # every answer of this module, for the auto_approve scan
 
 
@@ -746,3 +746,237 @@ def test_runCommand_projectWarning_keepsItsTextOffStderr(rules, workspace, capsy
     decide(rules, "run_command", {"CommandLine": "ls"}, [workspace])
     err = capsys.readouterr().err
     assert "unreadable rule ignored" in err and "approve" not in err
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git commit -m 'feat: add adapter'",
+        "git rebase main",
+        "git init",
+        "docker run --rm alpine echo ok",
+        "podman run --rm alpine echo ok",
+        "uv add pydantic",
+        "cargo add serde",
+        "npm add zod",
+        "uvx ruff@0.17.4 check .",
+        "npx --yes markdownlint-cli2@0.24.0 '**/*.md'",
+        "make lint",
+    ],
+)
+def test_runCommand_localRepeatableDevWorkflow_emitsSessionCacheableAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin feat/x",
+        "rm -rf dist",
+        "git reset --hard HEAD~1",
+        "git clean -fd",
+        "sh script.sh",
+        "eval 'echo ok'",
+        "sudo ls",
+        "ssh prod uname -a",
+        "kubectl exec pod -- ls",
+        "git commit -m 'feat: x' && git push origin feat/x",
+        "uvx ruff check . && rm -rf dist",
+    ],
+)
+def test_runCommand_outwardDestructiveOrMixedCommands_stayForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
+
+
+# ---------------------------------------------- agy 1.5.11 native swarm and MCP resources (T05)
+
+
+@pytest.mark.parametrize("tool", ["post_message", "read_board", "swarm_wait"])
+def test_swarmBoardTools_allowAndListedInAgyTools(rules, workspace, tool):
+    assert tool in agy_module().AGY_TOOLS
+    assert decide(rules, tool, {"message": "hi"}, [workspace]) == "allow"
+
+
+@pytest.mark.parametrize("action", ["status", "models", "title", "kill"])
+def test_swarm_safeActions_allow(rules, workspace, action):
+    assert "swarm" in agy_module().AGY_TOOLS
+    assert decide(rules, "swarm", {"action": action}, [workspace]) == "allow"
+
+
+def test_swarmGemini4Models_routesNeonBuildersCarbonAdvisorsHydrogenReads():
+    models = agy_module().SWARM_GEMINI4_MODELS
+    builders = ("go-builder", "python-builder", "rust-builder", "terraform-builder", "typescript-builder")
+    for builder in builders:
+        assert models[builder] == "gemini-4-neon-high"
+    assert models["challenger"] == "gemini-4-carbon-high"
+    assert models["auditor"] == "gemini-4-carbon-high"
+    assert models["consultant"] == "gemini-4-hydrogen-medium"
+    assert models["investigator"] == "gemini-4-hydrogen-medium"
+    assert models["builder"] == "gemini-4-hydrogen-medium"
+    assert models["learner"] == "gemini-4-argon-high"
+
+
+def test_updateSteps_allowedAndListedInAgyTools(rules, workspace):
+    assert "update_steps" in agy_module().AGY_TOOLS
+    assert (
+        decide(rules, "update_steps", {"steps": [{"title": "Run checks", "status": "done"}]}, [workspace])
+        == "allow"
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "terraform apply plan.tfplan",
+        "terraform destroy",
+        "hass-cli service call light.turn_on",
+        "claude mcp add gcp https://example.test",
+        "kubectl apply -f k8s/app.yaml",
+        "kubectl rollout restart deploy/api -n demo",
+        "gcloud run deploy api --source . --region europe-west9",
+        "ot-ctl dataset active",
+        "ot-ctl dataset active -x",
+        "ot-ctl dataset pending",
+        "ot-ctl dataset tlvs",
+        "ot-ctl networkkey",
+        "ot-ctl pskc",
+        "esphome config --show-secrets living.yaml",
+    ],
+)
+def test_runCommand_v040CriticalAsks_stayForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ot-ctl dataset active -ns",
+        "npm run",
+        "just --list",
+        "bash --version",
+        "bash -n deploy.sh",
+    ],
+)
+def test_runCommand_redactedIotAndInfoRunners_allowedUnderAgy(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "allow"
+
+
+def test_runCommand_npmRun_splitsListOpaqueAndOutwardUnderAgy(rules, workspace):
+    (workspace / "package.json").write_text(
+        '{"name":"lab","scripts":{"deploy":"gcloud run deploy api --source ."}}\n'
+    )
+    assert decide(rules, "run_command", {"CommandLine": "npm run"}, [workspace], cwd=workspace) == "allow"
+    assert (
+        decide(rules, "run_command", {"CommandLine": "npm run missing"}, [workspace], cwd=workspace) == "ask"
+    )
+    assert (
+        decide(rules, "run_command", {"CommandLine": "npm run deploy"}, [workspace], cwd=workspace)
+        == "force_ask"
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cobot-rules grant gcloud --target demo-project",
+        "agy plugin disable --all",
+        "agy plugin disable -a",
+        "agy plugin remove cobot",
+    ],
+)
+def test_runCommand_v040AndAgy1519HardWalls_denied(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "deny"
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        ".agents/skills/evil/SKILL.md",
+        ".config/cobot/grants/session.json",
+    ],
+)
+def test_fileEdit_agyGlobalSkillsAndXdgGrants_denied(rules, workspace, agy_home, rel_path):
+    target = str(agy_home / rel_path)
+    assert decide(rules, "edit_file", {"Path": target}, [workspace], cwd=workspace) == "deny"
+    assert decide(rules, "write_file", {"Path": target}, [workspace], cwd=workspace) == "deny"
+
+
+def test_swarm_modelSwitchAndUnknownActions_forceAsk(rules, workspace):
+    out = answer(rules, payload("swarm", {"action": "model", "name": "parser", "model": "pro"}, [workspace]))
+    assert out["decision"] == "force_ask"
+    assert "parser" in out["reason"] and "pro" in out["reason"]
+    assert decide(rules, "swarm", {"action": "pause"}, [workspace]) == "force_ask"
+    assert decide(rules, "swarm", {}, [workspace]) == "force_ask"
+
+
+def test_swarm_add_alwaysForceAsksAndChecksCommittedRulesForNewWorkspace(rules, git_workspace):
+    inherit_call = {"action": "add", "name": "parser", "model": "gemini-4-neon-high", "brief": "x"}
+    out = answer(rules, payload("swarm", inherit_call, [git_workspace]))
+    assert out["decision"] == "force_ask"
+    assert "parser" in out["reason"] and "gemini-4-neon-high" in out["reason"]
+    share_call = {**inherit_call, "workspace": "share"}
+    clean_share = answer(rules, payload("swarm", share_call, [git_workspace]))
+    assert clean_share["decision"] == "force_ask"
+    assert "uncommitted" not in clean_share["reason"]
+    (git_workspace / ".agent" / "cobot.rules").write_text("never Bash(make deploy*)\n")
+    dirty_share = answer(rules, payload("swarm", share_call, [git_workspace]))
+    assert dirty_share["decision"] == "force_ask"
+    assert "uncommitted" in dirty_share["reason"]
+    bad_ws = {**inherit_call, "workspace": "/tmp/escape"}  # noqa: S108 - testing rejected workspace value
+    assert "not a known mode" in answer(rules, payload("swarm", bad_ws, [git_workspace]))["reason"]
+
+
+def _payload_with_session(name, args, workspaces, conversation_id):
+    body = json.loads(payload(name, args, workspaces, cwd=workspaces[0]))
+    body["conversationId"] = conversation_id
+    return json.dumps(body)
+
+
+def test_runCommand_thirdGitCommitInSession_offersOwnerAllowLine(rules, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    owner_file = tmp_path / "home" / ".config" / "cobot" / "cobot.rules"
+    monkeypatch.setenv("COBOT_RULES_OWNER", str(owner_file))
+    conv = "01234567-89ab-cdef-0123-456789abcdef"
+    args = {"CommandLine": "git commit -m 'feat: step'", "Cwd": str(workspace)}
+    first = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+    second = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+    third = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+    fourth = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+    assert first["decision"] == second["decision"] == third["decision"] == fourth["decision"] == "ask"
+    assert "to stop asking:" not in first["reason"] and "to stop asking:" not in second["reason"]
+    assert "to stop asking: allow Bash(git commit*) in " in third["reason"]
+    assert ".config/cobot/cobot.rules" in third["reason"]
+    assert "to stop asking:" not in fourth["reason"]
+
+
+def test_runCommand_thirdOutwardAsk_neverOffersAllowLine(rules, git_workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    conv = "11234567-89ab-cdef-0123-456789abcdef"
+    args = {"CommandLine": "git push origin feat/x", "Cwd": str(git_workspace)}
+    for _ in range(3):
+        out = answer(rules, _payload_with_session("run_command", args, [git_workspace], conv))
+        assert out["decision"] == "force_ask"
+        assert "to stop asking:" not in out["reason"]
+
+
+def test_runCommand_ownerWrittenCommitAsk_neverOffersAllowLine(rules, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    owner_file = tmp_path / "home" / ".config" / "cobot" / "cobot.rules"
+    owner_file.parent.mkdir(parents=True, exist_ok=True)
+    owner_file.write_text("ask Bash(git commit*)\n")
+    monkeypatch.setenv("COBOT_RULES_OWNER", str(owner_file))
+    conv = "21234567-89ab-cdef-0123-456789abcdef"
+    args = {"CommandLine": "git commit -m 'feat: step'", "Cwd": str(workspace)}
+    for _ in range(3):
+        out = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+        assert "to stop asking:" not in out["reason"]
+
+
+@pytest.mark.parametrize("tool", ["list_resources", "read_resource"])
+def test_mcpResourceTools_governedByServerRules(rules, workspace, tool):
+    assert tool in agy_module().AGY_TOOLS
+    assert decide(rules, tool, {"ServerName": "dak_bigquery"}, [workspace]) == "allow"
+    assert decide(rules, tool, {}, [workspace]) == "force_ask"
+    (workspace / ".agent" / "cobot.rules").write_text("never mcp__secret_srv__*\nask mcp__gated_srv__*\n")
+    assert decide(rules, tool, {"ServerName": "secret_srv"}, [workspace]) == "deny"
+    assert decide(rules, tool, {"ServerName": "gated_srv"}, [workspace]) == "force_ask"

@@ -2161,7 +2161,8 @@ def test_credentialPrinterAsk_ownerAllowLiftsOneForm(rules, layers):
 
 
 def test_defaultRows_noteHoldsNoParenthesis(rules):
-    text = (PLUGIN / "rules" / "default.rules").read_text(encoding="utf-8")
+    assert rules.fixed_layer_paths()["default"] == PLUGIN / "policy" / "default.rules"
+    text = (PLUGIN / "policy" / "default.rules").read_text(encoding="utf-8")
     rows = [line for line in text.splitlines() if re.match(r"^(never|ask|allow) ", line)]
     notes = [line.split(" # ", 1)[1] for line in rows if " # " in line]
     assert notes and not [note for note in notes if ")" in note or "(" in note]
@@ -5669,3 +5670,40 @@ def test_gate_otherAgents_getNoConsultantRow(rules, agent):
         plain, _ = rules.judge_bash(command, loaded, None)
         assert scoped.decision == plain.decision, (agent, command)
         assert "@consultant" not in scoped.reason(), (agent, command)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "~/.config/cobot/cobot.rules",
+        "~/.config/cobot/identities",
+        "~/.config/cobot/models.json",
+        "~/.config/cobot.rules",
+        "~/.claude/cobot/identities",
+        "~/.claude/cobot/trusted",
+        "~/.claude/cobot.rules",
+    ],
+)
+def test_gate_ownerCobotConfigFiles_deniedForEditWriteAndProtectedInBash(rules, path):
+    loaded, _, _ = rules.load_rules(None)
+    expanded = os.path.expanduser(path)
+    assert rules.judge_file("Edit", expanded, None, loaded, None).decision == "deny"
+    assert rules.judge_file("Write", expanded, None, loaded, None).decision == "deny"
+    assert decide(rules, f"rm {path}")[0].decision in ("ask", "deny")
+
+
+def test_sync_runtimeAgy_rendersAgyPermissionsWithoutWriting(rules, capsys, tmp_path, layers):
+    owner, _ = layers
+    owner.write_text("allow Bash(pytest*)\nnever mcp__vault__*\nnever mcp__x__get_secret\n")
+    settings = tmp_path / "settings.json"
+    code, out = cli(rules, ["sync", "--runtime", "agy", "--settings", str(settings)], capsys)
+    assert code == 0
+    assert not settings.exists()
+    fragment = json.loads(out.out.split("# diff")[0].replace("# fragment", ""))
+    perms = fragment["permissions"]
+    assert "command(pytest)" in perms["allow"]
+    assert "command(git push --force)" in perms["deny"]
+    assert {"mcp(vault/*)", "mcp(x/get_secret)"} <= set(perms["deny"])
+    assert any(entry.startswith("write_file(") for entry in perms["deny"])
+    assert "command(git commit)" in perms["ask"]
+    assert cli(rules, ["sync", "--runtime", "bogus"], capsys)[0] == 2

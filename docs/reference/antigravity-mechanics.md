@@ -1,4 +1,4 @@
-# Antigravity CLI mechanics that shape cobot (verified 2026-11-15, agy 1.5.9)
+# Antigravity CLI mechanics that shape cobot (verified 2026-11-29, agy 1.5.20)
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
@@ -15,12 +15,28 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
 ## Plugin layout
 
 - Manifest: `.antigravity-plugin/plugin.json` wins over `plugin.json` and `.claude-plugin/`
-  (probe). cobot keeps both manifests with the same name, version, description, license and
-  repository; `check-plugin` and `release.yml` hold them equal.
-- Agents: `agents/<n>.md`; `tools` must be a YAML list (a string skips the agent); `model` is
-  `inherit`, `flash_lite`, `flash` or `pro`, and a model name or `sonnet` skips the agent;
-  `effort` is ignored; an unknown tool name passes validate silently (probe). Also
-  `mainAgent`, `commandExecutionPolicy` (`off`, `auto`, `eager`, `sandbox`).
+  (probe). cobot keeps both canonical manifests equal (`check-plugin`, `release.yml`) and stages
+  pure host bundles with `scripts/package-plugin.py` (`--host agy|claude`) so each install holds
+  only its host's manifest, agents, and hook file (`agy plugin validate --strict` exits 0 with
+  0 warnings).
+- Rules: any file under `rules/` is ingested into the session prompt (`agy plugin list --json`
+  reports `rules: N`), so gate policy files must not live under `rules/` (cobot uses
+  `policy/default.rules`). Directory-based workspace rules load `AGENTS.md` and `GEMINI.md` only
+  (never `ANTIGRAVITY.md`; docs `rules.md`).
+- Agents: `agents/<n>.md` (synced from `agent-defs/<n>.md`); `tools` must be a YAML list (a string
+  skips the agent); `model` is strictly the tier enum `inherit`, `flash_lite`, `flash` or `pro`
+  (probe 1.5.14: concrete IDs such as `gemini-4-neon-high` or `gemini-4-carbon-high` fail
+  `Invalid model tier` and skip the agent); `effort` / `thinking_level` are unsupported; an unknown
+  tool name passes validate silently (probe). On `1.5.20` (live, Vertex `locations/eu`), `model:
+  pro` resolved to `gemini-3.1-pro-preview` and returned `404 NOT_FOUND` even when
+  `invoke_subagent(Model="inherit")` was passed (`inherit` does not override a static `model: pro`
+  in `agents/*.md`); cobot therefore defaults heavy agents to `inherit` and light agents to `flash`,
+  leaving `pro` strictly opt-in via `models.json` / `COBOT_AGENT_MODELS`. Also `mainAgent`, `commandExecutionPolicy` (`off`,
+  `auto`, `eager`, `sandbox`). Concrete Gemini 4 model IDs (`gemini-4-neon-{low,medium,high,xhigh}`,
+  `gemini-4-carbon-{low,medium,high}`, `gemini-4-hydrogen-{low,medium,high}`,
+  `gemini-4-argon-{low,medium,high}`, `gemini-3.8-flash-*`, `gemini-pro-orchestrator`) apply to
+  `/model` / `--model`, `Orchestrator`, and `swarm(action="add", model=...)` (since `1.5.13`,
+  swarms only start on explicit `/swarm`).
 - Skills: the Claude Code format; Claude-only keys pass; each skill is also a `/name` command;
   a body over 24 000 bytes is a problem (probe; EGM). Skill text is not expanded:
   `${CLAUDE_PLUGIN_ROOT}` stays literal.
@@ -29,16 +45,21 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `hooks.json`, through `sh -c`, with `PLUGIN_ROOT` and `PLUGIN_DATA` in the environment, not
   substituted into `command` (docs). Default timeout 30 s.
 - Discovery: `.agents/`, `.agent/` (legacy, one level deep), `_agents`, `_agent` are
-  customization roots: hooks, plugins and skills found there load (docs; spec pass 3).
+  customization roots: hooks, plugins and skills found there load (docs; spec pass 3). Since
+  `1.5.16`, user-global skills in `~/.agents/skills` also load automatically (`~/.gemini` wins on
+  collision; changelog), so cobot seals `~/.agents/skills/*` with `never` rules.
 
 ## Hooks
 
 - Events: `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`,
-  `Stop`; no `SubagentStop` (docs). `PreToolUse` and `PostToolUse` are grouped with a
-  `matcher` regex; the others are flat lists of handlers, their matcher ignored (docs).
-- Common stdin: `conversationId`, `workspacePaths`, `transcriptPath`, `artifactDirectoryPath`,
-  `modelName`, `lastUserInput`, `hookEventName`, `cwd` (the agent's working directory, 1.5.4+);
-  no agent identity (docs, live).
+  `Stop`; no `SubagentStop`, no `SubagentHandback` (docs). `PostToolUse` receives `toolCall`,
+  `stepIdx`, and `error` only (no tool output text) and returns `{}` — so builder report proof and
+  `Noticed:` parking via `cobot-memory noticed add` remain orchestrator-driven under `agy`.
+  `PreToolUse` and `PostToolUse` are grouped with a `matcher` regex; the others are flat lists
+  of handlers, their matcher ignored (docs).
+- Common stdin: `conversationId` (UUID session identifier used by repeated-ask offers),
+  `workspacePaths`, `transcriptPath`, `artifactDirectoryPath`, `modelName`, `lastUserInput`,
+  `hookEventName`, `cwd` (the agent's working directory, 1.5.4+); no agent identity (docs, live).
 - `PreToolUse` stdin adds `toolCall {id, name, args}`; the answer is `decision`: `allow` defers
   to the next hook or the default policy, `auto_approve` widens, `ask` respects a cached grant,
   `force_ask` does not, `deny` blocks (live; the built-in docs abridge `allow`).
@@ -49,8 +70,17 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   like the plugin's with `"enabled": false` switches the plugin's group off (smoke `h2`).
   Workspace hooks ran before the plugin's (`h1`). cobot's answer: `install.sh --agy` names the
   group `cobot-<random>` per install, and the brief warns on workspace hooks and plugins.
-  A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`); the order in
+  A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`) nor cobot's
+  `force_ask` (`probe-agy-grants.sh` `b1`, 1.5.19 & 1.5.20: denied in print mode); the order in
   which agy runs workspace and plugin hooks varied between runs (`h1`).
+- `PostToolUse` fires for workspace hooks on executed tool calls (11 stdin keys confirmed on 1.5.19
+  & 1.5.20: `artifactDirectoryPath`, `conversationId`, `cwd`, `error`, `hookEventName`,
+  `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`). On
+  1.5.20 it also fired after a failed `run_command` (`ls /nonexistent-probe-path`, exit 1) with
+  `"error": ""` and no exit code (`probe a2`), whereas calls denied by print mode (`a1`, `a3`,
+  `b1`, `c1`, `c2`) produced no `PostToolUse` entry.
+- `PreToolUse` `force_ask` held inside a running `builder` subagent (`probe-agy-grants.sh`
+  `c2-default`, 1.5.20: `git push` denied in print mode, remote unchanged).
 - Print mode (`agy -p`) denies an ask it cannot prompt for ("headless mode cannot prompt"), so
   a `force_ask` is a deny there (smoke `w1`, `b1`).
 - `run_command` saw the checkout's `.git` read-only (a `git push` could not update its
@@ -68,17 +98,26 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
 - Files, two families by model: `view_file` (`AbsolutePath`), `write_to_file`,
   `replace_file_content`, `multi_replace_file_content` (`TargetFile`); `read_file`,
   `write_file`, `edit_file` (`Path`) (live; report; validate's matcher hints name both).
+  **Subagent alias conflict (probe 1.5.19):** declaring both families in an `agents/*.md` `tools:`
+  list passes `agy plugin validate --strict` silently but crashes subagent executor startup
+  (`tool name conflict: multiple tools resolved with name "read_file"`). cobot's `agents/*.md`
+  therefore emits only canonical `read_file` / `edit_file` / `write_file` (enforced by
+  `check-plugin.py`), while the gate still recognizes both families. Confirmed fixed on 1.5.20
+  (`probe-agy-grants.sh` `c1-default`/`c2-default`: `builder` started cleanly and reached
+  `run_command`).
 - Reads: `list_dir`, `find_by_name`, `grep_search` (left the default baseline in 1.5.9,
   available when listed: changelog), `read_url_content`, `search_web`, `view_code_item`.
 - Orchestration: `invoke_subagent` (`Workspace` = `inherit`, `branch` or `share`, flat or in a
   `Subagents` array), `manage_subagents`, `define_subagent`, `run_workflow` (`Script` or
-  `ScriptPath`, Python; new in 1.5.9), `schedule` (`TimerCondition` runs a command),
-  `ask_question`, `send_message`, `list_permissions`, `ask_permission`, `finish`,
-  `skill_search` (live; docs; changelog).
-- MCP: lazy `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`) or eager
-  `mcp_<server>_<tool>`; a plugin's servers are named `<plugin>_<server>` (changelog 1.2.2).
+  `ScriptPath`, Python; 1.5.9+), `schedule` (`TimerCondition` runs a command), `swarm` (`status`,
+  `models`, `add`, `model`, `kill`, `title`), `post_message`, `read_board`, `swarm_wait`,
+  `update_steps` (`1.5.16+` live checklist), `ask_question`, `send_message`, `list_permissions`,
+  `ask_permission`, `finish`, `skill_search` (live 1.5.19; docs; changelog).
+- MCP: lazy `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`), resource tools
+  `list_resources` / `read_resource` (`ServerName`), or eager `mcp_<server>_<tool>`; a plugin's
+  servers are named `<plugin>_<server>` (changelog 1.2.2; observed live on `dak_bigquery`).
   Configuration: `~/.gemini/config/mcp_config.json` and each installed plugin's
-  `~/.gemini/config/plugins/<p>/mcp_config.json` or `mcp.json`. *smoke*: the name form seen.
+  `~/.gemini/config/plugins/<p>/mcp_config.json` or `mcp.json`.
 - The cobot tables: `plugins/cobot/bin/_cobot_agy.py`.
 
 ## Install and settings
@@ -87,6 +126,13 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   installed copy in place and restores it on failure (changelog 1.4.8, 1.5.6); `agy plugins`
   is an alias of `agy plugin`; `link <mp> <target>` links a marketplace (`agy plugin --help`).
 - Settings: `~/.gemini/antigravity-cli/settings.json` `permissions.{allow,ask,deny}` with
-  `command(prefix)`, `command(regex:…)`, `mcp(srv/tool)`; deny > ask > allow (live). cobot
-  writes none of it.
+  `command(prefix)`, `command(regex:…)`, `write_file(path)`, `mcp(srv/tool)`; deny > ask > allow
+  (live docs). `command(prefix)` matches on word boundaries (`command(ls /nonexistent-probe-path)`
+  matched on 1.5.20, while `command(echo probe-)` did not match `echo probe-success`). cobot writes
+  none of it (`cobot-rules sync --runtime agy` renders a diff only).
+- Execution modes: `auto`, `accept-edits`, `plan`, and `default` respect `PreToolUse` `deny`,
+  `force_ask` (prompts every call), and `ask` (honors session *Always Allow* cache).
+- Terminal sandbox (`1.5.10+`, changelog): sandboxed commands are blocked from reading `~/.config`
+  (`$XDG_CONFIG_HOME`) and `~/.git-credentials` by default. cobot's hooks run as host processes
+  outside the sandbox and keep reading `~/.config/cobot/` normally.
 - Command sidecars and access grants live under `~/.gemini/jetski/` (report; spec pass 3).

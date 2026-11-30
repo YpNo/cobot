@@ -16,12 +16,14 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-# Claude Code tool -> agy tools. Skill and Agent have no agy tool: an agy agent reads a skill
-# file with view_file, and only the orchestrator delegates.
+# Claude Code tool -> canonical agy tools for agents/*.md. Listing aliased file-tool families
+# together (e.g. view_file + read_file) crashes agy 1.5.19 subagent executor construction
+# ("tool name conflict: multiple tools resolved with name \"read_file\""). The gate below
+# still recognizes both families in READ_TOOLS / FILE_TOOLS / WRITE_TOOLS.
 CLAUDE_TO_AGY: dict[str, tuple[str, ...]] = {
-    "Read": ("view_file", "read_file"),
-    "Edit": ("replace_file_content", "multi_replace_file_content", "edit_file"),
-    "Write": ("write_to_file", "write_file"),
+    "Read": ("read_file",),
+    "Edit": ("edit_file",),
+    "Write": ("write_file",),
     "Bash": ("run_command", "manage_task"),  # manage_task polls an async command
     "Grep": ("grep_search",),
     "Glob": ("find_by_name", "list_dir"),
@@ -30,23 +32,70 @@ CLAUDE_TO_AGY: dict[str, tuple[str, ...]] = {
     "Skill": (),
     "Agent": (),
 }
+# Mutually exclusive file-tool aliases in agents/*.md (check-plugin enforces at most one per group).
+TOOL_ALIAS_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"read_file", "view_file"}),
+    frozenset({"edit_file", "replace_file_content", "multi_replace_file_content"}),
+    frozenset({"write_file", "write_to_file"}),
+)
 COMMAND_TOOLS = frozenset(CLAUDE_TO_AGY["Bash"])
 
 READ_TOOLS = frozenset(
     {"view_file", "read_file", "list_dir", "find_by_name", "grep_search", "read_url_content", "search_web"}
     | {"view_code_item"}
 )
-FILE_TOOLS = frozenset(CLAUDE_TO_AGY["Edit"] + CLAUDE_TO_AGY["Write"])
+TARGET_FILE_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
+FILE_TOOLS = TARGET_FILE_TOOLS | frozenset({"edit_file", "write_file"})
+WRITE_TOOLS = frozenset({"write_to_file", "write_file"})
 ORCHESTRATION_TOOLS = frozenset(
     {"ask_question", "send_message", "list_permissions", "ask_permission", "finish", "skill_search"}
     | {"schedule", "manage_task", "manage_subagents", "invoke_subagent", "define_subagent", "run_workflow"}
+    | {"swarm", "post_message", "read_board", "swarm_wait", "update_steps"}
 )
-AGY_TOOLS = READ_TOOLS | FILE_TOOLS | ORCHESTRATION_TOOLS | {"run_command", "call_mcp_tool"}
+MCP_RESOURCE_TOOLS = frozenset({"list_resources", "read_resource"})
+AGY_TOOLS = (
+    READ_TOOLS | FILE_TOOLS | ORCHESTRATION_TOOLS | MCP_RESOURCE_TOOLS | {"run_command", "call_mcp_tool"}
+)
 
-# Claude model -> agy tier. agy accepts only tiers (a model name skips the agent) and ignores
-# effort, so an agent that relies on effort gets a stronger tier by name.
-CLAUDE_TO_TIER: dict[str, str] = {"sonnet": "flash", "inherit": "inherit"}
-TIER_BY_AGENT: dict[str, str] = {"learner": "pro"}  # effort: high under Claude Code
+# Account-safe task-matched tiers under Antigravity (pro is strictly opt-in):
+# - inherit (caller's active session model/plan): adversarial design, security audit, primary
+#   research, and language builders — avoids 404s when a region/plan lacks the pro preview model
+# - flash: parallel domain checklist audits, read-only probes, and lightweight generic tasks
+# Owners with Pro/Vertex access opt in to `pro` explicitly via models.json, --models, or
+# COBOT_AGENT_MODELS.
+CLAUDE_TO_TIER: dict[str, str] = {
+    "sonnet": "flash",
+    "inherit": "inherit",
+    "opus": "inherit",
+    "haiku": "flash",
+}
+DEFAULT_AGENT_TIERS: dict[str, str] = {
+    "auditor": "inherit",
+    "builder": "flash",
+    "challenger": "inherit",
+    "consultant": "flash",
+    "go-builder": "inherit",
+    "investigator": "flash",
+    "learner": "inherit",
+    "python-builder": "inherit",
+    "rust-builder": "inherit",
+    "terraform-builder": "inherit",
+    "typescript-builder": "inherit",
+}
+TIER_BY_AGENT: dict[str, str] = DEFAULT_AGENT_TIERS
+SWARM_GEMINI4_MODELS: dict[str, str] = {
+    "auditor": "gemini-4-carbon-high",
+    "builder": "gemini-4-hydrogen-medium",
+    "challenger": "gemini-4-carbon-high",
+    "consultant": "gemini-4-hydrogen-medium",
+    "go-builder": "gemini-4-neon-high",
+    "investigator": "gemini-4-hydrogen-medium",
+    "learner": "gemini-4-argon-high",
+    "python-builder": "gemini-4-neon-high",
+    "rust-builder": "gemini-4-neon-high",
+    "terraform-builder": "gemini-4-neon-high",
+    "typescript-builder": "gemini-4-neon-high",
+}
 AGENT_TIERS = frozenset({"inherit", "flash", "pro"})  # flash_lite exists; cobot uses none of it
 
 AGENT_FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n", re.S)
@@ -101,12 +150,11 @@ def root_aliases(path: str, workspaces: list[str]) -> list[str]:
 # ---------------------------------------------------------------- one tool call -> what the gate judges
 
 NO_OPINION, ASK, DENY = "no opinion", "ask", "deny"
-TARGET_FILE_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
-WRITE_TOOLS = frozenset(CLAUDE_TO_AGY["Write"])
 NO_OPINION_TOOLS = READ_TOOLS | {"ask_question", "send_message", "list_permissions", "ask_permission"}
-NO_OPINION_TOOLS |= {"finish", "skill_search"}
+NO_OPINION_TOOLS |= {"finish", "skill_search", "post_message", "read_board", "swarm_wait", "update_steps"}
 TASK_ACTIONS = frozenset({"list", "status", "kill"})  # manage_task without input to a running task
 SUBAGENT_ACTIONS = frozenset({"list", "kill", "kill_all"})
+SWARM_SAFE_ACTIONS = frozenset({"status", "models", "title", "kill"})
 WORKSPACE_MODES = frozenset({"inherit", "branch", "share"})
 NEW_WORKSPACE_MODES = frozenset({"branch", "share"})  # a new checkout reads the committed rules
 MCP_EAGER_PREFIX = "mcp_"
@@ -168,6 +216,9 @@ def file_plan(name: str, args: dict) -> Plan:
 def mcp_names(name: str, args: dict, servers: frozenset[str]) -> list[str] | None:
     """The Claude Code names (``mcp__<server>__<tool>``) an agy MCP call may stand for. An eager
     ``mcp_<server>_<tool>`` splits at a known server, else at every ``_``; None when unknown."""
+    if name in MCP_RESOURCE_TOOLS:
+        server = args.get("ServerName")
+        return [f"mcp__{server}__{name}"] if isinstance(server, str) and server else None
     if name == "call_mcp_tool":
         server, tool = args.get("ServerName"), args.get("ToolName")
         ok = isinstance(server, str) and isinstance(tool, str) and server and tool
@@ -179,6 +230,28 @@ def mcp_names(name: str, args: dict, servers: frozenset[str]) -> list[str] | Non
         return [f"mcp__{server}__{rest[len(server) + 1 :]}"]
     cuts = [i for i, char in enumerate(rest) if char == "_" and 0 < i < len(rest) - 1]
     return [f"mcp__{rest[:i]}__{rest[i + 1 :]}" for i in cuts] or None
+
+
+def swarm_plan(args: dict) -> Plan:
+    """Native agy swarm control: board/status/kill pass; model switches and adds force_ask."""
+    action = args.get("action")
+    if action in SWARM_SAFE_ACTIONS:
+        return Plan(decision=NO_OPINION, note=f"swarm {action}")
+    if action == "model":
+        target = str(args.get("name") or "self")[:40]
+        model = str(args.get("model") or "?")[:40]
+        return asks(f"swarm model: switch {target} to {model}")
+    if action == "add":
+        ws = args.get("workspace") or "inherit"
+        if ws not in WORKSPACE_MODES:
+            return asks(f"swarm add: workspace {str(ws)[:60]!r} is not a known mode")
+        worker = str(args.get("name") or "<unnamed>")[:40]
+        model = str(args.get("model") or "inherit")[:40]
+        note = f"swarm add {worker} (model={model}, workspace={ws})"
+        if ws in NEW_WORKSPACE_MODES:
+            return Plan(note=note, at_least_ask=True, needs_committed_rules=True)
+        return asks(note)
+    return asks(f"swarm {action!r}")
 
 
 def subagent_plan(args: dict) -> Plan:
@@ -244,11 +317,13 @@ def translate(name: str, args: dict, servers: frozenset[str]) -> Plan:
         )
     if name == "invoke_subagent":
         return subagent_plan(args)
+    if name == "swarm":
+        return swarm_plan(args)
     if name == "run_workflow":
         return workflow_plan(args)
     if name == "define_subagent":
         return Plan(decision=DENY, note="define_subagent: a child that may run without cobot")
-    if name == "call_mcp_tool" or name.startswith(MCP_EAGER_PREFIX):
+    if name in MCP_RESOURCE_TOOLS or name == "call_mcp_tool" or name.startswith(MCP_EAGER_PREFIX):
         names = mcp_names(name, args, servers)
         return Plan(calls=tuple((n, {}) for n in names)) if names else asks(f"{name}: unknown MCP call")
     return asks(f"{name[:60]}: a tool cobot does not know")

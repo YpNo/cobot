@@ -325,7 +325,10 @@ def test_agy_section_coversUnprefixedNamesPlanModeModelsAndSwarm(session):
 
 
 def test_session_reportsActiveModelOverridesInBothRuntimes(session, project, tmp_path, monkeypatch):
-    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    # the owner folder is read at ~/.config/cobot only when nothing else places it: a CI runner
+    # sets XDG_CONFIG_HOME to its own home
+    for name in ("CLAUDE_CONFIG_DIR", "COBOT_CONFIG_DIR", "XDG_CONFIG_HOME", "COBOT_AGENT_MODELS"):
+        monkeypatch.delenv(name, raising=False)
     cfg = tmp_path / "home" / ".config" / "cobot"
     cfg.mkdir(parents=True)
     (cfg / "models.json").write_text(

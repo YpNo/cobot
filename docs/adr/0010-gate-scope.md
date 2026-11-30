@@ -1,6 +1,6 @@
 # ADR-0010 — The gate's scope is frozen: plain commands, not evasions
 
-Status: proposed · Date: 2026-11-29 · Amends: ADR-0001 decision 6 (its cost line becomes a
+Status: accepted · Date: 2026-11-29 · Amends: ADR-0001 decision 6 (its cost line becomes a
 boundary) · Relates to: decision 40, `docs/architecture.md` § Security model
 
 ## Context

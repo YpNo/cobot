@@ -31,8 +31,9 @@ All notable changes to this project are documented here. The format follows
     `.agent/models.json` counts there too,
     concrete Gemini 4 `/swarm` role mapping (`Neon` for language builders, `Carbon` advisor for
     `challenger`/`auditor`, `Hydrogen` medium for `consultant`/`investigator`/`builder`, `Argon`
-    for `learner`), a proportional Advisor gate (`challenger` consulted after hitting the exact
-    same error twice in `build`), and a session line saying which overrides hold: under
+    for `learner`), an Antigravity-only proportional Advisor gate (`cobot-session` brief + short
+    advisor mode in `challenger.md`; Claude Code `build` step 4 and `protocol.md` unchanged), and a
+    session line saying which overrides hold: under
     Antigravity, the ones the installed agents carry and the ones waiting for a reinstall.
   - The `never` rows on cobot's owner folder follow it wherever `COBOT_CONFIG_DIR`, a moved
     `XDG_CONFIG_HOME` or `COBOT_RULES_OWNER` places it; a command naming the folder, a file in it

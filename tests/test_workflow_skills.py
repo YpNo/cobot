@@ -79,10 +79,13 @@ def test_build_neverTicksAnUnprovenReport():
     assert "`UNPROVEN:`" in build and "never ticked" in build and "ask the owner" in build
 
 
-def test_build_consultsChallengerAfterSameErrorTwice():
+def test_build_step4_keepsClaudeOriginalText_andChallengerHasAdvisorMode():
     build = text("build")
-    assert "exact same error twice" in build
-    assert "cobot:challenger" in build and "advisor" in build
+    assert "decide yourself whether to fix inline" in build and "Never let a builder loop." in build
+    assert "cobot:challenger" not in build
+    for folder in ("agent-defs", "claude-agents", "agents"):
+        challenger = (PLUGIN / folder / "challenger.md").read_text(encoding="utf-8")
+        assert "Advisor mode" in challenger and "under 200 words" in challenger, folder
 
 
 def test_skills_neverTellTheLeadToPassAnAgyModel():

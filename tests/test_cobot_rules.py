@@ -5705,5 +5705,6 @@ def test_sync_runtimeAgy_rendersAgyPermissionsWithoutWriting(rules, capsys, tmp_
     assert "command(git push --force)" in perms["deny"]
     assert {"mcp(vault/*)", "mcp(x/get_secret)"} <= set(perms["deny"])
     assert any(entry.startswith("write_file(") for entry in perms["deny"])
-    assert "command(git commit)" in perms["ask"]
+    assert "command(git rebase)" in perms["ask"]
+    assert "command(git commit)" not in perms["ask"]
     assert cli(rules, ["sync", "--runtime", "bogus"], capsys)[0] == 2

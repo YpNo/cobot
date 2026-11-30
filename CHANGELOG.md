@@ -41,15 +41,19 @@ All notable changes to this project are documented here. The format follows
     `COBOT_CONFIG_DIR=…` or `COBOT_RULES_OWNER=…` in front of a command asks.
   - `cobot-agy.zip` keeps the hook group name `cobot`: install with `./install.sh --agy`, which
     names the group at random; a session on a zip install warns about it.
-  - Split Antigravity gate asks into session-cacheable `ask` for local repeatable dev commands
-    (`git commit/rebase/init`, `docker/podman run`, dependency adds, `make`, `just`, `uvx`, `npx`,
-    `npm run`) vs `force_ask` for outward/destructive/privilege/prompt-only/`swarm add`/`swarm
-    model` calls, wired repeated-ask allow suggestions (`with_offer` via `conversationId`) into
-    `gate_agy`, extended `cobot-memory` `config_prefix()` to propagate `COBOT_CONFIG_DIR` in
-    `trust not recorded:`, added `cobot-rules sync --runtime agy`, added `1.5.11` native `swarm`
-    and `list_resources`/`read_resource` governance plus `1.5.16–1.5.19` `update_steps` support
-    in `_cobot_agy.py`, sealed `~/.agents/skills/*` and aligned `agy *plugin*` rules with F-58
-    (`--all`, `-a`, `remove`, case-insensitive cobot matching) in `default.rules`.
+  - Split Antigravity gate asks into session-cacheable `ask` for repository-local tasks and
+    `git rebase/init` (`make`, `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
+    `cargo xtask`, `uv run`, `git rebase/init`) vs `force_ask` for `git commit` (builders never
+    commit, and live `agy 1.5.20` testing proved subagents inherit the conversation's *Always
+    Allow* prefix cache), external-code runners (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`),
+    package additions, `docker|podman run`, and outward/destructive/privilege/prompt-only/`swarm
+    add`/`swarm model` calls, wired repeated-ask allow suggestions (`with_offer` via
+    `conversationId`) into `gate_agy`, extended `cobot-memory` `config_prefix()` to propagate
+    `COBOT_CONFIG_DIR` in `trust not recorded:`, added `cobot-rules sync --runtime agy`, added
+    `1.5.11` native `swarm` and `list_resources`/`read_resource` governance plus `1.5.16–1.5.19`
+    `update_steps` support in `_cobot_agy.py`, sealed `~/.agents/skills/*` and aligned
+    `agy *plugin*` rules with F-58 (`--all`, `-a`, `remove`, case-insensitive cobot matching) in
+    `default.rules`.
 - `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
   project, so a change that adds or removes an ask has to say so.
 - **`expert-iot-protocols` (decision 42).** Zigbee (ZHA, Zigbee2MQTT), Z-Wave (Z-Wave JS),

@@ -1,4 +1,4 @@
-# Antigravity CLI mechanics that shape cobot (verified 2026-11-29, agy 1.5.20)
+# Antigravity CLI mechanics that shape cobot (verified 2026-11-30, agy 1.5.20)
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
@@ -62,7 +62,10 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `hookEventName`, `cwd` (the agent's working directory, 1.5.4+); no agent identity (docs, live).
 - `PreToolUse` stdin adds `toolCall {id, name, args}`; the answer is `decision`: `allow` defers
   to the next hook or the default policy, `auto_approve` widens, `ask` respects a cached grant,
-  `force_ask` does not, `deny` blocks (live; the built-in docs abridge `allow`).
+  `force_ask` does not, `deny` blocks (live; the built-in docs abridge `allow`). On 1.5.20,
+  returning `{}` without a `"decision"` key from a `PreToolUse` hook denies the call
+  (`tool call denied by pre-tool hook`); a pass-through `PreToolUse` hook must print
+  `{"decision": "allow"}` (`probe-agy-grants.sh`, 2026-11-30).
 - A hook that exits non-zero: on 1.5.3 the call ran (spike, live docs); on 1.5.9 a workspace
   hook printing deny and exiting 1 blocked the call with "JSON hook … failed" (smoke `h1`).
   cobot's shim still prints a deny with exit 0 on every failure, which holds either way.
@@ -71,25 +74,35 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   Workspace hooks ran before the plugin's (`h1`). cobot's answer: `install.sh --agy` names the
   group `cobot-<random>` per install, and the brief warns on workspace hooks and plugins.
   A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`) nor cobot's
-  `force_ask` (`probe-agy-grants.sh` `b1`, 1.5.19 & 1.5.20: denied in print mode); the order in
-  which agy runs workspace and plugin hooks varied between runs (`h1`).
+  `force_ask` (`probe-agy-grants.sh` on 1.5.20, 2026-11-30: control `b0` proved workspace
+  `auto_approve` executed `echo probe-b0` in print mode with no `--settings` allow, and `b1`
+  denied `git push origin main` via `denied_actions` with remote unchanged); the order in which
+  agy runs workspace and plugin hooks varied between runs (`h1`).
 - `PostToolUse` fires for workspace hooks on executed tool calls (11 stdin keys confirmed on 1.5.19
   & 1.5.20: `artifactDirectoryPath`, `conversationId`, `cwd`, `error`, `hookEventName`,
   `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`). On
-  1.5.20 it also fired after a failed `run_command` (`ls /nonexistent-probe-path`, exit 1) with
-  `"error": ""` and no exit code (`probe a2`), whereas calls denied by print mode (`a1`, `a3`,
-  `b1`, `c1`, `c2`) produced no `PostToolUse` entry.
-- `PreToolUse` `force_ask` held inside a running `builder` subagent (`probe-agy-grants.sh`
-  `c2-default`, 1.5.20: `git push` denied in print mode, remote unchanged).
+  1.5.20 (`probe-agy-grants.sh`, 2026-11-30), it fired after exit 0 (`a1` `echo probe-success`,
+  `b0` `echo probe-b0`, `c1-default` `echo probe-child-default`) and after exit 1 (`a2`
+  `ls /nonexistent-probe-path`, with `"error": ""` and no exit code), whereas calls held by
+  cobot's `force_ask` and denied by print mode (`a3`, `b1`, `c2-default`) produced no
+  `PostToolUse` entry.
+- `PreToolUse` `force_ask` beat `--settings` `permissions.allow` (`command(git push origin main)`)
+  both in the main thread (`a3`, 1.5.20) and inside a running `builder` subagent (`c2-default`,
+  1.5.20, 2026-11-30): `PreToolUse` logged the child's own `conversationId` for `run_command`
+  `git push origin main`, `PostToolUse` did not fire, print mode reported `denied_actions`, and
+  the remote remained unchanged. `--mode auto` fell back to `default` as unavailable on the tested
+  account.
 - Print mode (`agy -p`) denies an ask it cannot prompt for ("headless mode cannot prompt"), so
   a `force_ask` is a deny there (smoke `w1`, `b1`).
 - `run_command` saw the checkout's `.git` read-only (a `git push` could not update its
   remote-tracking ref) (smoke `h2`).
 - `SessionStart` answers `{"injectSteps": [{"systemMessage": {"systemMessage": "…"}}]}`; no size
   limit is documented (docs, live). A user-message step would read as the owner's own words.
-- `PreToolUse` fires for an `invoke_subagent` child's calls (smoke `g2`). *smoke*: inside
-  `run_workflow` (`call_tool` runs pre-tool hooks and an unapproved ask is denied: docs); not
-  reached in print mode, which denies the asked `run_workflow` itself.
+- `PreToolUse` and `PostToolUse` fire for an `invoke_subagent` child's calls with the child's own
+  `conversationId` (smoke `g2` on 1.5.9; `probe-agy-grants.sh` `c1-default` and `c2-default` on
+  1.5.20, 2026-11-30). *smoke*: inside `run_workflow` (`call_tool` runs pre-tool hooks and an
+  unapproved ask is denied: docs); not reached in print mode, which denies the asked `run_workflow`
+  itself.
 
 ## Tools
 

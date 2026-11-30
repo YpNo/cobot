@@ -82,6 +82,9 @@ All notable changes to this project are documented here. The format follows
   `just --list`, `just --summary`, `task --list`, `task --list-all`, a bare `npm run`,
   `pnpm run` or `bun run`, and a shell's syntax check of one file (`bash -n deploy.sh`). Any
   other word beside them still asks, and so does `yarn run`, which prompts for a script.
+- `just --list` and `just --summary` stay silent when they name the file to read
+  (`--justfile x`, `--justfile=x`, `-f x`) or the order (`--unsorted`): they asked before,
+  although nothing runs.
 - A link-glob scan may take one second instead of a quarter: on a busy machine a small scan
   outlived 0.25 s, and a command such as `cat */README.md` asked for no reason.
 - **Commands that print a Thread or ESPHome key now ask.** `ot-ctl dataset active` (and `-x`,

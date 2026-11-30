@@ -147,7 +147,7 @@ cobot works without configuration. What you can set, all optional:
 | `.agent/cobot.rules` | the repository's rule layer, committed: `never` and `ask` only |
 | `~/.config/cobot/identities`, `~/.config/cobot/trusted` | the repositories you trust, by owner or by root commit; onboarding writes them (`~/.claude/cobot/` if already present) |
 | `~/.config/cobot/machine.md` | your answers about this machine: install route, helpers you declined |
-| `~/.config/cobot/models.json`, `.agent/models.json` | optional per-agent model overrides (e.g. switch `consultant` or `builder` to `pro`); `COBOT_AGENT_MODELS` overrides at runtime |
+| `~/.config/cobot/models.json`, `COBOT_AGENT_MODELS` | optional per-agent model overrides (e.g. switch `consultant` or `builder` to `pro`). Antigravity: written into the agents by `./install.sh --agy`, so reinstall to change them. Claude Code: the session brief asks the lead to pass each one on the Agent call, and a trusted `.agent/models.json` counts too |
 
 A rule is one line, for example `allow Bash(cargo test*)`, `ask Bash(git push*)` or
 `allow mcp__claude-in-chrome__*`. `COBOT_CONFIG_DIR` or `CLAUDE_CONFIG_DIR` moves the owner
@@ -223,8 +223,9 @@ The gate, the session brief, the skills and the eleven agents come along. What a
 - **Account-safe Gemini agent tiers + opt-in `pro` overrides.** Agents default to `inherit`
   (matching your active session model/plan, avoiding `pro` 404s on accounts or Vertex regions
   without access) for adversarial/security/language roles and `flash` for parallel `consultant`
-  checklists, `investigator` probes, and lightweight `builder` tasks. Opt in to `pro` explicitly
-  via `~/.config/cobot/models.json`, `.agent/models.json`, or `COBOT_AGENT_MODELS`.
+  checklists, `investigator` probes, and lightweight `builder` tasks. Opt in to `pro` in
+  `~/.config/cobot/models.json` or `COBOT_AGENT_MODELS`, then run `./install.sh --agy` again: the
+  tier is written into the installed agents, and the session brief names an override they lack.
 - **Every `agy` command asks**, because `agy plugin install` replaces plugins and a nested
   `agy -p` runs outside the gate. To quiet the read-only form, add
   `allow Bash(agy plugin validate*)` to `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`).
@@ -249,7 +250,9 @@ graded against expected behaviour) are in [docs/development.md](docs/development
 `ci.yml` runs every check on each pull request and each push to `main`, behind one required check,
 `ci-ok`; the evals run on manual dispatch. A `vX.Y.Z` tag runs `release.yml`, which attaches pure
 host bundles (`cobot-claude.zip` and `cobot-agy.zip`) and publishes the GitHub release from this
-changelog. `knowledge-refresh.yml` opens a weekly pull request that refreshes the stalest
+changelog. `cobot-agy.zip` keeps the hook group name `cobot`, which a repository's
+`.agents/hooks.json` can switch off: install with `./install.sh --agy` from a checkout, which
+names the group at random, and a session on a zip install warns about it. `knowledge-refresh.yml` opens a weekly pull request that refreshes the stalest
 knowledge. Details: [docs/development.md](docs/development.md#cicd).
 
 ## Security

@@ -28,9 +28,8 @@ then one journal line through `cobot-memory journal add`. Stop.
      task row, its acceptance, the files in scope, the verified commands, nothing more (not the
      whole spec). Every builder call sets `run_in_background: false` where the host offers it;
      where a call comes back "Async agent launched", wait for every hand-back: step 3 needs its
-     report (under Antigravity call `invoke_subagent` with unprefixed `TypeName`, passing
-     `Model="pro"` if escalated `[risk]` or overridden, wait for every hand-back, and never edit
-     repo files while in `plan` mode).
+     report (under Antigravity call `invoke_subagent` with unprefixed `TypeName`, wait for every
+     hand-back, and never edit repo files while in `plan` mode).
    - Tasks with disjoint file sets and no mutual deps may run as parallel lanes: at most three
      Agent calls in one message with `isolation: worktree` (`Workspace="share"` under Antigravity).
      You integrate; builders never merge.
@@ -51,7 +50,7 @@ then one journal line through `cobot-memory journal add`. Stop.
    layer allows it; never push from here.
 4. A builder (or the main thread) that hits the exact same error twice stops looping: consult
    `cobot:challenger` once as an advisor (`run_in_background: false` where the host offers it;
-   `invoke_subagent` `challenger` / `Model="pro"` under Antigravity; wait for every hand-back)
+   `invoke_subagent` `challenger` under Antigravity; wait for every hand-back)
    with the failing command and error, then decide whether to fix inline, split, or ask the owner.
 5. After a task group (a lane, or three tasks): one journal entry (`Changed / Why / Proof / Open /
    Next`) through `cobot-memory journal add`, committed with the task's code in one commit when

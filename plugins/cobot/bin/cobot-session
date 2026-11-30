@@ -35,6 +35,8 @@ LINES_RESERVE = 500 + MACHINE_LINE_CAP  # room kept for the machine, knowledge a
 DEADLINE = 25  # seconds shared by every tool call; the hook has 30
 RUNTIMES = ("claude", "agy")
 CLAUDE_MODELS = frozenset({"sonnet", "opus", "haiku", "inherit"})
+PER_CALL_MODELS = frozenset({"sonnet", "opus", "haiku"})  # what an Agent call takes as `model`
+AGY_INSTALL = "./install.sh --agy"
 AGY_SECTION_CAP = 1_850
 AGY_HEADING = "## cobot under Antigravity"
 # a hook or plugin in a customization root runs beside the gate and may answer before it
@@ -116,22 +118,75 @@ def error_line(error: Exception) -> str:
     return f"cobot session: brief unavailable ({type(error).__name__}: {error})"
 
 
-def model_overrides_line(runtime: str, cwd: str | None) -> str:
-    """Active per-agent model overrides (project < owner < COBOT_AGENT_MODELS), if any."""
-    allowed = agy.AGENT_TIERS if runtime == "agy" else CLAUDE_MODELS
+def shown(models: dict[str, str]) -> str:
+    return ", ".join(f"{agent}={model}" for agent, model in sorted(models.items()))
+
+
+def configured_overrides(runtime: str, cwd: str | None) -> dict[str, str]:
+    """The overrides set for this host (project < owner < COBOT_AGENT_MODELS). A trusted project's
+    ``.agent/models.json`` counts under Claude Code only: no install step reads it, and a model
+    passed per call is not proven under agy."""
     agent_dir: Path | None = None
     trusted = False
-    if cwd and os.path.isdir(cwd):
+    if runtime == "claude" and cwd and os.path.isdir(cwd):
         agent_dir = memory_dir(cwd)
         trusted = repo_trust(repo_root(cwd), agent_dir)[0]
+    allowed = agy.AGENT_TIERS if runtime == "agy" else CLAUDE_MODELS
+    return resolve_model_overrides(runtime, allowed, agent_dir=agent_dir, trusted=trusted)
+
+
+def claude_overrides_line(overrides: dict[str, str]) -> str:
+    """Under Claude Code the agent files keep their model: an override holds only where the lead
+    passes it on the Agent call, which takes a model name and no ``inherit``."""
+    passed = {agent: model for agent, model in overrides.items() if model in PER_CALL_MODELS}
+    left = {agent: model for agent, model in overrides.items() if agent not in passed}
+    every = " (`*` is every cobot agent)" if "*" in passed else ""
+    parts = []
+    if passed:
+        parts.append(
+            f"agent models (overrides): {shown(passed)}. Pass each as `model` on that agent's "
+            f"Agent call{every}; the agent files keep their own."
+        )
+    if left:
+        parts.append(f"agent models not applied here: {shown(left)} (`inherit` cannot be passed per call).")
+    return " ".join(parts)
+
+
+def installed_agy_tiers() -> dict[str, str]:
+    """Each installed agy agent's tier, from ``agents/<name>.md`` in the plugin folder."""
+    tiers = {}
+    for path in sorted((plugin_root() / "agents").glob("*.md")):
+        tier = agy.agent_fields(path.read_text(encoding="utf-8")).get("model")
+        if isinstance(tier, str):
+            tiers[path.stem] = tier
+    return tiers
+
+
+def agy_overrides_line(overrides: dict[str, str]) -> str:
+    """Under agy an override is written into the agents when the bundle is installed: say which
+    ones the installed agents carry, and which wait for the next install."""
+    installed = installed_agy_tiers()
+    wanted = {name: overrides.get(name, overrides.get("*")) for name in installed}
+    done = {name: tier for name, tier in wanted.items() if tier and tier == installed[name]}
+    missing = {name: tier for name, tier in wanted.items() if tier and tier != installed[name]}
+    parts = []
+    if done:
+        parts.append(f"agent models (overrides, installed): {shown(done)}")
+    if missing:
+        parts.append(
+            f"agent models not installed: {shown(missing)} "
+            f"(the installed agents keep their own until `{AGY_INSTALL}` runs again)"
+        )
+    return " · ".join(parts)
+
+
+def model_overrides_line(runtime: str, cwd: str | None) -> str:
+    """What the per-agent model overrides mean in this session, or empty when none is set."""
     try:
-        overrides = resolve_model_overrides(runtime, allowed, agent_dir=agent_dir, trusted=trusted)
+        overrides = configured_overrides(runtime, cwd)
+        return agy_overrides_line(overrides) if runtime == "agy" else claude_overrides_line(overrides)
     except (OSError, ValueError) as error:
         return f"agent models: invalid override ({error})"
-    if not overrides:
-        return ""
-    summary = ", ".join(f"{agent}={model}" for agent, model in sorted(overrides.items()))
-    return f"agent models (overrides): {summary}"
 
 
 def build_payload(stdin: str) -> str:
@@ -160,7 +215,7 @@ cobot-deps, cobot-env). Skills: `<plugin folder>/skills/<name>/SKILL.md` (`read_
 lanes → `Workspace="share"`, reviews → `challenger` + `auditor` on `git diff`.
 - Plan mode: do not edit repo files while in `plan` mode.
 - Models: `inherit` (design/audit/languages — uses your active model/plan), `flash` (`consultant`/`investigator`/`builder`); \
-opt in to `pro` explicitly via `models.json` or `COBOT_AGENT_MODELS`. `/swarm`: Neon (code), Carbon (advisor/audit), Hydrogen (read/checklists), Argon (research).
+opt in to `pro` in `models.json` or `COBOT_AGENT_MODELS`, then reinstall (`./install.sh --agy`). `/swarm`: Neon (code), Carbon (advisor/audit), Hydrogen (read/checklists), Argon (research).
 - Advisor gate: consult `challenger` (`inherit`/Carbon) only before freezing medium/large plans, after the \
 same error twice, or before closing small+ work (never on tiny).
 - Owner-only: onboard, rules, security-sweep; run security-sweep and learn via `invoke_subagent`.

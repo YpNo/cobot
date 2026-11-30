@@ -25,12 +25,21 @@ All notable changes to this project are documented here. The format follows
     `scripts/sync-agents.py` to `claude-agents/` and `agents/` with account-safe task-matched
     Gemini tiers (`inherit` for design/auditor/learner/language builders so they match the user's
     active model/plan, `flash` for `consultant`, `investigator`, and `builder`, with `pro`
-    strictly opt-in), multi-level per-agent overrides
-    (`.agent/models.json` < `~/.config/cobot/models.json` < `--models` < `COBOT_AGENT_MODELS`),
+    strictly opt-in), per-agent overrides (`~/.config/cobot/models.json` < `--models` <
+    `COBOT_AGENT_MODELS`) written into the agents by `install.sh --agy`; under Claude Code the
+    session brief asks the lead to pass each override on the Agent call, and a trusted
+    `.agent/models.json` counts there too,
     concrete Gemini 4 `/swarm` role mapping (`Neon` for language builders, `Carbon` advisor for
     `challenger`/`auditor`, `Hydrogen` medium for `consultant`/`investigator`/`builder`, `Argon`
     for `learner`), a proportional Advisor gate (`challenger` consulted after hitting the exact
-    same error twice in `build`), and active override reporting in `cobot-session`.
+    same error twice in `build`), and a session line saying which overrides hold: under
+    Antigravity, the ones the installed agents carry and the ones waiting for a reinstall.
+  - The `never` rows on cobot's owner folder follow it wherever `COBOT_CONFIG_DIR`, a moved
+    `XDG_CONFIG_HOME` or `COBOT_RULES_OWNER` places it; a command naming the folder, a file in it
+    or the owner rules by a full path is refused, the folder above them is judged as before, and
+    `COBOT_CONFIG_DIR=…` or `COBOT_RULES_OWNER=…` in front of a command asks.
+  - `cobot-agy.zip` keeps the hook group name `cobot`: install with `./install.sh --agy`, which
+    names the group at random; a session on a zip install warns about it.
   - Split Antigravity gate asks into session-cacheable `ask` for local repeatable dev commands
     (`git commit/rebase/init`, `docker/podman run`, dependency adds, `make`, `just`, `uvx`, `npx`,
     `npm run`) vs `force_ask` for outward/destructive/privilege/prompt-only/`swarm add`/`swarm

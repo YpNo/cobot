@@ -62,3 +62,23 @@ of ADR-0007 exposed four structural gaps:
 - `cobot-session` appends an Antigravity host adapter (`read_file`, unprefixed `/<skill>` and
   `TypeName`, `Workspace="share"`, `plan` mode respect, Gemini 4 model routing) and prints any
   active `models.json` / `COBOT_AGENT_MODELS` overrides in both runtimes.
+
+## Amendment 2026-11-30 (review before the merge)
+
+- **Overrides are install-time under Antigravity.** `install.sh --agy` writes the owner's
+  `models.json` and `COBOT_AGENT_MODELS` into the agents; a per-call `Model` is not proven
+  (`Model="inherit"` did not override `pro`), so no skill passes one, and the brief names an
+  override the installed agents lack. Under Claude Code the agent files keep their model and the
+  brief asks the lead to pass each override on the Agent call (requested, not enforced); a trusted
+  `.agent/models.json` counts there only.
+- **The owner folder is sealed where the environment places it.** The `never` rows on
+  `~/.config/cobot` and `~/.config/cobot.rules` are twinned under `COBOT_CONFIG_DIR`, a moved
+  `XDG_CONFIG_HOME` and `COBOT_RULES_OWNER`, and a full path on them in a command is refused. The
+  folder above them is not guarded for their sake (`~/.config` is every tool's, as HOME is to
+  `~/.claude`), the three variables are read with the gate's own value, and assigning
+  `COBOT_CONFIG_DIR` or `COBOT_RULES_OWNER` in front of a command asks.
+- **`cobot-agy.zip` is not the install route.** An archive cannot carry a per-install hook group
+  name; it keeps `cobot`, and the session warns on such an install.
+- **Agent texts keep `/cobot:<skill>`** on both hosts, as before: under Claude Code a bare
+  `/spec` or `/security-sweep` is the owner's legacy command, and the agy section of the brief
+  already says a skill is typed `/<name>` there.

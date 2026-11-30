@@ -214,14 +214,16 @@ The gate, the session brief, the skills and the eleven agents come along. What a
   whatever agy does with a failing hook. A machine without `sh` would still fail open.
 - **A repository's own agy hooks run beside the gate.** The brief warns when a workspace holds
   hooks or plugins: read them before you let the session run.
-- **The gate respects `agy` execution modes.** Commands that run the repository's own tasks or
-  local `git rebase`/`git init` (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
-  `cargo xtask`, `uv run`, `git rebase`, `git init`) emit `ask` (honoring *Always Allow* per
-  session; the third `git commit` or `git rebase` ask in a session also suggests the `allow` rule
-  for your owner rules file), while `git commit` (subagents inherit agy's conversation cache, so
-  `force_ask` keeps builders from committing), external-code runners (`npx`, `uvx`, `bunx`,
-  `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, outward, destructive,
-  credential, `swarm add`, and shell-wrapper calls emit `force_ask`, and `never` rows emit `deny`.
+- **The gate respects `agy` execution modes.** Commands that run the repository's own tasks
+  (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`, `cargo xtask`, `uv run`) emit
+  `ask` (honoring *Always Allow* per session), while `git commit`, `git rebase` and `git init`
+  (subagents inherit agy's conversation cache, and it is keyed by a prefix, so `force_ask` keeps
+  builders from committing and `git rebase --exec …` in front of you), external-code runners
+  (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`,
+  outward, destructive, credential, `swarm add`, and shell-wrapper calls emit `force_ask`, and
+  `never` rows emit `deny`. A runner asks with `force_ask` too when a variable set before it runs
+  other code (`GIT_EDITOR=…`, `PYTHONPATH=…`) or when a rule of yours asks about it. No allow line
+  is offered under `agy`: its payload names no agent, so an owner `allow` reaches every subagent.
   `/rules sync --runtime agy` renders `~/.gemini/antigravity-cli/settings.json` permissions
   without writing to it.
 - **Account-safe Gemini agent tiers + opt-in `pro` overrides.** Agents default to `inherit`

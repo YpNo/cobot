@@ -158,8 +158,9 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
     cached rule is still a prefix (`start with`), generalizes `binary subcommand` on commands such
     as `git commit`, and exposes choice 3 (`Persist to settings.json`), cobot keeps `ask` only for
     repository-local runners (`make`, `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
-    `cargo xtask`, `uv run`) and `git rebase|init`, moving external-code runners (`npx`, `uvx`,
+    `cargo xtask`, `uv run`), moving `git rebase|init`, external-code runners (`npx`, `uvx`,
     `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, and `docker|podman run` to `force_ask`.
+    The prefix `agy` would pick for `git rebase` was not measured.
   - *Subagent inheritance:* after choice 2 on `git commit --allow-empty -m a` in the main thread,
     a `self` subagent running `git commit --allow-empty -m c` in the same session ran **without
     prompting** (subagents inherit the conversation's *Always Allow* cache). `git commit*`

@@ -48,9 +48,9 @@ of ADR-0007 exposed four structural gaps:
    `build` step 4 and `protocol.md` keep their pre-0009 wording.
 4. **Mode-aware `ask` vs `force_ask`, `1.5.19` tools, and `v0.4.0` parity.** Under `agy`,
    `cobot-rules gate` emits `ask` (respecting *Always Allow* per session) only when every matching
-   ask in a command is `git rebase|init` or an opaque runner of the repository's own tasks (`make`,
-   `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`, `cargo xtask`, `uv run`), and
-   `force_ask` for `git commit` (subagents inherit agy's conversation cache), external-code runners
+   ask in a command is an opaque runner of the repository's own tasks (`make`, `gmake`, `just`,
+   `task`, `npm|pnpm|yarn|bun run`, `mise run`, `cargo xtask`, `uv run`), and `force_ask` for
+   `git commit|rebase|init` (subagents inherit agy's conversation cache), external-code runners
    (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, and
    all outward, destructive, prompt-only (`terraform apply/destroy`), credential, privilege, `swarm
    add/model`, and mixed calls. `cobot-rules grant` is denied under `agy` (ADR-0008).
@@ -93,7 +93,16 @@ of ADR-0007 exposed four structural gaps:
   auto-approved `-m b`), **is inherited by subagents** (a `self` subagent ran `git commit
   --allow-empty -m c` without prompting), and clears on a new session (choice 3 persists to
   `settings.json`). Because the cache key is wider than an exact command line and crosses into
-  subagents, `AGY_SESSION_ASK_PATTERNS`, `AGY_DEV_OPAQUE_HEADS`, and `AGY_DEV_OPAQUE_SUBCOMMANDS`
-  keep only repository-local runners and `git rebase|init` in `ask`; `git commit`, external-code
-  runners (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, and
-  `docker|podman run` emit `force_ask`.
+  subagents, `AGY_DEV_OPAQUE_HEADS` and `AGY_DEV_OPAQUE_SUBCOMMANDS` keep only repository-local
+  runners in `ask`; `git commit`, external-code runners (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`,
+  `bun x`), package additions, and `docker|podman run` emit `force_ask`.
+- **No rule's ask is session-cacheable, and no allow line is offered under `agy` (review,
+  2026-11-30).** `git rebase*` and `git init*` left the class, and `AGY_SESSION_ASK_PATTERNS` with
+  them: with a prefix key, `git rebase` remembered would cover `git rebase --exec 'git push
+  --force'` (a plain force push is `deny`) and `git init` would cover `git init --template=…`; an
+  owner or project `ask` on the same pattern was still answered `ask`. A runner's ask becomes
+  `force_ask` when a variable set before it runs other code (`GIT_EDITOR=/tmp/e.sh make lint`,
+  `PYTHONPATH=/tmp/x make lint`): that reason was hidden behind the runner's own ask. `gate_agy`
+  no longer calls `with_offer`: agy's payload names no agent, so the offered
+  `allow Bash(git commit*)` would have made a commit silent for every subagent, which is what
+  `force_ask` on `git commit` is there to prevent.

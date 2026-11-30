@@ -522,7 +522,7 @@ class Verdict:
     note: str = ""
     via: str = ""  # the runner invocation this verdict was resolved from, e.g. ``mise run deploy``
     also: tuple[str, ...] = ()  # the other distinct asks of the command, as ask_label names them
-    session_ask: bool | None = None  # agy: True when every ask in this verdict is local repeatable dev
+    session_ask: bool | None = None  # agy: True when each ask of the verdict is a repository task runner
 
     def own_reason(self) -> str:
         if self.rule:
@@ -6120,12 +6120,6 @@ def ask_label(verdict: Verdict) -> str:
     return f"{name} via {verdict.via}" if verdict.via else name
 
 
-AGY_SESSION_ASK_PATTERNS = frozenset(
-    {
-        "git rebase*",
-        "git init*",
-    }
-)
 AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task"})
 AGY_DEV_OPAQUE_SUBCOMMANDS = {
     "mise": frozenset({"run", "r"}),
@@ -6136,17 +6130,6 @@ AGY_DEV_OPAQUE_SUBCOMMANDS = {
     "cargo": frozenset({"xtask"}),
     "uv": frozenset({"run"}),
 }
-
-
-def is_local_dev_rule(rule: Rule | None) -> bool:
-    return (
-        rule is not None
-        and rule.decision == "ask"
-        and rule.layer == "default"
-        and rule.tool == "Bash"
-        and rule.agent is None
-        and rule.pattern in AGY_SESSION_ASK_PATTERNS
-    )
 
 
 def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
@@ -6164,13 +6147,10 @@ def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
 
 
 def verdict_is_session_ask(verdict: Verdict) -> bool:
-    if verdict.decision != ASK:
-        return False
-    if verdict.rule is not None and prompt_only(verdict.rule):
-        return False
-    if verdict.session_ask is not None:
-        return verdict.session_ask
-    return is_local_dev_rule(verdict.rule)
+    """agy: the one ask its *Always Allow* may answer, an opaque runner of the repository's own
+    tasks that nothing else asked about. No rule's ask is one: agy keys its memory by a prefix and
+    shares it with subagents, so ``git rebase`` remembered would cover ``git rebase --exec …``."""
+    return verdict.decision == ASK and verdict.session_ask is True
 
 
 def scoped(verdict: Verdict) -> bool:
@@ -6422,8 +6402,8 @@ def judge_words(
     plain = strip_wrappers(segment)
     if is_opaque(plain) and verdict.decision != DENY:
         allowed = any(allow_counts(r) for r in matched)
-        prior_ok = verdict.decision is None or is_local_dev_rule(verdict.rule)
-        local_ok = prior_ok and is_local_dev_opaque(plain, agent_allows and not hole_keys(plain))
+        holes_free = agent_allows and not hole_keys(plain)
+        local_ok = verdict.decision is None and is_local_dev_opaque(plain, holes_free)
         verdict = (
             verdict
             if allowed
@@ -7350,6 +7330,8 @@ def judge_bash(
         )
         if outside and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
             verdict = Verdict(ASK, None, outside)
+        elif outside and verdict.decision == ASK:
+            verdict = replace(verdict, session_ask=False)  # agy: the reason is not shown, yet it holds
         # every folder the segment may run in; None when the walk cannot know (``cd ~``)
         folders = None if dirs is None else [str(d) for d in sorted(dirs)] or [cwd or os.getcwd()]
         session = nested.nested_reason(program_of(segment), folders)  # a nested Claude Code (gate-f58)
@@ -8760,8 +8742,6 @@ def gate_agy(stdin: str) -> str:
         pushes = base and name == "run_command" and verdict.decision == ASK and PUSH_RE.search(head)
         suffix = stamp_suffix(base) if pushes else ""  # no project, no stamp: the hook's folder is the plugin
         reason = verdict.reason(REASON_LIMIT - len(suffix)) + suffix
-        if name == "run_command" and verdict.decision == ASK:
-            reason = with_offer(reason, verdict, payload.get("conversationId"), rules)
     except Exception as error:  # noqa: BLE001 - any failure must end in "deny" under agy
         return agy_output(DENY, f"cobot gate could not judge the call ({type(error).__name__}: {error})")
     return json.dumps({"decision": agy_verdict_decision(verdict), "reason": reason[:REASON_LIMIT]})
@@ -8875,12 +8855,7 @@ def sync_fragment(rules: list[Rule], runtime: str) -> tuple[dict[str, dict[str, 
     if runtime != "agy":
         return {"permissions": {"deny": deny, "allow": allow}}, skipped
     ask = sorted(
-        {
-            p
-            for r in rules
-            if not r.agent and (is_local_dev_rule(r) or (r.decision == "ask" and r.layer != "default"))
-            for p in render(r)
-        }
+        {p for r in rules if not r.agent and r.decision == "ask" and r.layer != "default" for p in render(r)}
     )
     return {"permissions": {"deny": deny, "ask": ask, "allow": allow}}, skipped
 

@@ -71,8 +71,8 @@ session, the reason ends once with the line that would stop it:
 you add it to your owner layer if you want. Only these two rows of local, undoable work are ever
 offered, never an outward, install, credential, agent-scoped or owner-written row. The gate counts
 asks per session in `~/.local/share/cobot/asks/` (rule texts and counts, no command text; files
-older than a week are removed). agy's payload carries a `conversationId`, which cobot does not
-use, so it is never offered there.
+older than a week are removed). It is never offered under agy: its payload names no agent, so
+an owner `allow` there reaches every subagent.
 
 `allow Bash(git commit*)` silences the lead's commits and no cobot agent's. Eight default rows
 refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six builders, and
@@ -500,9 +500,10 @@ host's UI tools, which are otherwise silent. Under Claude Code the gate emits `a
 command a session grant covers (below); under agy it answers `allow` meaning no opinion, `ask`
 (session-cacheable via *Always Allow*, prefix-keyed and inherited by subagents) only for
 repository-local task runners (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
-`cargo xtask`, `uv run`) and `git rebase|init`, `force_ask` for `git commit`, external-code
-runners (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`,
-and all other asks, `deny` for hard `never` rules, and never `auto_approve`.
+`cargo xtask`, `uv run`), `force_ask` for `git commit|rebase|init`, external-code runners (`npx`,
+`uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, a runner
+behind a variable that runs other code (`GIT_EDITOR=…`, `PYTHONPATH=…`) or under an `ask` of
+yours, and all other asks, `deny` for hard `never` rules, and never `auto_approve`.
 
 ### Session grants
 

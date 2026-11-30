@@ -41,9 +41,11 @@ of ADR-0007 exposed four structural gaps:
    `.agent/models.json` < `~/.config/cobot/models.json` < `--models <file>` < `COBOT_AGENT_MODELS`
    (including global overrides and dynamic `invoke_subagent(Model="pro")`). `/swarm` roles map to
    Gemini 4 `Neon` (`*-builder` code), `Carbon` (`challenger`/`auditor` advisor), `Hydrogen`
-   (`consultant`/`investigator`/`builder` medium), and `Argon` (`learner`). A proportional Advisor
-   gate consults `challenger` (`inherit`/Carbon) before freezing medium/large plans, after hitting
-   the exact same error twice, or before closing small+ work (never on tiny).
+   (`consultant`/`investigator`/`builder` medium), and `Argon` (`learner`). Under Antigravity only
+   (via `cobot-session`'s `agy` brief and the short advisor mode in `challenger.md`), a proportional
+   Advisor gate consults `challenger` (`inherit`/Carbon) before freezing medium/large plans, after
+   hitting the exact same error twice, or before closing small+ work (never on tiny); Claude Code's
+   `build` step 4 and `protocol.md` keep their pre-0009 wording.
 4. **Mode-aware `ask` vs `force_ask`, `1.5.19` tools, and `v0.4.0` parity.** Under `agy`,
    `cobot-rules gate` emits `ask` (respecting *Always Allow* per session) only when every matching
    ask in a command is a local repeatable dev rule or opaque local dev runner (`make`, `just`,

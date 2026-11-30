@@ -1,4 +1,4 @@
-# Antigravity CLI mechanics that shape cobot (verified 2026-11-29, agy 1.5.20)
+# Antigravity CLI mechanics that shape cobot (verified 2026-11-30, agy 1.5.20)
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
@@ -132,6 +132,31 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   none of it (`cobot-rules sync --runtime agy` renders a diff only).
 - Execution modes: `auto`, `accept-edits`, `plan`, and `default` respect `PreToolUse` `deny`,
   `force_ask` (prompts every call), and `ask` (honors session *Always Allow* cache).
+- **Session *Always Allow* cache (measured live 2026-11-30, agy 1.5.20, interactive `default` mode,
+  cobot installed in a throwaway git repo):**
+  - *Prompt choices:* on an `ask` verdict, `agy` offers choice 2 (`Yes, and always allow in this
+    conversation for commands that start with '<prefix>'`) and choice 3 (`Yes, and always allow for
+    commands that start with '<prefix>' (Persist to settings.json)`).
+  - *Generalization (prefix, not exact command):* approving `git commit --allow-empty -m a` with
+    choice 2 let `git commit --allow-empty -m b` run without prompting. For `uvx ruff --version`,
+    `make -n`, `docker run --rm alpine true`, and `docker run --rm busybox true`, `agy` proposed
+    `commands that start with '<full command>'`, so `npx --yes cowsay b`, `npx --yes figlet x`,
+    `uvx ruff --version`, `make -n`, and `docker run --rm busybox true` re-prompted. Because every
+    cached rule is still a prefix (`start with`), generalizes `binary subcommand` on commands such
+    as `git commit`, and exposes choice 3 (`Persist to settings.json`), cobot keeps `ask` only for
+    repository-local runners (`make`, `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
+    `cargo xtask`, `uv run`) and `git rebase|init`, moving external-code runners (`npx`, `uvx`,
+    `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, and `docker|podman run` to `force_ask`.
+  - *Subagent inheritance:* after choice 2 on `git commit --allow-empty -m a` in the main thread,
+    a `self` subagent running `git commit --allow-empty -m c` in the same session ran **without
+    prompting** (subagents inherit the conversation's *Always Allow* cache). `git commit*`
+    therefore also moves to `force_ask`, since builders never commit and `force_ask` is the only
+    enforced barrier under `agy`.
+  - *Session scope and storage:* opening a new `agy` session in the same directory re-prompted on
+    both `git commit --allow-empty -m d` and `npx --yes cowsay a` after choice 2; choice 3 writes
+    to `~/.gemini/antigravity-cli/settings.json`, while choice 2 stays in memory (`find ~/.gemini
+    -newer` showed only regular session/conversation artifacts: `conversations/<uuid>.db`,
+    `annotations/<uuid>.pbtxt`, `history.jsonl`, `cli.log`, and `settings.json` mtime).
 - Terminal sandbox (`1.5.10+`, changelog): sandboxed commands are blocked from reading `~/.config`
   (`$XDG_CONFIG_HOME`) and `~/.git-credentials` by default. cobot's hooks run as host processes
   outside the sandbox and keep reading `~/.config/cobot/` normally.

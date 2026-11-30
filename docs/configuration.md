@@ -491,8 +491,11 @@ agent-scoped one from the default layer) silences the gate; `ask` prompts; other
 own permissions decide. For MCP tools, an owner or project `ask` also outranks a read and the
 host's UI tools, which are otherwise silent. Under Claude Code the gate emits `allow` only for a
 command a session grant covers (below); under agy it answers `allow` meaning no opinion, `ask`
-(session-cacheable via *Always Allow*) for local repeatable dev actions, `force_ask` for all other
-asks, `deny` for hard `never` rules, and never `auto_approve`.
+(session-cacheable via *Always Allow*, prefix-keyed and inherited by subagents) only for
+repository-local task runners (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
+`cargo xtask`, `uv run`) and `git rebase|init`, `force_ask` for `git commit`, external-code
+runners (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`,
+and all other asks, `deny` for hard `never` rules, and never `auto_approve`.
 
 ### Session grants
 

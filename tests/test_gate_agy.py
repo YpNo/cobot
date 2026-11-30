@@ -751,21 +751,57 @@ def test_runCommand_projectWarning_keepsItsTextOffStderr(rules, workspace, capsy
 @pytest.mark.parametrize(
     "command",
     [
-        "git commit -m 'feat: add adapter'",
         "git rebase main",
         "git init",
+        "make lint",
+        "gmake lint",
+        "just check",
+        "task build",
+        "npm run lint",
+        "pnpm run build",
+        "yarn run test",
+        "bun run dev",
+        "mise run check",
+        "cargo xtask lint",
+        "uv run --directory sub pytest",
+    ],
+)
+def test_runCommand_localRepeatableDevWorkflow_emitsSessionCacheableAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git commit -m 'feat: add adapter'",
+        "npx --yes markdownlint-cli2@0.24.0 '**/*.md'",
+        "uvx ruff@0.17.4 check .",
+        "uv tool run ruff --version",
+        "bunx cowsay hi",
+        "pnpx cowsay hi",
+        "pnpm dlx cowsay hi",
+        "yarn dlx cowsay hi",
+        "bun x cowsay hi",
         "docker run --rm alpine echo ok",
         "podman run --rm alpine echo ok",
         "uv add pydantic",
         "cargo add serde",
         "npm add zod",
-        "uvx ruff@0.17.4 check .",
-        "npx --yes markdownlint-cli2@0.24.0 '**/*.md'",
-        "make lint",
+        "npm install zod",
+        "npm i zod",
+        "pnpm add zod",
+        "yarn add zod",
+        "bun add zod",
+        "go get example.com/mod",
+        "pip install requests",
+        "pip3 install requests",
+        "poetry add httpx",
+        "nix flake update",
+        "nix flake lock",
     ],
 )
-def test_runCommand_localRepeatableDevWorkflow_emitsSessionCacheableAsk(rules, workspace, command):
-    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "ask"
+def test_runCommand_externalCodePackageAddsAndContainers_emitForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
 
 
 @pytest.mark.parametrize(
@@ -942,7 +978,7 @@ def test_runCommand_thirdGitCommitInSession_offersOwnerAllowLine(rules, workspac
     second = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
     third = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
     fourth = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
-    assert first["decision"] == second["decision"] == third["decision"] == fourth["decision"] == "ask"
+    assert first["decision"] == second["decision"] == third["decision"] == fourth["decision"] == "force_ask"
     assert "to stop asking:" not in first["reason"] and "to stop asking:" not in second["reason"]
     assert "to stop asking: allow Bash(git commit*) in " in third["reason"]
     assert ".config/cobot/cobot.rules" in third["reason"]

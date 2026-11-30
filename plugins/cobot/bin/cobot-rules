@@ -6090,34 +6090,17 @@ def ask_label(verdict: Verdict) -> str:
 
 AGY_SESSION_ASK_PATTERNS = frozenset(
     {
-        "git commit*",
         "git rebase*",
         "git init*",
-        "docker run*",
-        "podman run*",
-        "cargo add*",
-        "npm install *",
-        "npm i *",
-        "npm add*",
-        "pnpm add*",
-        "yarn add*",
-        "bun add*",
-        "go get*",
-        "uv add*",
-        "pip install*",
-        "pip3 install*",
-        "poetry add*",
-        "nix flake update*",
-        "nix flake lock*",
     }
 )
-AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task", "uvx", "npx", "bunx"})
+AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task"})
 AGY_DEV_OPAQUE_SUBCOMMANDS = {
     "mise": frozenset({"run", "r"}),
     "npm": frozenset({"run", "run-script"}),
-    "pnpm": frozenset({"run", "dlx"}),
-    "yarn": frozenset({"run", "dlx"}),
-    "bun": frozenset({"run", "x"}),
+    "pnpm": frozenset({"run"}),
+    "yarn": frozenset({"run"}),
+    "bun": frozenset({"run"}),
     "cargo": frozenset({"xtask"}),
     "uv": frozenset({"run"}),
 }
@@ -6135,7 +6118,7 @@ def is_local_dev_rule(rule: Rule | None) -> bool:
 
 
 def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
-    """True when an opaque runner is a local repeatable dev task/package runner without holes."""
+    """True when an opaque runner executes the repository's own tasks without holes."""
     if not plain or not holes_free:
         return False
     head = plain[0]

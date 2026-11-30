@@ -74,6 +74,13 @@ asks per session in `~/.local/share/cobot/asks/` (rule texts and counts, no comm
 older than a week are removed). agy's payload carries a `conversationId`, which cobot does not
 use, so it is never offered there.
 
+`allow Bash(git commit*)` silences the lead's commits and no cobot agent's. Eight default rows
+refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six builders, and
+`@consultant` and `@learner`, which also cover the auditor and the investigator. A `never` wins
+over any allow, so a builder still reports its change and the lead commits it. An agent cobot
+does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
+Under Antigravity the payload names no agent, and these rows do not apply there.
+
 A `never` Edit or Write row for a whole folder (`~/.gemini/config/*`) makes shell access to a
 path inside it ask too. With a command substitution in the path, it asks only where the path
 names the folder's last part with its `/`: `cp x "$(echo ~)/.gemini/config/hooks.json"` asks,

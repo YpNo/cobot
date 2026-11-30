@@ -397,15 +397,15 @@ def test_gate_agentScope_consultantReadListIsSilent(rules):
         assert rules.gate(payload(command, agent_type="cobot:consultant")) is None, command
     for command in (
         "gh api repos/o/r -X POST -f a=b",
-        "git commit -m x",
         "rm -rf x",
         "curl -X POST https://x",
         "echo hi",
     ):
         out = json.loads(rules.gate(payload(command, agent_type="consultant")))
         assert out["hookSpecificOutput"]["permissionDecision"] == "ask", command
-    out = json.loads(rules.gate(payload("git push --force", agent_type="learner")))
-    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    for command, agent in (("git push --force", "learner"), ("git commit -m x", "consultant")):
+        out = json.loads(rules.gate(payload(command, agent_type=agent)))
+        assert out["hookSpecificOutput"]["permissionDecision"] == "deny", command
 
 
 def test_gate_agentScope_learnerSharesTheReadListAndStaysReadOnly(rules):

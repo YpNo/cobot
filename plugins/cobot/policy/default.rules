@@ -928,6 +928,18 @@ ask Write(.mcp.json)
 # (an agent-scoped allow in this layer silences the gate; never rules above still win).
 ask Bash(*) @consultant
 ask Bash(*) @learner
+# who runs git commit: the lead. Each cobot agent that has Bash is refused by name (auditor and
+# investigator through @consultant; the challenger has no Bash), so the owner's
+# `allow Bash(git commit*)` silences the lead's commits only. An agent cobot does not ship follows
+# the plain row and that allow. Claude Code only: Antigravity's payload names no agent.
+never Bash(git commit*) @builder # the lead commits; report the change instead
+never Bash(git commit*) @go-builder # the lead commits; report the change instead
+never Bash(git commit*) @python-builder # the lead commits; report the change instead
+never Bash(git commit*) @rust-builder # the lead commits; report the change instead
+never Bash(git commit*) @terraform-builder # the lead commits; report the change instead
+never Bash(git commit*) @typescript-builder # the lead commits; report the change instead
+never Bash(git commit*) @consultant # the lead commits; report the change instead
+never Bash(git commit*) @learner # the lead commits; report the change instead
 allow Bash(git status*) @consultant
 allow Bash(git log*) @consultant
 allow Bash(git show*) @consultant

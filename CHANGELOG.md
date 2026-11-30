@@ -61,6 +61,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **No cobot agent runs `git commit`, even when you allow it (decision 31).** Under Claude Code a
+  `git commit` from a builder or a read-only agent (consultant, learner, auditor,
+  investigator) is now refused, where it asked before: eight default rows,
+  `never Bash(git commit*) @<agent>`. Your owner line `allow Bash(git commit*)` therefore
+  silences the lead's commits only; before these rows it also let those agents commit with no
+  prompt. An agent cobot does not ship follows the plain row and your allow line.
 - **`/cobot:debug` fixes where it is safe (decision 41).** It still prints every remedy with
   its inverse. When your own message asked for a fix and the target is not production, the
   lead then runs the remedy, one approval per command, and reruns the reproduction to check

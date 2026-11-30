@@ -31,7 +31,8 @@ For agents and architects. The README is for people; the full design and its rea
 | Knowledge skills (always listed: `paths:` does not gate plugin skills, so each description carries its triggers, ≤ 350 chars) | `lang-rust`, `lang-go`, `lang-python`, `lang-typescript`, `lang-terraform`, `lang-shell`, `lang-fallback`, `fw-react`, `fw-next`, `fw-vue`, `expert-api`, `expert-gitea`, `expert-gha`, `expert-cicd`, `expert-gitlab-ci`, `expert-ui`, `expert-containers`, `expert-gcp`, `expert-kubernetes`, `expert-service-mesh`, `expert-homeassistant`, `expert-iot-protocols`, `expert-reverse` | `plugins/cobot/skills/` |
 
 Knowledge is a skill, isolation is an agent. Only the orchestrator writes memory, through
-`cobot-memory`. Builders never commit. See ADR-0001 to ADR-0003; experts as skill pairs in
+`cobot-memory`. Builders never commit (under Claude Code the gate refuses it by agent name). See
+ADR-0001 to ADR-0003; experts as skill pairs in
 ADR-0005 and ADR-0006.
 
 ## Flow

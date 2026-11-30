@@ -77,6 +77,12 @@ All notable changes to this project are documented here. The format follows
 - **Commands that print a Thread or ESPHome key now ask.** `ot-ctl dataset active` (and `-x`,
   `pending`, `tlvs`), `ot-ctl networkkey`, `ot-ctl pskc` and `esphome config --show-secrets`
   were silent. The redacted read `ot-ctl dataset active -ns` stays silent.
+- **Antigravity subagent startup crash (`tool name conflict: "read_file"`).** Generated
+  `plugins/cobot/agents/*.md` previously listed both aliased file-tool families (`view_file` +
+  `read_file`, `replace_file_content` + `edit_file`, `write_to_file` + `write_file`), crashing
+  subagent executor construction on `agy 1.5.19+`. `CLAUDE_TO_AGY` now emits only canonical
+  `read_file`/`edit_file`/`write_file` (enforced by `TOOL_ALIAS_GROUPS` in `check-plugin.py`),
+  while the gate keeps recognizing both families. Confirmed live on `agy 1.5.20`.
 
 ## [0.4.0] - 2026-11-28
 

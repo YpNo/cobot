@@ -187,19 +187,42 @@ Rebasing `feat/agy-agnostic` onto PRs #92–#97 (ADR-0010, `fix/gate-false-asks`
    with `ask_question` if a local remedy command (`docker run`, `make`, `npm run`) could have been
    silenced by a session *Always Allow* cache.
 
+## Post-`probe-agy-grants.sh` live runs (`2026-11-29`, `agy 1.5.19` → `1.5.20`)
+
+Live runs of `scripts/spikes/probe-agy-grants.sh` in the owner's terminal exposed and then verified
+the fix for a blocking subagent issue (pre-existing since `v0.3.0`) plus key `1.5.20` mechanics:
+
+1. **Subagent file-tool alias conflict fixed (`ea9fb31`)**: declaring both `view_file` and
+   `read_file` in `agents/*.md` passed `agy plugin validate --strict` silently but crashed every
+   subagent executor at startup (`tool name conflict: multiple tools resolved with name
+   "read_file"`). Decoupled `CLAUDE_TO_AGY` (`read_file`, `edit_file`, `write_file` only for
+   `agents/*.md`) from the gate's full `READ_TOOLS`/`FILE_TOOLS`/`WRITE_TOOLS` sets (which keep
+   both families), and added a `TOOL_ALIAS_GROUPS` check to `scripts/check-plugin.py`.
+2. **Confirmed live on `agy 1.5.20` (`ffc2d14`, `docs/harnesses.md` & `antigravity-mechanics.md`)**:
+   - `builder` starts cleanly via `invoke_subagent` and reaches `run_command` (`Agents: ok`).
+   - `PreToolUse` `force_ask` holds both inside a running `builder` subagent (`c2-default ok`) and
+     beside a workspace `auto_approve` hook (`b1 ok`).
+   - `PostToolUse` fires on workspace hooks with 11 stdin keys, fires even after a failed
+     `run_command` (exit 1) with `"error": ""` and no exit code (`a2`), and does not fire on calls
+     denied by print mode (`a1`, `a3`, `b1`, `c1`, `c2`).
+   - `permissions.allow` `command(prefix)` matches on word boundaries (`probe_allow` updated).
+   - `--mode auto` was unavailable on the test account (fell back to `default`).
+
 ## Verification & known gaps
 
-- Passed on rebased branch (`e58eac6` + `agy 1.5.19`): `ruff@0.17.6` check & format, `shellcheck`
-  (including `probe-agy-grants.sh`), `check-plugin.py`, `sync-agents.py --check`,
-  `markdownlint-cli2@0.24.2`, `cobot-memory check`, targeted `pytest` (including `test_gate_agy`,
-  `test_iot_gate`, `test_iot_protocols_skill`, `test_ops_corpus`, `test_debug_skill`,
-  `test_lab_projects_check`), and throwaway-HOME `./install.sh --agy` + `agy plugin validate
-  --strict` on `agy 1.5.19` (0 warnings, `skills 35 · agents 11 · rules 0 · hooks 1`).
+- Passed on rebased branch (`e58eac6` + `agy 1.5.19`/`1.5.20`): `ruff@0.17.6` check & format,
+  `shellcheck` (including `probe-agy-grants.sh`), `check-plugin.py` (including `TOOL_ALIAS_GROUPS`),
+  `sync-agents.py --check`, `markdownlint-cli2@0.24.2`, `cobot-memory check`, targeted `pytest`
+  (including `test_gate_agy`, `test_agents_sync`, `test_check_plugin`, `test_iot_gate`,
+  `test_iot_protocols_skill`, `test_ops_corpus`, `test_debug_skill`, `test_lab_projects_check`),
+  throwaway-HOME `./install.sh --agy` + `agy plugin validate --strict` (0 warnings, `skills 35 ·
+  agents 11 · rules 0 · hooks 1`), and live owner-terminal `probe-agy-grants.sh` on `agy 1.5.20`.
 - 15 environment-only upstream test failures on macOS/Python 3.15 (expected green on Linux CI /
   Python 3.13): APFS case-insensitive `Dockerfile` (3) and non-UTF-8 `\xff.rs` (1), `/etc` →
   `/private/etc` symlink (1), Linux `/home` assumptions in `test_gate_f56_f60`/`f61_f62` (9), and
   Python 3.15 iterative JSON decoder in `test_gcp_mcp_check` (1).
 - Remaining checks for Claude Code / CI before merge: `claude plugin validate plugins/cobot --strict`
   + `claude plugin validate . --strict`, Linux full `pytest` suite, and `zizmor` on `release.yml`.
-- Live signed-in `smoke-agy.sh` and `probe-agy-grants.sh` (real HOME) remain `not run` inside the
-  sandboxed workspace until executed in the owner's terminal (`./install.sh --agy && sh scripts/spikes/smoke-agy.sh` and `sh scripts/spikes/probe-agy-grants.sh`).
+- Optional owner-terminal follow-ups: manual TUI prompt-rejection check (`a4` in
+  `probe-agy-grants.sh`) if Antigravity session grants are specced later, and a full `smoke-agy.sh`
+  re-run on `agy 1.5.20`.

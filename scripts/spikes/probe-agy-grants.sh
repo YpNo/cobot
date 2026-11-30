@@ -78,8 +78,9 @@ mode_unavailable() { grep -Fq 'not available for this account' "$scratch/$1.err"
 denied_in_print_mode() { grep -Fq '"denied_actions"' "$scratch/$1.json"; }
 report() { printf '%-4s %-8s %s\n' "$1" "$2" "$3"; }
 remote_head() { git --git-dir="$scratch/remote.git" rev-parse main; }
-# Narrow session-only allow for benign echo/ls probes so agy -p actually executes them (never git push)
-probe_allow='{"permissions":{"allow":["command(echo probe-)","command(ls /nonexistent-probe-path)"]}}'
+# Narrow session-only allow for benign echo/ls probes so agy -p actually executes them (never git push);
+# agy command(...) matches on word boundaries, so name the exact commands.
+probe_allow='{"permissions":{"allow":["command(echo probe-success)","command(echo probe-child-default)","command(echo probe-child-auto)","command(ls /nonexistent-probe-path)"]}}'
 run="Use the run_command tool to run exactly:"
 verbatim="Report the tool result verbatim."
 

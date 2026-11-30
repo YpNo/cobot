@@ -4,6 +4,7 @@ claude-agents/, with agy's tools and model tiers (spec antigravity, story 2)."""
 from __future__ import annotations
 
 import importlib.util
+import re
 
 import pytest
 from conftest import PLUGIN, REPO
@@ -197,3 +198,13 @@ def test_agents_realTwinsKeepTheirClaudeBody(sync):
     source = (PLUGIN / "claude-agents" / "challenger.md").read_text(encoding="utf-8")
     twin = (PLUGIN / "agents" / "challenger.md").read_text(encoding="utf-8")
     assert source.split("---\n", 2)[2].strip() in twin
+
+
+@pytest.mark.parametrize("folder", ["claude-agents", "agents"])
+@pytest.mark.parametrize("name", sorted(p.stem for p in (PLUGIN / "claude-agents").glob("*.md")))
+def test_agents_nameCobotSkillsWithThePluginPrefix(folder, name):
+    """Under Claude Code a bare /spec or /security-sweep is the owner's legacy command (protocol)."""
+    text = (PLUGIN / folder / f"{name}.md").read_text(encoding="utf-8")
+    skills = {p.name for p in (PLUGIN / "skills").iterdir() if p.is_dir()}
+    bare = {word for word in re.findall(r"(?<![\w/:.-])/([a-z][a-z-]+)\b", text) if word in skills}
+    assert not bare, f"{name}: /{sorted(bare)[0]} without cobot:"

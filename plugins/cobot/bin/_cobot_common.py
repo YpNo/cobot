@@ -229,7 +229,8 @@ def parse_models_file(path: Path, host: str, allowed: frozenset[str]) -> dict[st
     if not isinstance(mapping, dict):
         raise ValueError(f"{path}: '{host}' must map agent names to model names")
     for agent, model in mapping.items():
-        if not isinstance(agent, str) or not AGENT_NAME_RE.fullmatch(agent) or model not in allowed:
+        named = isinstance(agent, str) and AGENT_NAME_RE.fullmatch(agent) and isinstance(model, str)
+        if not named or model not in allowed:
             raise ValueError(f"{path}: invalid model {model!r} for {agent!r} (allowed: {sorted(allowed)})")
     return dict(mapping)
 

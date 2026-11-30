@@ -40,7 +40,7 @@ claude plugin validate plugins/cobot --strict && claude plugin validate . --stri
 Canonical host-neutral agent definitions live in `plugins/cobot/agent-defs/*.md`: edit those
 sources (never `claude-agents/` or `agents/` directly), then run `python3 scripts/sync-agents.py`
 to render both Claude Code (`plugins/cobot/claude-agents/`) and Antigravity (`plugins/cobot/agents/`)
-with explicit task-matched Gemini tiers (`pro`/`flash`) and `read_file`/`view_file` parity.
+with account-safe Gemini tiers (`inherit`/`flash`, `pro` opt-in) and the `read_file` tool family.
 
 `scripts/package-plugin.py --host agy|claude --out <dir>` stages pure host-specific bundles
 from that single canonical tree (removing foreign manifests, `evals*`, and non-host agent folders,
@@ -111,7 +111,9 @@ pass or fail: `eval-result` (the JSON result and the HTML report) and `eval-trac
 `release.yml` runs on a `vX.Y.Z` tag: it checks that both `plugin.json` files (Claude Code and
 Antigravity), `marketplace.json` and the changelog agree, builds pure `cobot-claude.zip` and
 `cobot-agy.zip` archives through `scripts/package-plugin.py`, and attaches them to the GitHub
-release created from the changelog section. Every action is
+release created from the changelog section. An archive cannot carry a per-install name, so
+`cobot-agy.zip` keeps the hook group `cobot` (`--fixed-group`): it is there to be read, and
+`./install.sh --agy` from a checkout stays the install route. Every action is
 pinned to a commit SHA and tokens are read-only except the release job.
 
 `knowledge-refresh.yml` runs weekly (and on dispatch): it picks the two stalest knowledge skills

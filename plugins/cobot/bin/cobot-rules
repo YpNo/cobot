@@ -86,6 +86,7 @@ from _cobot_common import (  # noqa: E402
     repo_root,
     root_commits,
     trusted_roots,
+    xdg_config_home,
 )
 
 ASK, DENY = "ask", "deny"
@@ -464,6 +465,10 @@ NOTE_LAYERS = frozenset({"default", "owner"})
 PROMPT_ONLY_NOTE = "prompt only"  # a default row's note that keeps every allow line off it
 HOME_CONFIG = "~/.claude"  # the literal config dir file rows name; CLAUDE_CONFIG_DIR may move it
 HOME_STATE = "~/.claude.json"  # Claude Code's state and server list, moved into CLAUDE_CONFIG_DIR too
+# cobot's owner folder and the owner rules beside it, as the file rows name them when no
+# ~/.claude/cobot exists; COBOT_CONFIG_DIR, XDG_CONFIG_HOME and COBOT_RULES_OWNER may move them
+OWNER_HOME = "~/.config/cobot"
+OWNER_RULES = "~/.config/cobot.rules"
 # files under the config dir no script may touch: cobot's owner files, and what Claude Code sources
 # into later Bash calls (shell snapshots, SessionStart env files; spec gate-f55, story 2)
 SEALED = ("cobot.rules", "cobot/*", "shell-snapshots/*", "session-env/*")
@@ -595,6 +600,7 @@ def read_layer(layer: str, path: Path, rules: list[Rule], warnings: list[str]) -
                 twin = root and config_twin(rule, root)
                 if twin:
                     rules.append(twin)
+            rules.extend(owner_twins(rule))
             zdot = zdotdir_twin(rule)
             if zdot:
                 rules.append(zdot)
@@ -662,6 +668,72 @@ def config_twin(rule: Rule, moved: str) -> Rule | None:
     if rule.pattern != HOME_CONFIG and not rule.pattern.startswith(HOME_CONFIG + "/"):
         return None
     return replace(rule, pattern=moved + rule.pattern[len(HOME_CONFIG) :])
+
+
+def written_and_real(path: Path) -> list[str]:
+    """A path as written (``~`` and ``..`` resolved lexically) and, when a link is on the way, as
+    it resolves: the two forms an operand may name. None for a place that is not absolute as the
+    environment wrote it (``relcfg``, a literal ``~/x``): cobot reads it from its own working
+    directory, so there is no fixed place to seal."""
+    if not os.path.isabs(str(path)):
+        return []
+    literal = os.path.normpath(str(path))
+    real = resolved_path(literal)
+    return [literal, real] if real else [literal]
+
+
+def owner_folders() -> list[str]:
+    """cobot's owner folder where the environment places it (``COBOT_CONFIG_DIR``, a moved
+    ``XDG_CONFIG_HOME``), when no row names that place already: the rows written for
+    ``~/.config/cobot`` and ``~/.claude/cobot`` (the latter moved with ``CLAUDE_CONFIG_DIR``)."""
+    named = {os.path.expanduser(OWNER_HOME), os.path.expanduser(HOME_CONFIG) + "/cobot"}
+    named.update(f"{root}/cobot" for root in (config_literal(), resolved_config()) if root)
+    return [folder for folder in written_and_real(cobot_config_dir()) if folder not in named]
+
+
+def owner_rules_files() -> list[str]:
+    """The owner rules file where the environment places it (``COBOT_RULES_OWNER``, beside or
+    inside a moved folder), and the flat file under a moved ``XDG_CONFIG_HOME``: written there
+    while the folder holds none, it becomes the owner layer."""
+    named = {os.path.expanduser(OWNER_RULES), os.path.expanduser(HOME_CONFIG) + "/cobot.rules"}
+    named.update(f"{root}/cobot.rules" for root in (config_literal(), resolved_config()) if root)
+    places = written_and_real(owner_rules_path()) + written_and_real(xdg_config_home() / "cobot.rules")
+    return [place for place in dict.fromkeys(places) if place not in named]
+
+
+def owner_twins(rule: Rule) -> list[Rule]:
+    """A file row on ``~/.config/cobot`` or ``~/.config/cobot.rules``, also where the environment
+    places the owner folder and the owner rules: a row written for the default place alone would
+    miss them, and an Edit there could add a trusted root or an allow line."""
+    if rule.tool not in FILE_TOOLS:
+        return []
+    if rule.pattern == OWNER_RULES:
+        return [replace(rule, pattern=place) for place in owner_rules_files()]
+    if rule.pattern.startswith(OWNER_HOME + "/"):
+        return [replace(rule, pattern=folder + rule.pattern[len(OWNER_HOME) :]) for folder in owner_folders()]
+    return []
+
+
+def owner_places() -> tuple[list[str], set[str]]:
+    """cobot's owner folders and owner rules files outside ``~/.claude``, expanded."""
+    folders = [os.path.expanduser(OWNER_HOME), *owner_folders()]
+    return folders, {os.path.expanduser(OWNER_RULES), *owner_rules_files()}
+
+
+def owner_place_rows(rules: list[Rule]) -> list[Rule]:
+    """The never file rows on those places; the places are read once per command, not per rule."""
+    folders, files = owner_places()
+    patterns = {f"{OWNER_HOME}/*", OWNER_RULES, *files} | {f"{folder}/*" for folder in folders}
+    return [r for r in rules if r.decision == "never" and r.pattern in patterns]
+
+
+def on_owner_place(word: str) -> bool:
+    """A literal word at or inside an owner folder, or on an owner rules file, compared without
+    case (F-30). A folder above them (``~/.config``, a dotfiles folder) is every tool's."""
+    folders, files = owner_places()
+    path = os.path.normpath(os.path.expanduser(word)).casefold()
+    inside = any(path == f.casefold() or path.startswith(f.casefold() + "/") for f in folders)
+    return inside or path in {f.casefold() for f in files}
 
 
 def sealed(rule: Rule) -> bool:
@@ -4120,16 +4192,22 @@ def relocates(segment: list[str]) -> bool:
 
 def protected_anchors(protected: list[Rule]) -> frozenset[str]:
     """The folders holding an absolute protected pattern, and their parents below HOME: moving or
-    linking one carries the protected files with it (``mv ~/.gemini/config x``)."""
+    linking one carries the protected files with it (``mv ~/.gemini/config x``). cobot's owner
+    folder outside ``~/.claude`` is anchored itself and its parents are not, and an owner rules
+    file anchors nothing: ``~/.config`` and a dotfiles folder are every tool's, as HOME is."""
     home, anchors = os.path.expanduser("~"), set()
-    outsides = [p for p in (moved_config(), resolved_config()) if p and not p.startswith(home + "/")]
+    own_folders = [os.path.expanduser(OWNER_HOME), *owner_folders()]
+    own_files = {os.path.expanduser(OWNER_RULES), *owner_rules_files()}
+    moved = [p for p in (moved_config(), resolved_config()) if p and not p.startswith(home + "/")]
+    outsides = moved + own_folders
     for rule in protected:
         pattern = os.path.expanduser(rule.pattern)
-        if not os.path.isabs(pattern):
+        if not os.path.isabs(pattern) or pattern in own_files:
             continue
         literal = pattern[: min((pattern.find(c) for c in GLOB_CHARS if c in pattern), default=len(pattern))]
         folder = literal.rstrip("/") if literal.endswith("/") else os.path.dirname(literal)
-        while folder not in (home, "/", "") and folder.startswith(home + "/"):
+        own = any(folder == p or folder.startswith(p + "/") for p in own_folders)
+        while not own and folder not in (home, "/", "") and folder.startswith(home + "/"):
             anchors.add(folder.casefold())  # compared without case (F-30)
             folder = os.path.dirname(folder)
         # a config dir moved outside HOME, or its real path there: its folders up to and including
@@ -5521,6 +5599,8 @@ FULL = "full"  # a hole kind: a value the command computes; never spared, and pa
 SPARE = "spare"  # an inherited name or run-time data: read like ``$(…)`` (F-59, accepted residual)
 MAX_READINGS = 32  # readings of one segment; past it every variable in it is a full hole
 CONFIG_VARIABLE = "CLAUDE_CONFIG_DIR"
+# the names that place cobot's owner files: read with the value the gate itself runs under
+OWNER_VARIABLES = ("COBOT_CONFIG_DIR", "COBOT_RULES_OWNER", "XDG_CONFIG_HOME")
 VALUE_RE = r"('[^']*'|\"[^\"$`\\\\]*\"|[^\s;&|<>()'\"\\\\$`]*)"
 SHELL_HEAD_RE = re.compile(
     r"(?:^|[\s;&|(`'\"])(?:\S*/)?(?:r?bash|sh|zsh|dash|ksh|mksh|ash|yash|fish)[\d.-]*(?=[\s'\"]|$)"
@@ -5713,12 +5793,21 @@ def hole_readings(hole: shell.Hole, ctx: Variables) -> list[list[str] | None]:
     return own + [fields]  # bash splits an unquoted word: ``${x:-/tmp ~/.claude/a}`` is two
 
 
+def gate_value(name: str) -> str | None:
+    """What a variable naming the config dir or cobot's owner files holds for the gate: the place
+    the rows seal, whatever the command assigns (``cp x "$COBOT_CONFIG_DIR/trusted"``)."""
+    if name == CONFIG_VARIABLE:
+        return str(config_dir())
+    return os.environ.get(name) or None if name in OWNER_VARIABLES else None
+
+
 def own_reading(hole: shell.Hole, ctx: Variables) -> list[list[str] | None]:
     kind, values = name_reading(hole.name, ctx)
-    if hole.name == CONFIG_VARIABLE:
+    own = gate_value(hole.name)
+    if own:
         assigned = [split_value(v, hole, ctx) for v in values]
         extra = [] if kind == SPARE else [None] if kind == FULL else assigned
-        return [[str(config_dir())], *extra]
+        return [[own], *extra]
     if kind == SPARE:
         return [[hole.key]]
     if kind == FULL:
@@ -7116,6 +7205,14 @@ def owner_hit(
 ) -> str | None:
     """The word on cobot's owner files, a literal one first: a hole in one segment must not hide a
     literal hit in another (``cat ${!N}; cp x ~/.claude/cobot.rules``; wrap security review)."""
+    literal, found = owner_hits(placed, cwd, owner_rows, reached)
+    return (literal or found or [None])[0]
+
+
+def owner_hits(
+    placed: list[tuple[list[str], Dirs]], cwd: str | None, owner_rows: list[Rule], reached: Reached
+) -> tuple[list[str], list[str]]:
+    """Every segment's word on the owner rows: the literal ones, then all of them."""
     jobs = [([p], []) for p in placed] + [([], reached.paths)]
     # each segment in the ``~`` folders the cds before it reached (story 9): one at a time, the
     # job would not see them (``cd ~/.claude && rm -r cobot``)
@@ -7132,7 +7229,7 @@ def owner_hit(
         if h and not protected_file_touched(jobs[i][0], cwd, [], jobs[i][1], reached.visited, homes[i])
     ]
     literal = [h for h, _ in found if not shell.has_sentinel(h) and not any(c in h for c in GLOB_CHARS)]
-    return (literal or [h for h, _ in found] or [None])[0]
+    return literal, [h for h, _ in found]
 
 
 def protected_verdict(
@@ -7155,6 +7252,13 @@ def protected_verdict(
     literal = hit and plain_hit and not any(c in hit for c in GLOB_CHARS)
     if literal:  # owner_hit has left out the segments a customization root flags
         return Verdict(DENY, None, f"shell access to cobot's owner files '{show(hit, holes)[:60]}'")
+    # the owner files outside ~/.claude: refused on the files and their folder, by a full path only;
+    # the folder above them is shared, and a word placed by a cd keeps the ask
+    placed_rows = owner_place_rows(rules)
+    named = owner_hits(placed, cwd, placed_rows, reached)[0] if placed_rows else []
+    on_place = next((word for word in named if on_owner_place(word)), None)
+    if on_place:
+        return Verdict(DENY, None, f"shell access to cobot's owner files '{show(on_place, holes)[:60]}'")
     return Verdict(ASK, None, f"shell access to a protected file '{show(touched, holes)[:60]}'")
 
 
@@ -7306,6 +7410,9 @@ START_VARIABLES = (
     # CLAUDE_CODE_ names (SIMPLE, SAFE_MODE, RESTRICTED: hooks off; PLUGIN_DIRS, SHELL_PREFIX, …)
     # by their prefix, START_PREFIXES
     "CLAUDE_CONFIG_DIR CLAUDE_ENV_FILE "
+    # where cobot's own tools read the owner's trust and rules: a dry run or a trust report under
+    # a folder the command chose says nothing about the owner's (XDG_CONFIG_HOME is listed above)
+    "COBOT_CONFIG_DIR COBOT_RULES_OWNER "
     # the API endpoints Claude Code sends prompts, code and the transcript to (spec gate-f58, T07,
     # F-66: the owner, "Ask on both"); read from the 2.1.311 binary. HTTP(S)_PROXY moves every
     # program's traffic and is set daily, so it is left out

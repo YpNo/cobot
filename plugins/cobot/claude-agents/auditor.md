@@ -1,6 +1,6 @@
 ---
 name: auditor
-description: Read-only security auditor for one unit of /security-sweep. Runs only the steps its prompt assigns, checks each finding at its source, reports CONFIRMED or PLAUSIBLE.
+description: Read-only security auditor for one unit of /cobot:security-sweep. Runs only the steps its prompt assigns, checks each finding at its source, reports CONFIRMED or PLAUSIBLE.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 model: inherit
 effort: high

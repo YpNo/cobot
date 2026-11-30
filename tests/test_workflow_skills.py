@@ -83,3 +83,11 @@ def test_build_consultsChallengerAfterSameErrorTwice():
     build = text("build")
     assert "exact same error twice" in build
     assert "cobot:challenger" in build and "advisor" in build
+
+
+def test_skills_neverTellTheLeadToPassAnAgyModel():
+    # `pro` answers 404 where a Vertex region or plan lacks it, and a per-call Model is not proven
+    # under agy: an override is written into the agents at install (ADR-0009, amendment)
+    for skill in sorted(SKILLS.glob("*/SKILL.md")):
+        body = skill.read_text(encoding="utf-8")
+        assert 'Model="pro"' not in body and "pass `Model`" not in body, skill.parent.name

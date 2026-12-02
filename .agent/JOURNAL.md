@@ -347,3 +347,11 @@ Proof: research pass at primary sources (81 fetches) with the command list spot-
 Open: ESPHome itself was not run (the session's permission classifier refused a fetched package): esphome -q config and the log alias are proven by source reading only; F-76: .esphome/ holds a device's secrets and is a free read for every agent; not run live under agy; python3 tools/x.py esphome rename still asks.
 Next: release 0.5.0 (versions and changelog cut; the owner pushes the tag).
 verified: tree f1fb40a2ed02c506e8e84831a3b3a848e3aacc5e · pytest full suite with coverage (98.33%), ruff 0.17.6, shellcheck, markdownlint 0.24.2, check-plugin, sync-agents, claude plugin validate --strict, agy 1.5.9 plugin validate --strict
+
+## 2026-12-02 — release 0.5.0 prepared: versions and changelog
+Changed: version 0.5.0 in plugins/cobot/.claude-plugin/plugin.json, plugins/cobot/.antigravity-plugin/plugin.json and .claude-plugin/marketplace.json; CHANGELOG.md Unreleased cut to [0.5.0] - 2026-12-02 with its summary paragraph; README.md clones at v0.5.0.
+Why: the owner asked for one release carrying the Antigravity work, the gate fixes and the ESPHome expert (Actions minutes are limited).
+Proof: the four greps of release.yml's "Versions agree" step pass for 0.5.0; its awk extracts 176 lines of notes; scripts/package-plugin.py built both bundles into a scratch folder (cobot-agy.zip, cobot-claude.zip); claude plugin validate --strict ok on the plugin, the marketplace and the packaged claude bundle; agy 1.5.9 plugin validate --strict ok on the packaged agy bundle (36 skills); check-plugin.py ok; pytest test_package_plugin, test_check_plugin, test_install 105 passed; markdownlint 0 issues. The full suite ran on the previous commit; only manifests and Markdown changed since.
+Open: release.yml itself has never run; the tag v0.5.0 is the owner's to push after the merge, and README's clone line points at it before it exists.
+Next: the owner opens the pull request from fix/gate-gaps, merges, and pushes the tag.
+verified: tree d9ff896dd94871bf4992efa35f83d79d83882216 · release.yml version greps, package-plugin (both hosts), claude plugin validate --strict, agy 1.5.9 plugin validate --strict, check-plugin, pytest (3 focused files), markdownlint 0.24.2

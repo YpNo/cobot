@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+cobot now runs on two hosts from one checkout: Claude Code and the Antigravity CLI each install
+a bundle packaged for them, the owner's files live in one host-neutral folder, and each agent's
+model can be changed. Home automation gains two experts, one for the radio networks (Zigbee,
+Z-Wave, Matter, Thread) and one for ESPHome devices. `/cobot:debug` now runs a remedy off
+production, one approval per command, and remembers your lab projects. The gate answers more
+everyday commands correctly: read-only agents stay read-only whatever you allow, no cobot agent
+commits, package launchers and the commands that make a commit ask, a protected folder mounted
+in a container is caught, every `esphome` command that reaches a device asks, and several asks
+that had no reason are gone.
+
 ### Added
 
 - **Host-agnostic core, pure per-host packaging, explicit Gemini tiers, and `agy` mode alignment

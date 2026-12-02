@@ -396,7 +396,7 @@ def state_files(project):
     return home
 
 
-GLOB_ASK = [
+GLOB_ON_ASKED_FILE = [  # each an ask on 80e9313 (``glob_names_asked_file``)
     "tee ~/.claude.js?n",
     "cp x ~/.claude.j*",
     "rm ~/.claude.j*",
@@ -414,9 +414,11 @@ GLOB_ASK = [
 ]
 
 
-@pytest.mark.parametrize("command", GLOB_ASK)
-def test_story6_globMatchingAProtectedFile_asks(rules, state_files, command):
-    assert decide(rules, command) == "ask"
+@pytest.mark.parametrize("command", GLOB_ON_ASKED_FILE)
+def test_story6_globMatchingAProtectedFile_isSilentOutsideTheModel(rules, state_files, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a glob whose literal part names
+    no protected folder is not listed on disk; an ``ask`` row counts for a literal word only."""
+    assert decide(rules, command) is None
 
 
 def test_story6_globMatchingNothingProtected_staysSilent(rules, project):

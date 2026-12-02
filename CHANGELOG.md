@@ -142,6 +142,13 @@ that had no reason are gone.
   learner share is written once under `@reader`, which reaches all four read-only agents. Your
   `@consultant` and `@learner` lines keep their meaning; the hint for an unscoped allow names
   `@consultant or @learner`, never `@reader`.
+- **The protected-file check reads literal words only.** `exit ${PIPESTATUS[0]}`,
+  `PATH=$HOME/.cargo/bin:$PATH cargo build` and `cd ~/x; ls docs/*.md` asked as if they touched a
+  protected file (F-77, about 3% of real commands). A variable, a substitution or a glob outside a
+  protected folder is no longer read as a path; literal paths, globs under `~/.claude`, and
+  deleting or moving globs over a protected folder keep their answer. The walk now follows
+  `cd ~/x` itself, so `cd ~/proj && make build` reads the Makefile there. The gate is 270 lines
+  shorter (decision 46).
 - **Loader variables and search paths are no longer read.** `NODE_OPTIONS`, `LD_PRELOAD`,
   `PYTHONPATH`, `JAVA_TOOL_OPTIONS` and the other interpreter, loader and module-folder names
   were asked about, while the program they load runs unread anyway (`./x`, `python3 x.py`). The

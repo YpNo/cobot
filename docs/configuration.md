@@ -168,18 +168,24 @@ Where a file lands (spec gate-f56-f60):
   neither quoting nor the shell's structure, `cd ~/.claude || rm -r cobot` and a quoted
   `cd "~/.claude" && …` are refused too, and `cd ~/.claude/cobot` alone is refused, as
   `ls ~/.claude/cobot` is.
-- After a `cd` the gate cannot follow (`cd "$X"`, `cd -`, `popd`), a word through a folder named
-  as the config dir asks: `ln -sfn /tmp/o .claude`, `rm -r .claude/cobot`, `tar -C .claude`,
-  `cd .claude && ln -sfn /tmp/o cobot`. It asks rather than refuses, since the folder may be a
-  project with its own `.claude`; reads (`ls .claude`) stay silent, a copy out of it asks.
+- The walk follows `cd ~/x`, `cd $HOME/x` and a bare `cd` itself, so `cd ~/.claude && cp x
+  cobot.rules` is refused and `cd ~/proj && make build` reads the Makefile there. After a `cd`
+  the gate cannot follow (`cd "$X"`, `cd -`, `popd`), a relative word is not read by name any
+  more (spec gate-reductions, B1); the folders a `~` cd reached still hold for cobot's owner
+  files, a redirection included.
 
-Not covered: a link reached after a second hole segment (`*/d*/key.txt`), an inherited variable
-or run-time data standing for a whole protected path (F-59), a `CDPATH` set only in your shell
-profile, a link created between the check and the run, archive members (the gate never opens an
-archive), a client's own command language (`sftp -b`, `lftp -c`), sandboxes other than `bwrap`
-(`firejail`, `proot`, `systemd-run`), `rar`, aria2c's hooks and RPC, `dpkg --root`, a symlinked
-`~/.gemini` under agy, `busybox find`, and after a `cd` the gate cannot follow, a word with no
-part named as the config dir (`mv . /tmp/x`, `mv shell-snapshots /tmp`).
+Not covered since 0.5.0 (spec gate-reductions, B1, ADR-0010 point 4): a word that is a whole
+variable or substitution (`exit ${PIPESTATUS[0]}`, `cp x "${A[0]}"`), an assignment value
+holding one (`PATH=$HOME/.cargo/bin:$PATH`), a glob whose literal part names no protected folder
+(links listed on disk, `dotglob`), a quoted `~` (`cd "~/x"`, read as `$HOME/x`). A glob under a
+literal protected folder (`~/.claude/*`) and a deleting or moving glob over one (`rm -rf ~/.*`)
+still ask. Also not covered: a link reached after a second hole segment (`*/d*/key.txt`), an
+inherited variable or run-time data standing for a whole protected path (F-59), a `CDPATH` set
+only in your shell profile, a link created between the check and the run, archive members (the
+gate never opens an archive), a client's own command language (`sftp -b`, `lftp -c`), sandboxes
+other than `bwrap` (`firejail`, `proot`, `systemd-run`), `rar`, aria2c's hooks and RPC, `dpkg
+--root`, a symlinked `~/.gemini` under agy, `busybox find`, and after a `cd` the gate cannot
+follow, a word with no part named as the config dir (`mv . /tmp/x`, `mv shell-snapshots /tmp`).
 
 A script that writes files is denied, whatever the host suggests: a Python script read from stdin
 or `-c` whose code opens a file for writing, calls `write_text`, `write_bytes`, `shutil.copy`,
@@ -250,10 +256,6 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
 - **Launchers.** `volta run`, `asdf exec`, `fnm exec`, `nodenv exec`, `nvm exec|run` and `n exec`
   are judged by the command they run; `pnpx`, `dx`, `uv tool run` and `npm explore` ask. A path
   ending in `@anthropic-ai/claude-code/cli.js` is read as `claude`.
-- **A glob naming a protected file.** A glob that matches `~/.claude.json`, its backups or
-  `.mcp.json` on disk asks, as the written-out word does (`tee ~/.claude.js?n`, `tee
-  .mc?.json`). Without `dotglob`, `ls *` and `cat *.json` reach no dotfile and stay silent.
-  Friction: `ls ~/.c*` and `du -sh ~/.*` ask.
 - **Claude Code changing itself.** `claude install`, `update`, `upgrade`, `purge`, `import`,
   `auto-mode reset` and `setup-token` ask, and so do `claude auth login`, `auth logout`, and `rm`
   with `--discard-unpushed` or `--force-remove-worktree`. Their `--help` stays silent.
@@ -271,7 +273,7 @@ Not covered, accepted by the owner: a copy or link of the binary or of `cli.js` 
 name (the gate reads names, not files); a start variable already in the gate's own environment.
 Also not covered: `AWS_ENDPOINT_URL*` (set daily for local AWS work).
 
-Editors, debuggers, newlines, loader variables and dotglob (.agent/specs/gate-f63-f65.md), in
+Editors, debuggers and newlines (.agent/specs/gate-f63-f65.md), in
 both runtimes:
 
 - **Newlines are read as bash reads them.** A quoted newline stays in its word, and an escaped
@@ -313,10 +315,6 @@ both runtimes:
     `:` or `cat`.
   - Pagers are left out (`GIT_PAGER`, `PAGER`, `core.pager`), because no pager runs without a
     terminal.
-- **dotglob.** A command that turns on bash's `dotglob` or zsh's `globdots` asks when a glob
-  matches `~/.claude.json` or `.mcp.json` on disk. That covers `shopt -s`, `setopt`, a shell's
-  `-O` or `-o` at any depth, `GLOBIGNORE`, and zsh's inversions. `shopt -s dotglob; ls *.md`
-  stays silent where nothing matches.
 - **Claude Code 2.1.331.** `--managed-settings-in-initialize`, `--initialize-fields` and
   `--routine` ask wherever they sit, value slots included. `--trusted-folder`, the gateway
   options, `--web` and `--discard` ask with their own reasons. `--max-cost` stays silent.

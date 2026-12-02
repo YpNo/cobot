@@ -3,7 +3,8 @@
 status: **proposal, awaiting the owner's choice** · date: 2026-12-02 · measured on HEAD `3d1cba0`
 (0.5.0), with `cobot-rules` and `default.rules` unchanged during the run. The measuring scripts
 and raw results stayed in a session scratch folder and are not kept: the numbers below are a
-snapshot, to be re-measured before any candidate is built. Findings F-77 and F-78 come from it.
+snapshot, to be re-measured before any candidate is built. Findings F-77 and F-78 come from it. **Built 2026-12-02** (owner's choice, spec `gate-reductions`): A1, A4 (three
+rows of eight), B1, B2; `cobot-rules` 9,009 → 8,739 lines. Not built: A2, A3, B3–B6.
 
 ## 1. Sizes
 

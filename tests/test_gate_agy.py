@@ -674,18 +674,26 @@ def test_corpus_noAnswerEverAutoApproves():
         "rm -r $HOME/.gemini/config",
         "cd .agents && tee hooks.json",
         "cd .agents && date > hooks.json",
-        'cd "$d" && tee hooks.json',
         "rm -r ~/.gemini",
         "mv ~/.GEMINI ~/g",
-        "cat al*",
     ],
 )
 @pytest.mark.parametrize("with_cwd", [False, True])
 def test_runCommand_residualRows_forceAsk(rules, workspace, agy_home, command, with_cwd):
     (workspace / ".agents").mkdir(exist_ok=True)
-    (workspace / "alias").symlink_to(agy_home / ".gemini" / "config" / "x")
     args = {"CommandLine": command, **({"Cwd": str(workspace)} if with_cwd else {})}
     assert decide(rules, "run_command", args, [workspace], cwd=workspace) == "force_ask", command
+
+
+@pytest.mark.parametrize("command", ['cd "$d" && tee hooks.json', "cat al*"])
+@pytest.mark.parametrize("with_cwd", [False, True])
+def test_runCommand_residualRowOutsideTheModel_allows(rules, workspace, agy_home, command, with_cwd):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a relative word after a cd the
+    walk cannot follow, a glob reaching a link on disk. Both were force_ask on 80e9313."""
+    (workspace / ".agents").mkdir(exist_ok=True)
+    (workspace / "alias").symlink_to(agy_home / ".gemini" / "config" / "x")
+    args = {"CommandLine": command, **({"Cwd": str(workspace)} if with_cwd else {})}
+    assert decide(rules, "run_command", args, [workspace], cwd=workspace) == "allow", command
 
 
 @pytest.mark.parametrize("with_cwd", [False, True])

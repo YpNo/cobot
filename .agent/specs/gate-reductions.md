@@ -127,3 +127,25 @@ A2 (shared option walker), A3 (one lexer, F-78), B3–B6.
 | 8 | MINOR | following `~` changes runner answers; quoted `~` | story 3 |
 | 9 | MINOR | shared code B2 must keep | story 4 |
 | 10 | MINOR | `names_a_protected_file` in `download_hit` | story 3: kept there |
+
+## Built (2026-12-02)
+
+A1, A4 and B2 in the lead's commit; B1 by a builder in its own worktree, cherry-picked. Beyond
+the stories: a literal name after a cd the walk did follow no longer asks by name
+(`cd /tmp && cp x settings.json`, silent); `cd ~/.claude; cd ~/proj; rm -r cobot` went from ask
+to deny (after `;` a failed cd leaves `~/.claude` in effect); redirection targets get every `~`
+folder a cd reached (`home_cd_reaches`), which keeps `source ~/.cargo/env && cd ~/.claude && echo
+x >> cobot.rules` an owner-file deny. Residual narrower than written: `cp /tmp/r
+~/.cl*/settings.json` still asks (the lexical glob match is kept).
+
+## Code review (2026-12-02)
+
+Two HIGH findings, fixed with tests before commit: the first B1 build made plain, fully literal
+commands silent wherever the walk lost the script, a whole-text `UNTRACKABLE_RE` word (` . `,
+`function`, `shopt`) or a folder made earlier in the command (`mkdir -p .claude && cd .claude &&
+cp /tmp/x settings.json`), or a relative cd under a CDPATH. `literal_cd_reach` now walks the cd
+operands' text from the start folder, CDPATH roots from the hook's environment and from literal
+assignments included, wherever the walk is lost, in the ask pass and the owner pass. MEDIUM:
+`CDPATH=~ cd .claude && cp x cobot.rules` is a deny again. LOW: `prefix_meets` keeps
+`mv *.txt docs/` in HOME silent; a dead `ALIAS_ONLY_SCOPES` entry went. Left: the unscoped-allow
+hint names `@consultant or @learner` for both agents (`resolve` does not see the agent).

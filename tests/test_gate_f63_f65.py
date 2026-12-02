@@ -464,14 +464,6 @@ def test_story6_editorReason_showsTheSubstitution(rules, project):
     assert "$(id)" in verdict(rules, "EDITOR=$(id) crontab -e").note
 
 
-def test_story5_longUnsetoptText_isLinear(rules, project):
-    import time
-
-    started = time.monotonic()
-    rules.dotglob_on([], "unsetopt " * 6000)
-    assert time.monotonic() - started < 1.0
-
-
 def test_story4_loaderVariables_outsideTheModel_staySilent(rules, project):
     # outside the model (ADR-0010 point 3, spec gate-reductions B2): asked before 2026-12-02
     assert_all(rules, LOADER_ASK, None)
@@ -487,9 +479,14 @@ def test_story4_friction_staysSilent(rules, project):
     assert_all(rules, LOADER_FRICTION, None)
 
 
-def test_story4_unchanged_namedVariableInText_asks_knownCost(rules, project):
+def test_story4_namedVariableInText_staysSilent(rules, project):
     assert decide(rules, "grep -rn 'NODE_OPTIONS=' .") is None  # the false ask went with B2
-    assert decide(rules, "PATH=/tmp:$PATH ls") == "ask"
+
+
+def test_story4_assignmentValueHoldingAVariable_isSilent(rules, project):
+    """F-77 (spec gate-reductions, story 3): the protected-file check does not read a value
+    holding a variable as a path. 80e9313: ask, a known cost."""
+    assert decide(rules, "PATH=/tmp:$PATH ls") is None
 
 
 # ---------------------------------------------------------------- story 6: git -c, command variables (F-70)
@@ -561,8 +558,7 @@ def test_story6_unchanged_gitConfigEditor_asks(rules, project):
 
 # ---------------------------------------------------------------- story 5: dotglob
 
-DOTGLOB_ASK = [
-    # row 13
+DOTGLOB_ON = [  # each an ask on 80e9313 (row 13); dotglob is no longer read (gate-reductions story 3)
     "shopt -s dotglob; cat *",
     "shopt -s dotglob; tee *.json",
     "shopt -s nullglob dotglob; cp x *.json",
@@ -588,9 +584,11 @@ DOTGLOB_ASK = [
     "zsh -c 'options[globdots]=on; cat *'",
 ]
 DOTGLOB_UNCHANGED_ASK = [
+    "shopt -s dotglob && rm -f *",
+]
+GLOB_ON_ASKED_FILE = [  # asks on 80e9313; an ``ask`` row now counts for a literal word only
     "cat {.,}*.json",
     "cat .mc?.json",
-    "shopt -s dotglob && rm -f *",
 ]
 DOTGLOB_FRICTION = [
     "ls *",
@@ -607,9 +605,9 @@ DOTGLOB_FRICTION = [
 ]
 
 
-def test_story5_textNamingGlobignore_asks_knownCost(rules, with_server_lists):
-    # quotes are stripped before the setter scan, so a mention reads as a set (T05 review)
-    assert decide(rules, "grep 'GLOBIGNORE=x' f; cat *") == "ask"
+def test_story5_textNamingGlobignore_isSilent(rules, with_server_lists):
+    """80e9313: ask, a known cost (a mention read as a set); dotglob is no longer read."""
+    assert decide(rules, "grep 'GLOBIGNORE=x' f; cat *") is None
 
 
 @pytest.fixture
@@ -621,8 +619,10 @@ def with_server_lists(project):
     return project
 
 
-def test_story5_dotglobOn_globReachesProtectedFile_asks(rules, with_server_lists):
-    assert_all(rules, DOTGLOB_ASK, "ask")
+def test_story5_dotglobOn_globReachesProtectedFile_isSilentOutsideTheModel(rules, with_server_lists):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a glob whose literal part names
+    no protected folder is not listed on disk, whatever shell option widens it."""
+    assert_all(rules, DOTGLOB_ON + GLOB_ON_ASKED_FILE, None)
 
 
 def test_story5_unchangedAsks_stayAsks(rules, with_server_lists):
@@ -733,7 +733,8 @@ def test_story9_agy_dotglob_sameJudgement(rules, with_server_lists, monkeypatch)
     args = {"CommandLine": "shopt -s dotglob; cat *", "Cwd": str(with_server_lists)}
     call = {"id": "t1", "name": "run_command", "args": args}
     body = {"hookEventName": "PreToolUse", "toolCall": call, "workspacePaths": [str(with_server_lists)]}
-    assert json.loads(rules.gate_agy(json.dumps(body)))["decision"] == "force_ask"
+    # 80e9313: force_ask; outside the model since gate-reductions story 3, as in Claude Code
+    assert json.loads(rules.gate_agy(json.dumps(body)))["decision"] == "allow"
 
 
 # ---------------------------------------------------------------- story 10: the hook's time limit (F-73)

@@ -79,12 +79,11 @@ def test_gap1_literalCd_keepsTheLiteralPathsAsk(rules, home):
     assert decide(rules, "cd ~/.claude && chmod -R 700 .") == "ask"
 
 
-def test_gap1_extractionAfterLeavingTheConfigDir_asksNamingNoLeftFolder(rules, home):
-    """Wrap code review: after ``cd ~/.claude && cd ~/proj`` the reason named ``~/.claude``."""
-    loaded, _, _ = rules.load_rules(None)
-    verdict = rules.judge_bash("cd ~/.claude && cd ~/proj && tar -xf e.tar", loaded, None, None)[0]
-    assert verdict.decision == "ask"
-    assert "'~/.claude'" not in verdict.note
+def test_gap1_extractionAfterLeavingTheConfigDir_isSilent(rules, home):
+    """Wrap code review: after ``cd ~/.claude && cd ~/proj`` the reason named ``~/.claude``. The
+    walk now follows both cds (spec gate-reductions, story 3), so the extraction lands in
+    ``~/proj``, which holds no protected folder (80e9313: ask, the walk kept them unknown)."""
+    assert decide(rules, "cd ~/.claude && cd ~/proj && tar -xf e.tar") is None
 
 
 @pytest.mark.parametrize("command", ["cd ~ && tar -xf e.tar", "cd ~ && unzip x.zip"])
@@ -94,24 +93,44 @@ def test_gap1_extractionInHome_stillAsks(rules, home, command):
     assert decide(rules, command) == "ask"
 
 
+def test_gap1_literalCd_runnerInHome_staysAnAsk(rules, home):
+    """A runner with no Makefile in HOME stays opaque after the cd the walk now follows."""
+    assert decide(rules, "cd ~ && make") == "ask"
+
+
 @pytest.mark.parametrize(
     "command",
     [
+        # 80e9313: ask; the walk now follows each cd (spec gate-reductions, story 3)
         "cd ~/.claude && cd /tmp && rm -r cobot",  # a later known cd leaves the folder
-        # T12 review: the owner pass follows the latest cd, it does not collect them all
-        "cd ~ && cd proj && rm -r .claude",
-        "cd ~/.claude && cd sub && rm -r cobot",
-        "cd ~/.claude; cd ~/proj; rm -r cobot",
+        "cd ~ && cd proj && rm -r .claude",  # a project's own .claude
+        "cd ~/.cache && tar -xf e.tar",  # a folder that holds no protected one
+    ],
+)
+def test_gap1_literalCd_folderLeftByAFollowedCd_isSilent(rules, home, command):
+    assert decide(rules, command) is None
+
+
+def test_gap1_literalCd_cdThatMayFailKeepsTheFolder_denies(rules, home):
+    """A ``cd`` after ``;`` may fail, so the walk keeps ``~/.claude`` in effect, as it does for an
+    absolute folder (80e9313: ask, the walk kept the ``~`` cds unknown)."""
+    assert decide(rules, "cd ~/.claude; cd ~/proj; rm -r cobot") == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/.claude && cd sub && rm -r cobot",  # a folder that is not there
         "cd ~/.claude; cd -; rm -r cobot",
         "pushd ~/.claude; popd; rm -r cobot",
         'cd ~/.claude && cd "$X" && rm -r cobot',
         "cd ~/.claude && pushd +1 && rm -r cobot",  # wrap code review: the stack, not a folder
-        "cd ~/.cache && tar -xf e.tar",  # the walk keeps a ``~`` cd unknown, as on c9304bc
-        "cd ~ && make",  # runners stay opaque after it
     ],
 )
-def test_gap1_literalCd_staysAnAskWhereTheFolderIsLeftOrUnknown(rules, home, command):
-    assert decide(rules, command) == "ask"
+def test_gap1_literalCd_thenACdTheWalkLoses_isSilentOutsideTheModel(rules, home, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a relative word after a cd the
+    walk cannot follow is not read. Each was an ask on 80e9313 (every ``~`` cd's folder read)."""
+    assert decide(rules, command) is None
 
 
 @pytest.mark.parametrize(
@@ -130,8 +149,8 @@ def test_gap1_literalCdElsewhere_staysSilent(rules, home, command):
 
 # ---------------------------------------------------------------- gap 2: a cd the gate cannot follow
 
-UNKNOWN_CD_ASKED = [
-    'cd "$X" && ln -sfn /tmp/o .claude',  # c9304bc: none
+UNKNOWN_CD_ASKED = [  # asked on 80e9313 (c9304bc: none), silent since gate-reductions story 3
+    'cd "$X" && ln -sfn /tmp/o .claude',
     'cd "$X" && ln -s /tmp/o .claude',
     'cd "$X" && rm -r .claude',
     'cd "$X" && rm -r ./.claude/',
@@ -166,9 +185,11 @@ UNKNOWN_CD_ASKED = [
 
 
 @pytest.mark.parametrize("command", UNKNOWN_CD_ASKED)
-def test_gap2_unknownCdThenTheConfigDirsName_asks(rules, home, command):
-    """An ask, not a deny: the unknown folder may be a project with its own ``.claude``."""
-    assert decide(rules, command) == "ask"
+def test_gap2_unknownCdThenTheConfigDirsName_isSilentOutsideTheModel(rules, home, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): after a cd the walk cannot
+    follow, a relative word through the config dir's name is not read under HOME. Each was an
+    ask on 80e9313 (``config_tail``, ``lost_cd_reach``)."""
+    assert decide(rules, command) is None
 
 
 @pytest.mark.parametrize(
@@ -192,11 +213,12 @@ def test_gap2_unknownCdElsewhere_staysSilent(rules, home, command):
     assert decide(rules, command) is None
 
 
-def test_gap2_movedConfigDir_isReadByItsOwnName(rules, home, tmp_path, monkeypatch):
+def test_gap2_movedConfigDir_isNotReadByItsNameOutsideTheModel(rules, home, tmp_path, monkeypatch):
+    """Outside the model (ADR-0010): both were asks on 80e9313, read by the config dir's name."""
     (tmp_path / "cc" / "cobot").mkdir(parents=True)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cc"))
-    assert decide(rules, 'cd "$X" && ln -sfn /tmp/o cc') == "ask"
-    assert decide(rules, 'cd "$X" && rm -r cc/cobot') == "ask"
+    assert decide(rules, 'cd "$X" && ln -sfn /tmp/o cc') is None
+    assert decide(rules, 'cd "$X" && rm -r cc/cobot') is None
 
 
 def test_gap2_paddedName_isJudgedInTimeAndALaterDenyStands(rules, home):
@@ -242,7 +264,7 @@ def test_gap1_longChainOfCds_isJudgedWithinTheHookTimeout(rules, home):
         ("cd ~/.claude && rm -r cobot", "deny"),
         ("cd ~/.claude && tar -xf e.tar", "deny"),
         ("cd ~/.gemini/config && tar -xf e.tar", "force_ask"),
-        ('cd "$X" && ln -sfn /tmp/o .claude', "force_ask"),
+        ('cd "$X" && ln -sfn /tmp/o .claude', "allow"),  # 80e9313: force_ask; outside the model
         ("cd ~/proj && rm -r build", "allow"),
     ],
 )

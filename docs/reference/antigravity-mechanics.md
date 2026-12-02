@@ -80,12 +80,14 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   agy runs workspace and plugin hooks varied between runs (`h1`).
 - `PostToolUse` fires for workspace hooks on executed tool calls (11 stdin keys confirmed on 1.5.19
   & 1.5.20: `artifactDirectoryPath`, `conversationId`, `cwd`, `error`, `hookEventName`,
-  `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`). On
+  `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`; 1.5.22
+  adds `result` and `rootConversationId`, `probe-agy-grants.sh` 2026-12-02). On
   1.5.20 (`probe-agy-grants.sh`, 2026-11-30), it fired after exit 0 (`a1` `echo probe-success`,
   `b0` `echo probe-b0`, `c1-default` `echo probe-child-default`) and after exit 1 (`a2`
   `ls /nonexistent-probe-path`, with `"error": ""` and no exit code), whereas calls held by
   cobot's `force_ask` and denied by print mode (`a3`, `b1`, `c2-default`) produced no
-  `PostToolUse` entry.
+  `PostToolUse` entry. Nor did a call the owner rejected at the interactive prompt (`a4`, 1.5.22,
+  2026-12-02: `git commit --allow-empty -m probe-a4`, `PreToolUse` logged, no commit made).
 - `PreToolUse` `force_ask` beat `--settings` `permissions.allow` (`command(git push origin main)`)
   both in the main thread (`a3`, 1.5.20) and inside a running `builder` subagent (`c2-default`,
   1.5.20, 2026-11-30): `PreToolUse` logged the child's own `conversationId` for `run_command`

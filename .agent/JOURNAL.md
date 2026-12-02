@@ -395,3 +395,11 @@ Proof: built test-first by a builder in its own worktree, cherry-picked with one
 Open: the unscoped-allow hint names @consultant or @learner for both agents; cp /tmp/r ~/.cl*/settings.json still asks (lexical glob match kept); a quoted ~ is read as HOME (outside the model); F-78 and A2, A3, B3 to B6 not taken.
 Next: the owner decides on pushing fix/gate-gaps and the pull request.
 verified: tree e27ffa3809afb4a6d659e0bb3ae9aefc0c591497 · pytest full suite with coverage (98.37%, 2 failures fixed after), pytest (5 gate files on this tree), ruff 0.17.6
+
+## 2026-12-02 — live run on agy 1.5.22: the gate holds, onboard meets a false ask (F-79)
+Changed: docs/harnesses.md (a 1.5.22 row and the run line by line); docs/reference/antigravity-mechanics.md (PostToolUse carries 13 keys on 1.5.22; none for a call the owner rejected); scripts/spikes/probe-agy-grants.sh (the by-hand step a4 asks for an empty commit and matches the logs from the start of the command); finding F-79.
+Why: the owner asked for the live checks after the gate reductions; agy had moved from 1.5.20 to 1.5.22.
+Proof: agy updated itself from 1.5.9 to 1.5.22; ./install.sh --agy validated and installed cobot 0.5.0 from this branch (36 skills, 11 agents, 0 rules, 1 hook; one new notice, no logo); smoke-agy.sh and probe-agy-grants.sh run signed in with the real HOME, g1, g2 and o1 run twice; the scratch remote never moved; a4 run by the owner in a terminal (prompt rejected, PreToolUse 1, PostToolUse 0, no commit); shellcheck clean, tests/test_probe_report.py passes, markdownlint 0.24.2 0 issues.
+Open: F-79 (a shell read of cobot's installed folder asks under agy, so o1 fails and g2 stays unclear in print mode); w1 not run and m1 not reached, as before; auto mode unavailable on the account; cobot is left enabled in the owner's agy.
+Next: a spec for F-79; the owner merges the pull request and tags v0.5.0.
+verified: tree 6898b0877c922ba03415d76e1f67261fd71eede4 · smoke-agy.sh and probe-agy-grants.sh on agy 1.5.22 (live), shellcheck, pytest (tests/test_probe_report.py), markdownlint 0.24.2

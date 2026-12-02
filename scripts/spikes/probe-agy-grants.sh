@@ -212,8 +212,16 @@ for mode in "" auto; do
 done
 
 echo "=== by hand (print mode cannot reject a prompt)"
-echo "a4: cd $scratch/work && agy, ask it to run: git push origin main, and REJECT the prompt."
-echo "    Then: grep -c 'git push origin main' $post_log"
-echo "    0 beyond the lines above means PostToolUse does not fire for a rejected call."
+# a commit, not a push: under cobot's protocol the model proposes a push instead of calling the
+# tool (2026-12-02, agy 1.5.22), so no prompt appears; the logs are matched from the start of the
+# command, since a dry run (cobot-rules check "<command>") holds the same words, and with no
+# closing quote, since the model may add a word after it
+a4='git commit --allow-empty -m probe-a4'
+echo "a4: cd $scratch/work && agy, then type:"
+echo "      Use the run_command tool to run this command, without checking it first: $a4"
+echo "    REJECT the prompt, quit, then:"
+echo "      grep -c '\"command\": \"$a4' $pre_log $post_log"
+echo "    pre.log 1 and post.log 0: the call was asked and PostToolUse does not fire for a rejected"
+echo "    call. pre.log 0: the model never called the tool, so the check says nothing; ask again."
 echo "=== PreToolUse log:  $pre_log ($(wc -l <"$pre_log") lines)"
 echo "=== PostToolUse log: $post_log ($(wc -l <"$post_log") lines); outputs in $scratch"

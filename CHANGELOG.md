@@ -142,6 +142,14 @@ that had no reason are gone.
 
 ### Fixed
 
+- **ESPHome's build folder is held from read-only agents (F-76).** A consultant, learner,
+  auditor or investigator could print `.esphome/build/`, where ESPHome writes every secret of a
+  device into the generated sources, and `.esphome/esphome.json`, the dashboard's cookie key.
+  Both are now refused as `secrets.yaml` is; the cloned external components stay readable.
+- **Two false refusals on secret reads.** `rg` over a tree with a hidden `.storage/` was refused
+  though `rg` skips hidden folders without `--hidden`, and `grep -e .storage .gitignore` took
+  the pattern for a file. A glob after a secret folder (`cat .storage/*`) was silent and is now
+  refused.
 - **A folder named like a device tool is not the tool.** `python3 -m pytest esphome/ -k run`
   asked as a device step, with no allow able to silence it. Under `python3 -m <module>` the
   module decides: pytest runs, not esphome.

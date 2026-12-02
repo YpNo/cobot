@@ -71,8 +71,11 @@ unknown is a study: `../expert-reverse/SKILL.md`.
   configuration.
 - `esphome clean-all` is silent and removes the toolchains every project on this machine
   shares: the next build downloads them again, which a lab without network cannot do.
-- A read-only agent holds no `esphome` command and is denied `secrets.yaml`: it reads the YAML
-  and names the command under `Needs:`. Nothing stops it reading `.esphome/`: tell it not to.
+- A read-only agent holds no `esphome` command and is refused a shell read of `secrets.yaml`,
+  `.esphome/build/` and `.esphome/esphome.json` (the dashboard's cookie key): it reads the YAML
+  and the cloned `.esphome/external_components/`, and names the command under `Needs:`. A
+  recursive search excludes them (`grep -r --exclude-dir=build --exclude=esphome.json`). The
+  lead's reads are not held: do not read the build folder.
 - In a container, `docker run … ghcr.io/esphome/esphome run <file>` asks as any `docker run`,
   which an owner allow can silence; with `--device=/dev/ttyUSB0` it is a device step.
 

@@ -79,7 +79,7 @@ def test_patternAttachedToShortOption_leavesTheFileJudged(rules, command):
         "rg token",
         "rg -uu token",
         "grep -r --exclude=secrets.yaml token .",
-        "rg -g '!secrets.yaml' token",
+        "rg --hidden -g '!secrets.yaml' token",  # rg enters .storage only with --hidden
     ],
 )
 def test_recursiveReader_overTreeWithSecrets_isRefused(rules, ha_tree, command):

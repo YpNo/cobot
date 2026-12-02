@@ -121,6 +121,9 @@ def test_esphomeExpert_deviceStepsFollowTheGate_andTheReverseDiscipline():
         "grep -n -e external_components -e packages: -e github:// <file>" in gate
     )  # no pipe: the routing table would escape it
     assert "`esphome -q config`" in gate and "inline" in gate
+    # a read-only agent is refused the build tree and the dashboard key, not the cloned components
+    assert "`.esphome/build/`" in gate and "`.esphome/esphome.json`" in gate
+    assert "`.esphome/external_components/`" in gate and "--exclude-dir=build --exclude=esphome.json" in gate
     assert "../expert-reverse/SKILL.md" in text
     assert "../expert-homeassistant/SKILL.md" in text and "../expert-iot-protocols/SKILL.md" in text
     assert "/cobot:learn esphome" in text

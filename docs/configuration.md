@@ -596,12 +596,14 @@ judges it like this:
 
 A long-lived token acts with its user's full rights: a non-admin user's token is enough to read.
 The consultant, learner, auditor and investigator are refused a command that would print
-`secrets.yaml` or a `.storage/` file: naming it, a `<` redirect, a recursive `grep`, `rg`,
-`semgrep` or verbose unredacted `gitleaks` over a tree holding one (exclude it:
-`--exclude=secrets.yaml --exclude-dir=.storage`, `-g '!secrets.yaml' -g '!.storage'`), a history
-printer (`git log -p`, `git show`, `git diff`, `git grep`) in a repository that tracks or tracked
-one unless a pathspec excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*'`), or a `curl` `file:`
-URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
+`secrets.yaml`, a `.storage/` file, or ESPHome's build tree or dashboard key (`.esphome/build/`,
+`.esphome/esphome.json`): naming it (a glob after a secret folder too), a `<` redirect, a
+recursive `grep`, `rg` (`--hidden` for a hidden folder), `semgrep` or verbose unredacted
+`gitleaks` over a tree holding one (exclude it: `--exclude=secrets.yaml --exclude-dir=.storage
+--exclude-dir=build --exclude=esphome.json`, `-g '!secrets.yaml' -g '!.storage'
+-g '!**/.esphome/build' -g '!**/.esphome/esphome.json'`), a history printer (`git log -p`,
+`git show`, `git diff`, `git grep`) in a repository that tracks or tracked one unless a pathspec
+excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*' ':!*.esphome/*'`), or a `curl` `file:` URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
 consult's procedure carries the rule there.
 
 ## Reverse engineering

@@ -371,3 +371,11 @@ Proof: pytest test_grant_texts, test_check_plugin and the grant and expert tests
 Open: a rejected grant prompt stops Claude Code's turn, so the owner then says how to go on; not run live in a lab session.
 Next: the gate-size proposal for the owner.
 verified: tree d72d52fbc164c088d14f99aef8506429215f1a0d · pytest full suite with coverage (98.37%), check-plugin, markdownlint 0.24.2
+
+## 2026-12-02 — gate size measured; a reduction proposal for the owner
+Changed: .agent/specs/gate-size.md (draft, awaiting the owner's choice); findings F-77 (three false asks on plain forms: exit ${PIPESTATUS[0]}, PATH=$HOME/...:$PATH, a glob after cd ~/x) and F-78 (the second lexer crashes on one real command).
+Why: the owner asked to measure the gate's size and propose reductions before any code goes.
+Proof: a local replay of 3,000 of 32,029 distinct real Bash commands (fixed seed; 7,286 for row reach) through judge_bash, with spot checks against cobot-rules check; per-function stubs replayed on the 919 commands they could change; the three F-77 asks reproduced by the lead with cobot-rules check. No command text is quoted in the spec.
+Open: Edit, Write, MCP, grants and the agy adapter were not replayed; line savings for A2, A3 and B1 are estimates; the numbers are a snapshot to re-measure before building.
+Next: the owner picks candidates (suggested A1, A4, B1 with F-77, B2); each becomes its own spec.
+verified: tree d72d52fbc164c088d14f99aef8506429215f1a0d · cobot-rules check (F-77 forms); no code changed

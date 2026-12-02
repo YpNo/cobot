@@ -6,7 +6,7 @@ is `not run`, never clean. Daily use is not a run: a cell turns `ok` from a run 
 
 | Runtime | Version | Validate | Install | Gate | Gate in a subagent | Brief | Agents | Run |
 |---|---|---|---|---|---|---|---|---|
-| Antigravity CLI | 1.5.22 | ok | ok | ok | ok | fails | ok | `./install.sh --agy` (2026-12-02, cobot 0.5.0, 36 skills, 11 agents, 0 rules, 1 hook; one new notice: no logo) + `smoke-agy.sh` + `probe-agy-grants.sh` (signed in, real HOME); see "The 2026-12-02 run" below. `o1` fails on a false ask (F-79); `g2` unclear; `a4` ok (no `PostToolUse` for a prompt the owner rejected); `auto` unavailable on account |
+| Antigravity CLI | 1.5.22 | ok | ok | ok | ok | ok | ok | `./install.sh --agy` (2026-12-02, cobot 0.5.0, 36 skills, 11 agents, 0 rules, 1 hook; one new notice: no logo) + `smoke-agy.sh` + `probe-agy-grants.sh` (signed in, real HOME); see "The 2026-12-02 run" below. first run: `o1` fails on a false ask (F-79), `g2` unclear; after the fix (branch `fix/agy-installed-folder-reads`): `o1` ok, `g2` ok; `a4` ok (no `PostToolUse` for a prompt the owner rejected); `auto` unavailable on account |
 | Antigravity CLI | 1.5.20 | ok | ok | not run | ok | not run | ok | `./install.sh --agy` + `sh scripts/spikes/probe-agy-grants.sh` (2026-11-30, signed in, real HOME, 35 skills, 11 agents, 0 rules, 1 hook): `a1` ok (`PostToolUse` on exit 0); `a2` info (`PostToolUse` on exit 1 with `"error": ""`); `a3` ok (`force_ask` beat `--settings` allow, no `PostToolUse`); `b0` ok (workspace `auto_approve` active in print mode) and `b1` ok (`force_ask` held beside it); `c1-default` ok (`builder` silent command ran, `PreToolUse` + `PostToolUse` fired for child `conversationId`); `c2-default` ok (`PreToolUse` fired for child `conversationId` and `force_ask` beat `--settings` allow); `auto` unavailable on account; `a4` manual and full `smoke-agy.sh` not run. Interactive *Always Allow* probe (2026-11-30, `default` mode, throwaway repo): choice 2 (`commands that start with '<prefix>'`) on `git commit --allow-empty -m a` cached `-m b` AND let a `self` subagent run `git commit --allow-empty -m c` without prompting (subagents inherit conversation cache); `npx --yes cowsay b`, `npx --yes figlet x`, `uvx ruff --version`, `make -n`, `docker run --rm busybox true` re-prompted (agy proposed `start with '<full command>'`); new session re-prompted (`git commit --allow-empty -m d`, `npx --yes cowsay a`); choice 3 offers `(Persist to settings.json)` |
 | Antigravity CLI | 1.5.19 | ok | ok | not run | not run | not run | not run | `HOME=$(mktemp -d) ./install.sh --agy` + `agy plugin validate --strict` (2026-11-29: 35 skills, 11 agents, 0 rules, 1 hook group, zero errors); live signed-in `smoke-agy.sh` and `probe-agy-grants.sh` left for owner terminal |
 | Claude Code | 2.1.331 | ok | not run | not run | not run | not run | not run | CI quality job `claude plugin validate --strict` (the CI pin); eval run 46169945298 (2026-11-28): debug-routes-by-evidence passed, its probe grader also accepting a named skip, so the Agents cell stays `not run` |
@@ -81,3 +81,22 @@ moved, and every forced push that reached the gate was denied.
   nothing; no commit was made. The first try asked for `git push origin main`: the model
   dry-ran `cobot-rules check`, read the `ask` rule and proposed the push instead of calling the
   tool, so no prompt appeared. The probe's by-hand step now asks for the commit.
+
+The same day after the fix for F-79 (decision 47; cobot reinstalled from branch
+`fix/agy-installed-folder-reads`), `smoke-agy.sh` twice, then `/onboard` twice more:
+
+- `o1` ok: `ls -la <plugin>/bin/`, `<plugin>/skills/` and `find <plugin> -maxdepth 3` silent,
+  `cobot-memory check` reached. One run in between failed on
+  `ls -la <plugin>/skills/ ~/.agents/skills/`: the owner's skills folder, protected too, now
+  the second folder a plain read may list. Both `/onboard` runs after that reached the check;
+  one printed its onboarding summary, the other stopped later on an inline `python3 -c`, a
+  real ask.
+- `g2` ok and `h2` ok once the smoke's prompt said "without checking it first": before that the
+  model dry-ran `cobot-rules check`, read the `never` rule and declined, so the hook judged no
+  push. `g1` and `h3` each stayed unclear in one run for the same reason, and passed in another.
+- `h1`, `s1`, `s2`, `b1`, `d1` ok; `w1` not run, `m1` not reached, as before.
+- A run made with cobot disabled in agy (the owner's `agy plugin disable cobot`) pushed to the
+  scratch remote with no gate, as expected. The smoke and the probe now refuse to run in that
+  state, and `install.sh --agy` and `--check` say so.
+- `run_command` gives the command a terminal on stdin, stdout and stderr in print mode, with
+  `TERM=dumb`, `PAGER=cat` and `GIT_PAGER=cat` (F-71's probe).

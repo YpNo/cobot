@@ -5640,7 +5640,10 @@ def classify_literally(name: str, ctx: Variables) -> tuple[str, list[str]]:
         rf"(?:^|[;\n&|]|\bdo|\bthen)\s*(?:for|select)\s+{name}\s+in\s+([^;\n]*?)\s*[;\n]\s*do\b", ctx.outer
     )
     if loop and not runtime.search(ctx.command):
-        words = flatten(split_segments(loop.group(1)))
+        try:
+            words = flatten(split_segments(loop.group(1)))
+        except ValueError:  # the pattern cut the list inside a quoted ``; do`` (F-78)
+            return FULL, []
         kinds = {shell.kind_of(k) for w in words for k in shell.sentinels(w)}
         if kinds & {"variable", FULL}:
             return FULL, []
@@ -5885,6 +5888,82 @@ def own_tool_run(segment: list[str]) -> int | None:
         return None
     folder = os.path.realpath(plugin_root() / "bin")
     return index if os.path.dirname(os.path.realpath(os.path.expanduser(word))) == folder else None
+
+
+INSTALLED_READERS = frozenset("ls cat head tail wc stat file grep egrep fgrep rg find test [".split())
+INSTALLED_PASSIVE = frozenset({"cd", "echo", "pwd", "true", "sort"})  # allowed beside a reader
+COMPUTED_TEXT_RE = re.compile(r"[$`]|[<>]\(")  # a variable, a substitution, a process substitution
+HOME_WORD_RE = re.compile(r"(^|\s)\$(?:HOME|\{HOME\})(?=/)")  # a word that starts with $HOME/
+SPARED_WORD = "/dev/null"  # stands for a word the protected-file check does not read
+
+
+def spare_installed_reads(
+    placed: list[tuple[list[str], Dirs]], command: str, rules: list[Rule], cwd: str | None, as_written: bool
+) -> list[tuple[list[str], Dirs]]:
+    """The segments, with the words a plain read of cobot's installed folder names left out of the
+    protected-file check. Under agy the plugin lives in ``~/.gemini/config/plugins/cobot``, a
+    protected folder, and the model lists and greps its own skills there; that ask was false (F-79,
+    ADR-0010 point 6) and ``read_file`` reads the same files. Spared only when nothing in the
+    command could write there or act on what the read prints: every segment is the command as
+    written (no runner's string), its text holds no variable and no substitution beyond a leading
+    ``$HOME/``, and each segment is a ``plain_read``. Redirection targets are judged apart."""
+    if not as_written or COMPUTED_TEXT_RE.search(HOME_WORD_RE.sub(r"\1~", command)):
+        return placed
+    if not all(plain_read(segment) for segment, _ in placed):
+        return placed
+    roots = readable_roots(rules, cwd)
+    return [
+        (
+            [
+                SPARED_WORD
+                if i and segment[0] in INSTALLED_READERS and inside_installed(word, roots)
+                else word
+                for i, word in enumerate(segment)
+            ],
+            dirs,
+        )
+        for segment, dirs in placed
+    ]
+
+
+def readable_roots(rules: list[Rule], cwd: str | None) -> list[str]:
+    """The protected folders a plain read may list: cobot's installed folder, and the owner's own
+    skills (``~/.agents/skills``), which an agy session lists beside the plugin's to find a skill
+    (live, agy 1.5.22). Only where a row protects the folder itself: in a checkout or Claude Code's
+    cache nothing is spared, so a file there that a row names (``.mcp.json``) keeps its ask."""
+    folders = (plugin_root(), Path.home() / ".agents" / "skills")
+    return [
+        os.path.realpath(folder)
+        for folder in folders
+        if protected_file_touched([(["ls", str(folder)], None)], cwd, rules)
+    ]
+
+
+def plain_read(segment: list[str]) -> bool:
+    """A segment that can only read: a reader or a passive word named plainly as its first word,
+    no option the read list treats as a write or a run (``READ_GUARDS``), and no glob outside an
+    absolute path, which the shell may expand to such an option (``find x -delet?`` beside a file
+    named ``-delete``)."""
+    if not segment or segment[0] not in INSTALLED_READERS | INSTALLED_PASSIVE or guarded(segment):
+        return False
+    return not any(
+        shell.has_sentinel(word) and not home_forms(word)[-1].startswith(("/", "~/")) for word in segment[1:]
+    )
+
+
+def inside_installed(word: str, roots: list[str]) -> bool:
+    """Whether an operand is an absolute path inside one of the readable folders: no ``..``, and
+    for a glob, the folders written before it (``<plugin>*`` reaches the folder's siblings)."""
+    keys = shell.sentinels(word)
+    if word.startswith("-") or any(shell.kind_of(key) != "glob" for key in keys):
+        return False
+    form = os.path.expanduser(home_forms(word)[-1])
+    if not os.path.isabs(form) or ".." in form.split("/"):
+        return False
+    if keys:
+        form = form[: min(form.index(key) for key in keys)].rpartition("/")[0]
+    real = os.path.realpath(form)
+    return any(real == root or real.startswith(root + os.sep) for root in roots)
 
 
 def globstar(token: str) -> bool:
@@ -7113,7 +7192,9 @@ def judge_bash(
     homed = {Path(folder) for reach in home_cd_reach([segment for segment, _ in placed]) for folder in reach}
     directories = sorted({d for _, dirs in placed for d in (dirs or ())} | set(start or ()) | homed)
     reached.paths.extend(program_writes([segment for segment, _ in placed], holes))
-    touched = protected_file_touched(placed, cwd, rules, reached.paths, reached.visited)
+    as_written = not any(origin for _, origin, _, _ in entries)
+    spared = spare_installed_reads(placed, command, rules, cwd, as_written)
+    touched = protected_file_touched(spared, cwd, rules, reached.paths, reached.visited)
     in_protected = protected_cwd(directories, rules)
     if touched:
         best = protected_verdict(touched, holes, placed, cwd, rules, reached)

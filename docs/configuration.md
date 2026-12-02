@@ -94,6 +94,15 @@ names the folder's last part with its `/`: `cp x "$(echo ~)/.gemini/config/hooks
 `cat "$(pwd)/README.md"` does not; a substitution that hides the whole folder is read like a
 variable.
 
+Two folders are spared for reads: cobot's own installed folder under Antigravity
+(`~/.gemini/config/plugins/cobot`) and your own skills folder (`~/.agents/skills`). A command
+made only of read-only programs (`ls`, `cat`, `head`, `tail`, `wc`, `stat`, `file`, `grep`,
+`rg`, `find`, `test`, with `cd`, `echo`, `pwd`, `true` and `sort` beside them), holding no
+variable and no substitution, reads them silently
+(decision 47). A write there, a pipe into `xargs` or a loop, a wrapper before the reader
+(`timeout 5 ls …`, `bash -c '…'`), an unquoted glob outside a path (`find … -name *.md`) and
+the folders above it keep the ask.
+
 The protected-file check reads a path the way the shell and the disk will
 (.agent/specs/gate-residuals.md):
 
@@ -328,7 +337,8 @@ Not covered: an inherited loader variable or `GLOBIGNORE` (the F-59 class); buil
 (`GOFLAGS`, `RUSTC_WRAPPER`, `MAVEN_OPTS`), since a build runs repository code already;
 another repository's config (`git -C /tmp/x status`); a whole-folder read or copy reaching
 `.mcp.json` (`grep -r x .`, `cp -r x/. .`); a git verb's own options (`git clone -c`,
-`--upload-pack`) and `rsync -e`, F-72; whether agy's `run_command` has a terminal, F-71.
+`--upload-pack`) and `rsync -e`, F-72; a pager variable under agy, whose `run_command` gives the
+command a terminal (agy 1.5.22, with `PAGER=cat` and `GIT_PAGER=cat` set), F-71.
 
 Anchor a Bash pattern on the command word (`cobot-memory learn *--promote*`, not
 `*cobot-memory learn*`): text a command substitution produces can be anything, so a pattern

@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reading cobot's own installed folder under Antigravity, or your skills folder, no longer
+  asks (F-79, decision 47).** `ls`, `cat`, `grep -rn`, `find` and `test` on
+  `~/.gemini/config/plugins/cobot` and on `~/.agents/skills` asked as shell access to a
+  protected file, and in print mode that ask ended `/onboard` (live on agy 1.5.22). A command
+  made only of read-only programs, with no variable and no substitution, now reads those two
+  folders silently. Everything that writes there keeps its ask, and so does anything that
+  could act on what the read prints (`… | xargs rm`, a loop, a redirection into the folder).
+- **`install.sh --agy` and `--check` say when cobot is disabled in agy.** agy keeps a plugin's
+  on/off state across installs, and a disabled plugin runs no hook, so an install could look
+  done with no gate running. The live scripts (`smoke-agy.sh`, `probe-agy-grants.sh`) now refuse
+  to run in that state.
+- **A `for` loop whose list holds a quoted `; do` is judged like any other (F-78).** The gate
+  raised on it and the hook asked whatever the command was; the loop variable is now read as
+  unknown.
+
 ## [0.5.0] - 2026-12-02
 
 cobot now runs on two hosts from one checkout: Claude Code and the Antigravity CLI each install

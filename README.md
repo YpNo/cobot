@@ -131,7 +131,9 @@ cobot/install.sh --agy
 ```
 
 Install through `install.sh`, not with a bare `agy plugin install`: it gives the gate's hook
-group a random name, so a repository's own hooks cannot switch it off.
+group a random name, so a repository's own hooks cannot switch it off. agy keeps a plugin's
+on/off state across installs: if cobot is disabled there, no gate runs, `install.sh` says so,
+and `agy plugin enable cobot` turns it on.
 
 For both hosts at once, add `--agy` to the Claude Code command. `cobot/install.sh --check`
 reports what is installed where. After pulling a new version, `cobot/install.sh --refresh

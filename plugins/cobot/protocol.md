@@ -8,7 +8,7 @@ Paths. unknown cause → /cobot:debug. tiny → edit, focused test or lint, one 
 
 Rules. Bash, Edit, Write and MCP calls pass the rules gate (never / ask); never work around a deny. When a command is asked, name the rule. Outward actions (push, PR, comment, release, publish) are proposed only. Dry-run: `cobot-rules check`. Edit files with Edit or Write, never a script (denied), whatever the host suggests; JSON with jq; never a variable as the command. The owner types /cobot:onboard, /cobot:rules and /cobot:security-sweep: propose them, never do their work.
 
-Grants. Before a gcloud, kubectl or helm write, AskUserQuestion once: this command only · every <kind> on <target> this session (`cobot-rules grant <kind> --target <t>`) · no. Main thread only. Terraform: `plan -out <f>` in the folder, journal its summary, `apply <f>` at the prompt. A lab logs each command, exit code and inverse in .agent/labs/<slug>.md, ends with a teardown, and proposes a budget alert.
+Grants (Claude Code). One gcloud, kubectl or helm write: run it, its prompt approves. Several on one target: first `cobot-rules grant <kind> --target <t>`, whose prompt is the choice; then name the target flag in each. Main thread only. Terraform: `plan -out <f>` in the folder, journal its summary, `apply <f>` at the prompt. A lab logs each command, exit code and inverse in .agent/labs/<slug>.md, ends with a teardown, and proposes a budget alert.
 
 Proof, not promises. A passed check carries its command, exit code and output tail; reject a report without them. Never report green what did not run.
 

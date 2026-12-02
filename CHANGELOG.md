@@ -133,6 +133,11 @@ that had no reason are gone.
   and does not ask about it again. The line holds project IDs only and grants nothing;
   `cobot-memory check` warns when it does not count.
 
+- **A session grant costs one prompt, not two.** The model no longer asks a three-answer
+  question before `cobot-rules grant`: one write runs at its own prompt, and before several on
+  one target it runs the grant command at once, whose prompt is your choice. Rejecting it leaves
+  each command asking. A covered command names its target flag (`--project`, `--context`,
+  `--kube-context`); one without it asks.
 - **More `esphome` commands ask as a device step.** `esphome rename` and `esphome update-all`
   compile and flash (the second, every device of a folder), `esphome clean-mqtt` and
   `esphome discover` publish to the broker, and `aioesphomeapi-logs` reads a device: they were

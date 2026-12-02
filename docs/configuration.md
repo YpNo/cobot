@@ -527,9 +527,10 @@ the rest of a Claude Code session, without a prompt for each. Kinds: `gcloud` an
 `gcloud-delete` (target: a project id), `kubectl`, `kubectl-delete`, `helm` and
 `helm-uninstall` (target: a context name).
 
-- The model asks you once with three answers: this command only, every `<kind>` on `<target>`
-  this session, or no. On the second it runs `cobot-rules grant <kind> --target <t>`; the gate
-  asks you about that command, and your approval is the grant. A rule cannot lift that ask, and
+- One write simply asks. Before several writes on one target, the model runs
+  `cobot-rules grant <kind> --target <t>` without a question first: the gate asks you about
+  that command, your approval is the grant, and a rejection leaves each command asking (Claude
+  Code then stops the turn: say how to go on). A rule cannot lift that ask, and
   a subagent or an agy session is denied. The grant is recorded only where Claude Code sets
   `CLAUDE_CODE_SESSION_ATTENDED=1` (the interactive CLI and the desktop app), so a headless
   session never holds one.

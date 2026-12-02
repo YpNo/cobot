@@ -363,3 +363,11 @@ Proof: challenger SOUND WITH CHANGES, seven points measured on GNU grep 3.11 and
 Open: the lead's reads and the Read tool are not held, as for secrets.yaml; a build folder moved by ESPHOME_DATA_DIR, the add-on's /data or build_path is not recognised; past the walk limit a .esphome folder not yet reached is not counted.
 Next: the one-prompt session grant.
 verified: tree 8dcf5f123cfb90b761665c56ba3ecce764b0d9d2 · pytest full suite with coverage (98.37%), pytest (5 focused files on this tree), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-02 — a session grant costs one prompt: the grant command's prompt is the owner's choice
+Changed: plugins/cobot/protocol.md (Grants, Claude Code: one gcloud, kubectl or helm write runs at its own prompt; before several on one target the lead runs cobot-rules grant at once, whose prompt is the choice, then names the target flag on each; 3397 of 3400 characters); expert-gcp and expert-kubernetes session-grant paragraphs; docs/configuration.md; decision 34 amended; CHANGELOG; tests/test_grant_texts.py.
+Why: the owner chose it on 2026-12-02 (the three-answer question then the gate's prompt cost two interactions for one decision), and a kubectl apply without --context was never covered: the lead now names the flag.
+Proof: pytest test_grant_texts, test_check_plugin and the grant and expert tests on this tree pass; check-plugin.py ok (protocol 3397 chars); the full suite with coverage ran exit 0 (98.37%) on this text with the previous commit's code; markdownlint 0.24.2 0 issues. No gate code changed.
+Open: a rejected grant prompt stops Claude Code's turn, so the owner then says how to go on; not run live in a lab session.
+Next: the gate-size proposal for the owner.
+verified: tree d72d52fbc164c088d14f99aef8506429215f1a0d · pytest full suite with coverage (98.37%), check-plugin, markdownlint 0.24.2

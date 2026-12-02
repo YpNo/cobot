@@ -204,6 +204,20 @@ def cobot_config_dir() -> Path:
     return xdg_config_home() / "cobot"
 
 
+def ignored_owner_path() -> Path | None:
+    """``~/.config/cobot`` or the flat ``~/.config/cobot.rules`` when it exists and is not read:
+    nothing in the environment places the owner folder, and a cobot file under ``~/.claude``
+    wins by being there. A link to the folder that is read is not a second folder."""
+    if os.environ.get("COBOT_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR"):
+        return None
+    if not legacy_claude_cobot_present():
+        return None
+    xdg, legacy = xdg_config_home(), Path.home() / ".claude"
+    read = {(legacy / "cobot").resolve(), (legacy / "cobot.rules").resolve()}
+    others = (path for path in (xdg / "cobot", xdg / "cobot.rules") if path.exists())
+    return next((path for path in others if path.resolve() not in read), None)
+
+
 def owner_rules_path() -> Path:
     """Host-agnostic owner rules file (``cobot.rules``)."""
     if explicit := os.environ.get("COBOT_RULES_OWNER"):
@@ -220,6 +234,10 @@ def owner_rules_path() -> Path:
     return flat if flat.exists() and not nested.exists() else nested
 
 
+# what Claude Code takes as an agent's model: the aliases an Agent call accepts, and ``inherit``
+# in an agent file (code.claude.com/docs/en/sub-agents, read 2026-12-02). A full model id is
+# valid in an agent file only, and cobot applies an override per call.
+CLAUDE_MODELS = frozenset({"sonnet", "opus", "haiku", "fable", "inherit"})
 AGENT_NAME_RE = re.compile(r"^\*|[a-z][a-z0-9-]*$")
 
 

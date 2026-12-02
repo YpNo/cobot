@@ -65,6 +65,11 @@ All notable changes to this project are documented here. The format follows
   `/cobot:debug` routes a device that will not pair, drops off or goes unavailable to it.
 - **Device management in `expert-homeassistant`.** A new reference covers entity states,
   firmware updates, backups and the `ha` command.
+- **`fable` as an agent model under Claude Code.** `COBOT_AGENT_MODELS=challenger=fable` and
+  `models.json` accept the alias, which the lead passes on the Agent call. A full model id is
+  still refused, and the brief now says why: an Agent call takes an alias only.
+- **`./install.sh --agy` and `--check` say when `agy` is older than 1.5.11**, the minimum the
+  README names. It is a warning: the strict validation that follows is the proof.
 
 ### Changed
 
@@ -111,6 +116,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Two owner folders, one read.** When `~/.claude/cobot` (or `~/.claude/cobot.rules`) and
+  `~/.config/cobot` both exist, the first is read and the second was ignored without a word, so
+  a `models.json` written where the README says had no effect. The session brief now names
+  both and tells the owner to move the files or set `COBOT_CONFIG_DIR`.
 - **A protected folder mounted in a container is no longer silent.** With
   `allow Bash(docker run*)` in your owner rules, `docker run -v ~/.claude:/c …` ran with no
   prompt, and so did a mount of `~/.kube`, `~/.config/cobot` or `~/.gemini`. The host side of

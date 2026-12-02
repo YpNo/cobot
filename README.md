@@ -102,6 +102,7 @@ Read further:
 ## Prerequisites
 
 - One host: Claude Code 2.1.285 or newer, or the Antigravity CLI 1.5.11 or newer (or both).
+  `./install.sh --agy` warns when `agy` is older and installs anyway.
 - Python 3.12 or newer on `PATH` as `python3`; cobot's tools use the standard library only.
 - POSIX `sh` and `git`.
 

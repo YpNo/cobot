@@ -21,6 +21,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I drops the script dir
 import _cobot_agy as agy  # noqa: E402
 from _cobot_common import (  # noqa: E402
+    CLAUDE_MODELS,
+    cobot_config_dir,
+    ignored_owner_path,
+    owner_rules_path,
     memory_dir,
     plugin_root,
     repo_root,
@@ -34,8 +38,8 @@ MACHINE_LINE_CAP = 160  # cobot-env brief (_cobot_env.BRIEF_CAP)
 LINES_RESERVE = 500 + MACHINE_LINE_CAP  # room kept for the machine, knowledge and dependency lines
 DEADLINE = 25  # seconds shared by every tool call; the hook has 30
 RUNTIMES = ("claude", "agy")
-CLAUDE_MODELS = frozenset({"sonnet", "opus", "haiku", "inherit"})
-PER_CALL_MODELS = frozenset({"sonnet", "opus", "haiku"})  # what an Agent call takes as `model`
+PER_CALL_MODELS = CLAUDE_MODELS - {"inherit"}  # what an Agent call takes as `model`
+ALIAS_ONLY = "Claude Code takes an alias on an Agent call, never a full model id"
 AGY_INSTALL = "./install.sh --agy"
 AGY_SECTION_CAP = 1_850
 AGY_HEADING = "## cobot under Antigravity"
@@ -186,7 +190,20 @@ def model_overrides_line(runtime: str, cwd: str | None) -> str:
         overrides = configured_overrides(runtime, cwd)
         return agy_overrides_line(overrides) if runtime == "agy" else claude_overrides_line(overrides)
     except (OSError, ValueError) as error:
-        return f"agent models: invalid override ({error})"
+        why = f"; {ALIAS_ONLY}" if runtime == "claude" else ""
+        return f"agent models: invalid override ({error}{why})"
+
+
+def owner_folder_line() -> str:
+    """Two owner folders exist and one is read: say which, or the owner edits the other in vain."""
+    ignored = ignored_owner_path()
+    if ignored is None:
+        return ""
+    return (
+        f"owner folder: cobot reads `{cobot_config_dir()}` and `{owner_rules_path()}`, because a "
+        f"cobot file exists under `~/.claude`; `{ignored}` also exists and is ignored. Tell the "
+        "owner: move its files there, or set COBOT_CONFIG_DIR."
+    )
 
 
 def build_payload(stdin: str) -> str:
@@ -195,7 +212,7 @@ def build_payload(stdin: str) -> str:
         payload = json.loads(stdin) if stdin.strip() else {}
         cwd = payload.get("cwd")
         overrides = model_overrides_line("claude", cwd)
-        head_parts = [p for p in (protocol, overrides) if p]
+        head_parts = [p for p in (protocol, overrides, owner_folder_line()) if p]
         room = TOTAL_CAP - sum(len(p) for p in head_parts)
         parts = [*head_parts, *brief_parts(cwd, room)]
     except Exception as error:  # noqa: BLE001 - a session must still start
@@ -284,7 +301,8 @@ def agy_answer(stdin: str) -> str:
         warning = workspace_warning(
             [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
         )
-        head += [line for line in (model_overrides_line("agy", project), default_group_warning(), warning) if line]
+        lines = (model_overrides_line("agy", project), owner_folder_line(), default_group_warning(), warning)
+        head += [line for line in lines if line]
         room = TOTAL_CAP - sum(len(part) for part in head)
         tail = (
             brief_parts(project, room)

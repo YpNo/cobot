@@ -51,6 +51,8 @@ DEVICE_TOOLS = frozenset(
     # owner, Q7, 2026-11-28, verbatim: "Ask on both" (mosquitto_sub reads the device's broker with
     # its credentials; mosquitto_rr publishes a request as mosquitto_pub does)
     + ["mosquitto_sub", "mosquitto_rr"]
+    # ESPHome's own log reader, documented beside `esphome logs` (esphome.io/guides/cli)
+    + ["aioesphomeapi-logs"]
 )
 ADB_READS = frozenset({"devices", "version", "help"})
 # a node that reaches a device whatever reads or writes it (opening an ESP32's port toggles DTR and
@@ -68,7 +70,9 @@ REMOTE_OPERAND_RE = re.compile(r"(?:rsync|scp|sftp)://|[^-/][^/]*:", re.I)
 HTTPIE_WRITE_RE = re.compile(r"(?:POST|PUT|PATCH|DELETE)|--form|-f|[^-=:@\s][^=:@\s]*(?::?=|@).*")
 SUBCOMMAND_DEVICE = {  # the words that reach a board, per build tool
     "arduino-cli": frozenset({"upload", "burn-bootloader", "monitor"}),
-    "esphome": frozenset({"upload", "run", "logs"}),  # logs: the owner's Q7, "Ask on both"
+    # logs: the owner's Q7, "Ask on both". rename and update-all compile and flash; clean-mqtt and
+    # discover publish to the broker (esphome/__main__.py 2026.11.1, spec expert-esphome)
+    "esphome": frozenset("upload run logs rename update-all clean-mqtt discover".split()),
 }
 PIO = frozenset({"pio", "platformio"})
 PIO_TARGET_RE = re.compile(r"upload|program|erase|fuses|bootloader")
@@ -129,7 +133,21 @@ def device_argv(argv: list[str]) -> list[str]:
             return [tool, *argv[at + 1 :]]
     tools = DEVICE_TOOLS | SUBCOMMAND_DEVICE.keys()  # python3 espota.py, python3 -m esphome logs
     found = next((at for at, name in enumerate(names, 1) if name in tools), None)
-    return [names[found - 1], *argv[found + 1 :]] if found else argv
+    if not found or runs_another_module(argv[1 : found + 1], names[:found], tools):
+        return argv
+    return [names[found - 1], *argv[found + 1 :]]
+
+
+def runs_another_module(words: list[str], names: list[str], tools: frozenset[str] | set[str]) -> bool:
+    """``python3 -m pytest esphome/ -k run`` runs pytest: a folder named like a tool is not the
+    tool. ``words`` end at the tool word, so a ``-m`` of the tool's own (``espota.py -m``,
+    ``pyocd reset -m hw``) is never read. True when the first ``-m`` names a module that is
+    neither a device tool nor a launcher (``python3 -m pipx run esphome run`` reaches esphome)."""
+    at = next((i for i, word in enumerate(words) if word.startswith("-m")), None)
+    if at is None:
+        return False
+    module = names[at] if len(words[at]) > 2 else (names[at + 1] if at + 1 < len(names) else "")
+    return module not in tools and module not in LAUNCHERS
 
 
 def private_host(word: str) -> bool:

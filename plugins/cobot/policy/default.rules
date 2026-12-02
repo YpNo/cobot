@@ -470,7 +470,9 @@ ask Bash(ot-ctl dataset networkkey*) # prints or sets the Thread network key
 ask Bash(ot-ctl dataset pskc*) # prints or sets the Thread commissioning key
 ask Bash(ot-ctl networkkey*) # prints or sets the Thread network key
 ask Bash(ot-ctl pskc*) # prints or sets the Thread commissioning key
-ask Bash(esphome config*--show-secrets*) # prints every secret of the device configuration
+ask Bash(esphome *--show-secrets*) # prints every secret of the device configuration
+ask Bash(python* -m esphome *--show-secrets*) # prints every secret of the device configuration
+ask Bash(python* -mesphome *--show-secrets*) # prints every secret of the device configuration
 never Bash(kubectl config view*--raw*) # prints a credential into the transcript
 never Bash(kubectl get secret --prints-credential) # prints a credential into the transcript
 never Bash(kubectl create token*) # prints a credential into the transcript

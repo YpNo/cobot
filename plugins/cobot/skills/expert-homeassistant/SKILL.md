@@ -22,7 +22,8 @@ tooling: `lang-python`. Versions and dated facts: `references/versions.md`; the 
 `references/ci.md`; the REST and WebSocket APIs, tokens and `hass-cli`: `references/api.md`;
 ZHA and the device, entity, area, floor and label registries: `references/registries.md`;
 states, firmware updates, backups and the `ha` command: `references/devices.md`.
-Zigbee, Z-Wave, Matter and Thread beyond their integrations are `expert-iot-protocols`; any
+Zigbee, Z-Wave, Matter and Thread beyond their integrations are `expert-iot-protocols`; a
+device's ESPHome firmware (its YAML, flashing, OTA, recovery) is `expert-esphome`; any
 other protocol has no expert: say so and propose `/cobot:learn`. Capturing a
 device's traffic or replaying a write against an instance follows
 `../expert-reverse/references/captures.md` (confirmed writes only, stop on a side effect).

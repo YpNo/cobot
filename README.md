@@ -45,7 +45,7 @@ careful colleague would bring:
   kubectl, helm) on one project or context for the session.
 - **Experts on call.** GitHub Actions, GitLab CI, Gitea, CI/CD, containers, Google Cloud,
   Kubernetes, service mesh, UI, API, Home Assistant, home automation radio networks (Zigbee,
-  Z-Wave, Matter, Thread) and reverse-engineering experts; the audits read your files and change nothing.
+  Z-Wave, Matter, Thread), ESPHome devices and reverse-engineering experts; the audits read your files and change nothing.
 
 cobot is a plugin. It runs inside one of two supported hosts, from the same checkout:
 

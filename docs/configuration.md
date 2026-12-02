@@ -428,7 +428,7 @@ so. The claim covers these named printers, not every way a secret can be printed
 - `git credential fill`, `git credential-<helper> get` and `docker-credential-* get`;
 - `ot-ctl dataset active` or `pending` (plain or `-x`), `ot-ctl dataset tlvs`, `ot-ctl networkkey`
   and `ot-ctl pskc`, which print or set a Thread network's keys (`dataset active -ns` redacts them
-  and stays silent), and `esphome config --show-secrets`;
+  and stays silent), and `esphome` with `--show-secrets` on any subcommand (`python3 -m esphome` too);
 - `kubectl config view --raw` or `--flatten`, `kubectl get secret` with an output that prints its
   data (`yaml`, `kyaml`, `json`, `jsonpath`, `go-template`, `custom-columns`, in any case, or
   `--template`), and `kubectl get --raw` of a secrets path (refused);
@@ -639,7 +639,8 @@ consult's procedure carries the rule there.
   `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`,
   `mosquitto_pub`, `mosquitto_sub`, `mosquitto_rr`, `espota`, `pio -t upload|program`,
   `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
-  `esphome upload|run|logs` (`python3 -m esphome` too); any program, a
+  `esphome upload|run|logs|rename|update-all|clean-mqtt|discover` (`python3 -m esphome` too),
+  `aioesphomeapi-logs`; any program, a
   redirection included, that names a serial port, a block device or a USB or HID node
   (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
   it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or

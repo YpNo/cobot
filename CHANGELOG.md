@@ -63,6 +63,13 @@ All notable changes to this project are documented here. The format follows
   a coordinator or controller, border routers, and where each network's keys are. Each
   protocol has its own reference, every line dated and read at a primary source.
   `/cobot:debug` routes a device that will not pair, drops off or goes unavailable to it.
+- **`expert-esphome` (decision 45).** ESPHome device firmware: the device YAML (packages,
+  substitutions, `!secret`, external components), each `esphome` command and what it touches,
+  first flash and OTA, safe mode and recovery, and the native API, adoption, firmware updates
+  and Bluetooth proxy with Home Assistant. Four references, every line dated and read at
+  esphome.io or at the source of release 2026.11.1. `/cobot:debug` routes a device that will
+  not compile, update, boot or stay connected to it, and starts with `esphome -q config`, which
+  prints no configuration.
 - **Device management in `expert-homeassistant`.** A new reference covers entity states,
   firmware updates, backups and the `ha` command.
 - **`fable` as an agent model under Claude Code.** `COBOT_AGENT_MODELS=challenger=fable` and
@@ -114,8 +121,18 @@ All notable changes to this project are documented here. The format follows
   and does not ask about it again. The line holds project IDs only and grants nothing;
   `cobot-memory check` warns when it does not count.
 
+- **More `esphome` commands ask as a device step.** `esphome rename` and `esphome update-all`
+  compile and flash (the second, every device of a folder), `esphome clean-mqtt` and
+  `esphome discover` publish to the broker, and `aioesphomeapi-logs` reads a device: they were
+  silent while `esphome upload` asked. No allow line and no grant answers a device step.
+  `--show-secrets` now asks on every spelling, `esphome -s k v config … --show-secrets` and
+  `python3 -m esphome` included.
+
 ### Fixed
 
+- **A folder named like a device tool is not the tool.** `python3 -m pytest esphome/ -k run`
+  asked as a device step, with no allow able to silence it. Under `python3 -m <module>` the
+  module decides: pytest runs, not esphome.
 - **Two owner folders, one read.** When `~/.claude/cobot` (or `~/.claude/cobot.rules`) and
   `~/.config/cobot` both exist, the first is read and the second was ignored without a word, so
   a `models.json` written where the README says had no effect. The session brief now names

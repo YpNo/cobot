@@ -69,7 +69,7 @@ cobot/
                     SKILL.md (+ refs)                                  paths-gated, not user-invocable
       expert-gha/ expert-containers/ expert-cicd/ expert-gitlab-ci/ expert-gitea/ expert-ui/ expert-api/
       expert-gcp/ expert-kubernetes/ expert-service-mesh/ expert-homeassistant/ expert-reverse/
-      expert-iot-protocols/
+      expert-iot-protocols/ expert-esphome/
                     SKILL.md (+ refs)                                  idiom, paths-gated inline
       consult/  SKILL.md (router: one cobot:consultant per domain, in one message)
                 domains/gha.md containers.md gitlab-ci.md ui.md gcp.md kubernetes.md service-mesh.md

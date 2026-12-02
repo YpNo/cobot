@@ -3,8 +3,8 @@ name: expert-iot-protocols
 description: >-
   Zigbee (ZHA, Zigbee2MQTT), Z-Wave (Z-Wave JS), Matter and Thread under Home Assistant, these
   four only: pairing and commissioning, backup and migration of a coordinator or controller,
-  border routers, where each network's keys are. Any other protocol (Modbus, KNX, Bluetooth,
-  ESPHome): none.
+  border routers, where each network's keys are. Any other protocol (Modbus, KNX, Bluetooth):
+  none.
 paths:
   - "**/zigbee2mqtt/**"
   - "**/zwave-js*/**"
@@ -15,7 +15,8 @@ user-invocable: false
 
 CONTEXT.md and the governance file override it; a project's Constraints win. Home Assistant
 itself (integrations, configuration, the APIs, `hass-cli`, the registries, device management)
-is `../expert-homeassistant/SKILL.md`. One reference per protocol, each line dated and sourced:
+is `../expert-homeassistant/SKILL.md`; a device's ESPHome firmware (its YAML, flashing, OTA, a
+Thread or Zigbee build) is `../expert-esphome/SKILL.md`. One reference per protocol, each line dated and sourced:
 `references/zigbee.md`, `references/zwave.md`, `references/matter.md`, `references/thread.md`.
 Read the one the symptom names, not all four. Refresh or extend them with
 `/cobot:learn iot-protocols`. A protocol outside the four has no expert: say so and propose

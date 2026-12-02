@@ -223,7 +223,7 @@ The gate, the session brief, the skills and the eleven agents come along. What a
   (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`,
   outward, destructive, credential, `swarm add`, and shell-wrapper calls emit `force_ask`, and
   `never` rows emit `deny`. A runner asks with `force_ask` too when a variable set before it runs
-  other code (`GIT_EDITOR=…`, `PYTHONPATH=…`) or when a rule of yours asks about it. No allow line
+  other code (`GIT_EDITOR=…`, `BASH_ENV=…`) or when a rule of yours asks about it. No allow line
   is offered under `agy`: its payload names no agent, so an owner `allow` reaches every subagent.
   `/rules sync --runtime agy` renders `~/.gemini/antigravity-cli/settings.json` permissions
   without writing to it.

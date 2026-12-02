@@ -215,7 +215,7 @@ def test_wrap_longExportCommand_staysInTime(rules, project):
 def test_wrap_escapedQuotes_keepTheStartVariableAsk(rules, project):
     """Wrap security review: ``\\'`` misread as a quote blanked the ``;`` before the name."""
     for command in (
-        "echo \\';NODE_OPTIONS=--require=/tmp/x.js node app.js;echo \\'",
+        "echo \\';BASH_ENV=/tmp/x.sh ls;echo \\'",  # a start variable the gate still reads
         "echo \\';CLAUDE_CODE_SIMPLE=1 claude -p x;echo \\'",
     ):
         assert decide(rules, command) == "ask", command

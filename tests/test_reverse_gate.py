@@ -191,7 +191,6 @@ RUN_ASK = [
     "chmod +x squashfs-root/bin/x",
     "chmod u+x ./_fw.bin.extracted/x",
     "chmod 755 extractions/x",
-    "QEMU_LD_PREFIX=x ./run.sh",
     # bypass review (fix C): after a cd or pushd into a root, other interpreters, find -exec over
     # a root, chmod -R on the folder itself, comma modes, binwalk 2's second image
     "cd squashfs-root && ./bin/busybox",
@@ -620,8 +619,9 @@ def test_sandboxBaseline_asksWithoutAHostileNote(rules):
 @pytest.mark.parametrize(
     "name", ["QEMU_LD_PREFIX", "QEMU_SET_ENV", "WIRESHARK_PLUGIN_DIR", "RZ_CONFIG", "SIGROKDECODE_DIR"]
 )
-def test_startVariables_reverseTools_ask(rules, name):
-    assert decide(rules, f"{name}=x ls") == "ask"
+def test_startVariables_reverseTools_outsideTheModel_staySilent(rules, name):
+    # outside the model (ADR-0010 point 3, spec gate-reductions B2): asked before 2026-12-02
+    assert decide(rules, f"{name}=x ls") is None
 
 
 @pytest.mark.parametrize("kind", ["esptool", "adb", "fastboot", "flashrom", "device"])

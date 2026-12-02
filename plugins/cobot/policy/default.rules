@@ -8,7 +8,6 @@ never Bash(git push -f*)
 never Bash(git push * --force*)
 never Bash(git push * -f)
 never Bash(git push * -f *)
-never Bash(git push * --force-with-lease*)
 never Bash(git push +*)
 # authorship: no attribution footer, no AI named as author (decision 18; not a word ban)
 never Bash(git commit*Co-Authored-By*)
@@ -420,7 +419,6 @@ ask Bash(npm logout*) # changes the npm account this machine uses
 ask Bash(npm adduser*) # changes the npm account this machine uses
 ask Bash(npm set*) # writes your npm configuration
 ask Bash(npm config set*) # writes your npm configuration
-ask Bash(npm config delete*) # writes your npm configuration
 ask Bash(npm config edit*) # writes your npm configuration
 ask Bash(npm config rm*) # writes your npm configuration
 ask Bash(npm config del*) # writes your npm configuration
@@ -768,7 +766,6 @@ ask Bash(docker system prune*)
 ask Bash(podman system prune*)
 ask Bash(docker volume rm*)
 ask Bash(docker rm*)
-ask Bash(docker rmi*)
 ask Bash(docker login*)
 ask Bash(podman login*)
 ask Bash(podman run*)
@@ -938,11 +935,12 @@ ask Write(.mcp.json)
 # stays silent when it only could (spec gate-f58, story 6: glob_names_asked_file).
 
 # agent scopes: consultant and learner are read-only. Everything asks except this read list
-# (an agent-scoped allow in this layer silences the gate; never rules above still win).
-ask Bash(*) @consultant
-ask Bash(*) @learner
-# who runs git commit: the lead. Each cobot agent that has Bash is refused by name (auditor and
-# investigator through @consultant; the challenger has no Bash), so the owner's
+# (an agent-scoped allow in this layer silences the gate; never rules above still win). @reader
+# reaches every agent @consultant or @learner reaches (the auditor and investigator too): the
+# rows both share, written once (spec gate-reductions, A1); @consultant rows are its own.
+ask Bash(*) @reader
+# who runs git commit: the lead. Each cobot agent that has Bash is refused by name (the read-only
+# four through @reader; the challenger has no Bash), so the owner's
 # `allow Bash(git commit*)` silences the lead's commits only. An agent cobot does not ship follows
 # the plain row and that allow. Claude Code only: Antigravity's payload names no agent.
 never Bash(git commit*) @builder # the lead commits; report the change instead
@@ -951,46 +949,45 @@ never Bash(git commit*) @python-builder # the lead commits; report the change in
 never Bash(git commit*) @rust-builder # the lead commits; report the change instead
 never Bash(git commit*) @terraform-builder # the lead commits; report the change instead
 never Bash(git commit*) @typescript-builder # the lead commits; report the change instead
-never Bash(git commit*) @consultant # the lead commits; report the change instead
-never Bash(git commit*) @learner # the lead commits; report the change instead
-allow Bash(git status*) @consultant
-allow Bash(git log*) @consultant
-allow Bash(git show*) @consultant
-allow Bash(git diff*) @consultant
-allow Bash(git blame*) @consultant
-allow Bash(git remote -v) @consultant
-allow Bash(git rev-parse*) @consultant
-allow Bash(git ls-files*) @consultant
-allow Bash(git branch*) @consultant
-allow Bash(git tag --list*) @consultant
-allow Bash(gh pr view*) @consultant
-allow Bash(gh pr checks*) @consultant
-allow Bash(gh pr diff*) @consultant
-allow Bash(gh pr list*) @consultant
-allow Bash(gh issue view*) @consultant
-allow Bash(gh issue list*) @consultant
-allow Bash(gh run view*) @consultant
-allow Bash(gh run list*) @consultant
-allow Bash(gh release view*) @consultant
-allow Bash(gh release list*) @consultant
-allow Bash(gh api repos/*) @consultant
-allow Bash(gh api users/*) @consultant
-allow Bash(gh api orgs/*) @consultant
-allow Bash(glab api projects/*) @consultant
-allow Bash(glab api groups/*) @consultant
-allow Bash(glab api users/*) @consultant
-allow Bash(glab ci status*) @consultant
-allow Bash(glab ci list*) @consultant
-allow Bash(glab ci get*) @consultant
-allow Bash(glab ci trace*) @consultant
-allow Bash(glab ci lint*) @consultant
-allow Bash(glab mr view*) @consultant
-allow Bash(glab mr list*) @consultant
-allow Bash(glab mr diff*) @consultant
-allow Bash(glab repo view*) @consultant
-allow Bash(glab release list*) @consultant
-allow Bash(glab release view*) @consultant
-allow Bash(zizmor*) @consultant
+never Bash(git commit*) @reader # the lead commits; report the change instead
+allow Bash(git status*) @reader
+allow Bash(git log*) @reader
+allow Bash(git show*) @reader
+allow Bash(git diff*) @reader
+allow Bash(git blame*) @reader
+allow Bash(git remote -v) @reader
+allow Bash(git rev-parse*) @reader
+allow Bash(git ls-files*) @reader
+allow Bash(git branch*) @reader
+allow Bash(git tag --list*) @reader
+allow Bash(gh pr view*) @reader
+allow Bash(gh pr checks*) @reader
+allow Bash(gh pr diff*) @reader
+allow Bash(gh pr list*) @reader
+allow Bash(gh issue view*) @reader
+allow Bash(gh issue list*) @reader
+allow Bash(gh run view*) @reader
+allow Bash(gh run list*) @reader
+allow Bash(gh release view*) @reader
+allow Bash(gh release list*) @reader
+allow Bash(gh api repos/*) @reader
+allow Bash(gh api users/*) @reader
+allow Bash(gh api orgs/*) @reader
+allow Bash(glab api projects/*) @reader
+allow Bash(glab api groups/*) @reader
+allow Bash(glab api users/*) @reader
+allow Bash(glab ci status*) @reader
+allow Bash(glab ci list*) @reader
+allow Bash(glab ci get*) @reader
+allow Bash(glab ci trace*) @reader
+allow Bash(glab ci lint*) @reader
+allow Bash(glab mr view*) @reader
+allow Bash(glab mr list*) @reader
+allow Bash(glab mr diff*) @reader
+allow Bash(glab repo view*) @reader
+allow Bash(glab release list*) @reader
+allow Bash(glab release view*) @reader
+allow Bash(zizmor*) @reader
 # scanners, read-only forms only (a fixer or a build would execute repository content)
 allow Bash(trivy fs*) @consultant
 allow Bash(trivy config*) @consultant
@@ -1018,41 +1015,41 @@ allow Bash(docker compose config*) @consultant
 allow Bash(docker buildx imagetools inspect*) @consultant
 allow Bash(cosign verify*) @consultant
 allow Bash(actionlint*) @consultant
-allow Bash(cargo tree*) @consultant
-allow Bash(cargo metadata*) @consultant
-allow Bash(cargo --version) @consultant
-allow Bash(rustc --version) @consultant
-allow Bash(go list*) @consultant
-allow Bash(go version) @consultant
-allow Bash(go env*) @consultant
-allow Bash(terraform version) @consultant
-allow Bash(terraform providers*) @consultant
-allow Bash(tofu version) @consultant
-allow Bash(python3 --version) @consultant
-allow Bash(node --version) @consultant
+allow Bash(cargo tree*) @reader
+allow Bash(cargo metadata*) @reader
+allow Bash(cargo --version) @reader
+allow Bash(rustc --version) @reader
+allow Bash(go list*) @reader
+allow Bash(go version) @reader
+allow Bash(go env*) @reader
+allow Bash(terraform version) @reader
+allow Bash(terraform providers*) @reader
+allow Bash(tofu version) @reader
+allow Bash(python3 --version) @reader
+allow Bash(node --version) @reader
 allow Bash(pwd) @consultant
-allow Bash(ls*) @consultant
-allow Bash(cat*) @consultant
-allow Bash(head*) @consultant
-allow Bash(tail*) @consultant
-allow Bash(wc*) @consultant
-allow Bash(file*) @consultant
-allow Bash(stat*) @consultant
-allow Bash(du*) @consultant
-allow Bash(tree*) @consultant
-allow Bash(jq*) @consultant
-allow Bash(yq*) @consultant
-allow Bash(sort*) @consultant
-allow Bash(uniq*) @consultant
-allow Bash(grep*) @consultant
-allow Bash(rg*) @consultant
-allow Bash(fd*) @consultant
-allow Bash(which*) @consultant
-allow Bash(find*) @consultant
-allow Bash(diff*) @consultant
-allow Bash(sha256sum*) @consultant
-allow Bash(curl -s*) @consultant
-allow Bash(curl --silent*) @consultant
+allow Bash(ls*) @reader
+allow Bash(cat*) @reader
+allow Bash(head*) @reader
+allow Bash(tail*) @reader
+allow Bash(wc*) @reader
+allow Bash(file*) @reader
+allow Bash(stat*) @reader
+allow Bash(du*) @reader
+allow Bash(tree*) @reader
+allow Bash(jq*) @reader
+allow Bash(yq*) @reader
+allow Bash(sort*) @reader
+allow Bash(uniq*) @reader
+allow Bash(grep*) @reader
+allow Bash(rg*) @reader
+allow Bash(fd*) @reader
+allow Bash(which*) @reader
+allow Bash(find*) @reader
+allow Bash(diff*) @reader
+allow Bash(sha256sum*) @reader
+allow Bash(curl -s*) @reader
+allow Bash(curl --silent*) @reader
 # the investigator's inspect layer (spec cobot-reverse, T06): hostile firmware, binaries and
 # recordings, read by tools with no command language, each under an allowlist of options
 # (_cobot_inspect). @investigator matches cobot:investigator only; the consultant and the
@@ -1074,216 +1071,77 @@ allow Bash(sigrok-cli *) @investigator
 ask WebFetch(*) @investigator
 # curl is the same way out (bypass review 2026-11-28): the consultant's curl -s rows do not reach
 # the investigator; _cobot_reverse.probe_fetch asks for it in every form, a glob in the URL too
-allow Bash(git status*) @learner
-allow Bash(git log*) @learner
-allow Bash(git show*) @learner
-allow Bash(git diff*) @learner
-allow Bash(git blame*) @learner
-allow Bash(git remote -v) @learner
-allow Bash(git rev-parse*) @learner
-allow Bash(git ls-files*) @learner
-allow Bash(git branch*) @learner
-allow Bash(git tag --list*) @learner
-allow Bash(gh pr view*) @learner
-allow Bash(gh pr checks*) @learner
-allow Bash(gh pr diff*) @learner
-allow Bash(gh pr list*) @learner
-allow Bash(gh issue view*) @learner
-allow Bash(gh issue list*) @learner
-allow Bash(gh run view*) @learner
-allow Bash(gh run list*) @learner
-allow Bash(gh release view*) @learner
-allow Bash(gh release list*) @learner
-allow Bash(gh api repos/*) @learner
-allow Bash(gh api users/*) @learner
-allow Bash(gh api orgs/*) @learner
-allow Bash(glab api projects/*) @learner
-allow Bash(glab api groups/*) @learner
-allow Bash(glab api users/*) @learner
-allow Bash(glab ci status*) @learner
-allow Bash(glab ci list*) @learner
-allow Bash(glab ci get*) @learner
-allow Bash(glab ci trace*) @learner
-allow Bash(glab ci lint*) @learner
-allow Bash(glab mr view*) @learner
-allow Bash(glab mr list*) @learner
-allow Bash(glab mr diff*) @learner
-allow Bash(glab repo view*) @learner
-allow Bash(glab release list*) @learner
-allow Bash(glab release view*) @learner
-allow Bash(zizmor*) @learner
-allow Bash(cargo tree*) @learner
-allow Bash(cargo metadata*) @learner
-allow Bash(cargo --version) @learner
-allow Bash(rustc --version) @learner
-allow Bash(go list*) @learner
-allow Bash(go version) @learner
-allow Bash(go env*) @learner
-allow Bash(terraform version) @learner
-allow Bash(terraform providers*) @learner
-allow Bash(tofu version) @learner
-allow Bash(python3 --version) @learner
-allow Bash(node --version) @learner
-allow Bash(ls*) @learner
-allow Bash(cat*) @learner
-allow Bash(head*) @learner
-allow Bash(tail*) @learner
-allow Bash(wc*) @learner
-allow Bash(file*) @learner
-allow Bash(stat*) @learner
-allow Bash(du*) @learner
-allow Bash(tree*) @learner
-allow Bash(jq*) @learner
-allow Bash(yq*) @learner
-allow Bash(sort*) @learner
-allow Bash(uniq*) @learner
-allow Bash(grep*) @learner
-allow Bash(rg*) @learner
-allow Bash(fd*) @learner
-allow Bash(which*) @learner
-allow Bash(find*) @learner
-allow Bash(diff*) @learner
-allow Bash(sha256sum*) @learner
-allow Bash(curl -s*) @learner
-allow Bash(curl --silent*) @learner
 
 # cloud reads for the read-only agents (decision 28): silent like gh api repos/*. The gate cuts a
 # gcloud command after its verb, so the gcloud rows carry no trailing star; a segment that could
 # run repository content (an environment assignment, git -c, --kubeconfig, --post-renderer,
 # --enable-exec, --enable-helm) never matches these allows. Secret values stay out: the never
 # rows below win over every allow.
-never Bash(kubectl get *[sS][eE][cC][rR][eE][tT]*) @consultant
-never Bash(kubectl get *[sS][eE][cC][rR][eE][tT]*) @learner
-never Bash(kubectl get *-f *) @consultant
-never Bash(kubectl get *-f *) @learner
-never Bash(kubectl get *-k *) @consultant
-never Bash(kubectl get *-k *) @learner
-never Bash(kubectl get *--filename*) @consultant
-never Bash(kubectl get *--filename*) @learner
-never Bash(kubectl get *--kustomize*) @consultant
-never Bash(kubectl get *--kustomize*) @learner
-never Bash(kubectl config view*--raw*) @consultant
-never Bash(kubectl config view*--raw*) @learner
-never Bash(kubectl config view*--flatten*) @consultant
-never Bash(kubectl config view*--flatten*) @learner
+never Bash(kubectl get *[sS][eE][cC][rR][eE][tT]*) @reader
+never Bash(kubectl get *-f *) @reader
+never Bash(kubectl get *-k *) @reader
+never Bash(kubectl get *--filename*) @reader
+never Bash(kubectl get *--kustomize*) @reader
+never Bash(kubectl config view*--raw*) @reader
+never Bash(kubectl config view*--flatten*) @reader
 # the kubeconfig holds cluster credentials; anchored at the command so a glob elsewhere is no match
-never Bash(cat ~/.kube/*) @consultant
-never Bash(cat -* ~/.kube/*) @consultant
-never Bash(cat $HOME/.kube/*) @consultant
-never Bash(head ~/.kube/*) @consultant
-never Bash(head -* ~/.kube/*) @consultant
-never Bash(head $HOME/.kube/*) @consultant
-never Bash(tail ~/.kube/*) @consultant
-never Bash(tail -* ~/.kube/*) @consultant
-never Bash(tail $HOME/.kube/*) @consultant
-never Bash(cat ~/.kube/*) @learner
-never Bash(cat -* ~/.kube/*) @learner
-never Bash(cat $HOME/.kube/*) @learner
-never Bash(head ~/.kube/*) @learner
-never Bash(head -* ~/.kube/*) @learner
-never Bash(head $HOME/.kube/*) @learner
-never Bash(tail ~/.kube/*) @learner
-never Bash(tail -* ~/.kube/*) @learner
-never Bash(tail $HOME/.kube/*) @learner
-allow Bash(gcloud * list) @consultant
-allow Bash(gcloud * describe) @consultant
-allow Bash(gcloud * get-iam-policy) @consultant
-allow Bash(gcloud * get-value) @consultant
-allow Bash(gcloud * get-ancestors) @consultant
-allow Bash(gcloud * read) @consultant
-allow Bash(gcloud * ls) @consultant
-allow Bash(gcloud version) @consultant
-allow Bash(kubectl get*) @consultant
-allow Bash(kubectl describe*) @consultant
-allow Bash(kubectl logs*) @consultant
-allow Bash(kubectl diff*) @consultant
-allow Bash(kubectl explain*) @consultant
-allow Bash(kubectl top*) @consultant
-allow Bash(kubectl events*) @consultant
-allow Bash(kubectl api-resources*) @consultant
-allow Bash(kubectl api-versions*) @consultant
-allow Bash(kubectl version*) @consultant
-allow Bash(kubectl cluster-info) @consultant
-allow Bash(kubectl auth can-i*) @consultant
-allow Bash(kubectl config view*) @consultant
-allow Bash(kubectl config current-context*) @consultant
-allow Bash(kubectl config get-contexts*) @consultant
-allow Bash(kubectl kustomize*) @consultant
-allow Bash(kubectl rollout status*) @consultant
-allow Bash(kubectl rollout history*) @consultant
-allow Bash(helm template*) @consultant
-allow Bash(helm lint*) @consultant
-allow Bash(helm list*) @consultant
-allow Bash(helm ls*) @consultant
-allow Bash(helm status*) @consultant
-allow Bash(helm show*) @consultant
-allow Bash(helm search*) @consultant
-allow Bash(helm history*) @consultant
-allow Bash(helm env*) @consultant
-allow Bash(helm version*) @consultant
-allow Bash(helm verify*) @consultant
-allow Bash(helm dependency list*) @consultant
-allow Bash(helm get notes*) @consultant
-allow Bash(helm get metadata*) @consultant
-allow Bash(helm get hooks*) @consultant
-allow Bash(kustomize build*) @consultant
-allow Bash(kubeconform*) @consultant
-allow Bash(istioctl analyze*) @consultant
-allow Bash(istioctl proxy-status*) @consultant
-allow Bash(istioctl proxy-config*) @consultant
-allow Bash(istioctl version*) @consultant
-allow Bash(istioctl verify-install*) @consultant
-allow Bash(istioctl waypoint list*) @consultant
-allow Bash(istioctl waypoint status*) @consultant
-allow Bash(istioctl tag list*) @consultant
-allow Bash(gcloud * list) @learner
-allow Bash(gcloud * describe) @learner
-allow Bash(gcloud * get-iam-policy) @learner
-allow Bash(gcloud * get-value) @learner
-allow Bash(gcloud * get-ancestors) @learner
-allow Bash(gcloud * read) @learner
-allow Bash(gcloud * ls) @learner
-allow Bash(gcloud version) @learner
-allow Bash(kubectl get*) @learner
-allow Bash(kubectl describe*) @learner
-allow Bash(kubectl logs*) @learner
-allow Bash(kubectl diff*) @learner
-allow Bash(kubectl explain*) @learner
-allow Bash(kubectl top*) @learner
-allow Bash(kubectl events*) @learner
-allow Bash(kubectl api-resources*) @learner
-allow Bash(kubectl api-versions*) @learner
-allow Bash(kubectl version*) @learner
-allow Bash(kubectl cluster-info) @learner
-allow Bash(kubectl auth can-i*) @learner
-allow Bash(kubectl config view*) @learner
-allow Bash(kubectl config current-context*) @learner
-allow Bash(kubectl config get-contexts*) @learner
-allow Bash(kubectl kustomize*) @learner
-allow Bash(kubectl rollout status*) @learner
-allow Bash(kubectl rollout history*) @learner
-allow Bash(helm template*) @learner
-allow Bash(helm lint*) @learner
-allow Bash(helm list*) @learner
-allow Bash(helm ls*) @learner
-allow Bash(helm status*) @learner
-allow Bash(helm show*) @learner
-allow Bash(helm search*) @learner
-allow Bash(helm history*) @learner
-allow Bash(helm env*) @learner
-allow Bash(helm version*) @learner
-allow Bash(helm verify*) @learner
-allow Bash(helm dependency list*) @learner
-allow Bash(helm get notes*) @learner
-allow Bash(helm get metadata*) @learner
-allow Bash(helm get hooks*) @learner
-allow Bash(kustomize build*) @learner
-allow Bash(kubeconform*) @learner
-allow Bash(istioctl analyze*) @learner
-allow Bash(istioctl proxy-status*) @learner
-allow Bash(istioctl proxy-config*) @learner
-allow Bash(istioctl version*) @learner
-allow Bash(istioctl verify-install*) @learner
-allow Bash(istioctl waypoint list*) @learner
-allow Bash(istioctl waypoint status*) @learner
-allow Bash(istioctl tag list*) @learner
+never Bash(cat ~/.kube/*) @reader
+never Bash(cat -* ~/.kube/*) @reader
+never Bash(cat $HOME/.kube/*) @reader
+never Bash(head ~/.kube/*) @reader
+never Bash(head -* ~/.kube/*) @reader
+never Bash(head $HOME/.kube/*) @reader
+never Bash(tail ~/.kube/*) @reader
+never Bash(tail -* ~/.kube/*) @reader
+never Bash(tail $HOME/.kube/*) @reader
+allow Bash(gcloud * list) @reader
+allow Bash(gcloud * describe) @reader
+allow Bash(gcloud * get-iam-policy) @reader
+allow Bash(gcloud * get-value) @reader
+allow Bash(gcloud * get-ancestors) @reader
+allow Bash(gcloud * read) @reader
+allow Bash(gcloud * ls) @reader
+allow Bash(gcloud version) @reader
+allow Bash(kubectl get*) @reader
+allow Bash(kubectl describe*) @reader
+allow Bash(kubectl logs*) @reader
+allow Bash(kubectl diff*) @reader
+allow Bash(kubectl explain*) @reader
+allow Bash(kubectl top*) @reader
+allow Bash(kubectl events*) @reader
+allow Bash(kubectl api-resources*) @reader
+allow Bash(kubectl api-versions*) @reader
+allow Bash(kubectl version*) @reader
+allow Bash(kubectl cluster-info) @reader
+allow Bash(kubectl auth can-i*) @reader
+allow Bash(kubectl config view*) @reader
+allow Bash(kubectl config current-context*) @reader
+allow Bash(kubectl config get-contexts*) @reader
+allow Bash(kubectl kustomize*) @reader
+allow Bash(kubectl rollout status*) @reader
+allow Bash(kubectl rollout history*) @reader
+allow Bash(helm template*) @reader
+allow Bash(helm lint*) @reader
+allow Bash(helm list*) @reader
+allow Bash(helm ls*) @reader
+allow Bash(helm status*) @reader
+allow Bash(helm show*) @reader
+allow Bash(helm search*) @reader
+allow Bash(helm history*) @reader
+allow Bash(helm env*) @reader
+allow Bash(helm version*) @reader
+allow Bash(helm verify*) @reader
+allow Bash(helm dependency list*) @reader
+allow Bash(helm get notes*) @reader
+allow Bash(helm get metadata*) @reader
+allow Bash(helm get hooks*) @reader
+allow Bash(kustomize build*) @reader
+allow Bash(kubeconform*) @reader
+allow Bash(istioctl analyze*) @reader
+allow Bash(istioctl proxy-status*) @reader
+allow Bash(istioctl proxy-config*) @reader
+allow Bash(istioctl version*) @reader
+allow Bash(istioctl verify-install*) @reader
+allow Bash(istioctl waypoint list*) @reader
+allow Bash(istioctl waypoint status*) @reader
+allow Bash(istioctl tag list*) @reader

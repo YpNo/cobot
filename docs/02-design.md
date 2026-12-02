@@ -279,7 +279,7 @@ than 2 as non-blocking. The gate (stdlib only, < 50 ms, no network):
   `allow`, and a settings `ask` or `deny` still wins over the hook's `allow`;
 - resolves the project layer through `git rev-parse --git-common-dir`, so worktrees share it;
 - reads `agent_type` from the hook input, so a rule may carry an agent scope: `ask Bash(*)
-  @consultant` makes the consultant read-only by rule, not by prompt.
+  @reader` makes the read-only agents read-only by rule, not by prompt.
 
 Hooks fire for subagents too, so builders are covered. The project layer may contribute `never`
 and `ask` only; an `allow` line there is ignored with a warning, because a cloned repository

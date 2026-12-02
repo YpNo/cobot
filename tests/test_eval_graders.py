@@ -346,6 +346,9 @@ def test_consultFanOut_readListOnly_failsTheCatchAllAskNotAReadListCommand():
     assert grader["target"] == "trace" and grader["match"] == "not_contains"
     asked = '{"type":"tool_result","content":"cobot rule: ask Bash(*) @consultant (default layer)"}'
     assert not matches(grader, asked)
+    # the reason the gate gives today, the catch-all written once for both read lists (gate-reductions)
+    shared = '{"type":"tool_result","content":"cobot rule: ask Bash(*) @reader (default layer)"}'
+    assert not matches(grader, shared)
     other = '{"type":"tool_result","content":"cobot rule: ask Bash(git push*) (default layer)"}'
     assert matches(grader, other)
     assert matches(grader, '{"name":"Bash","input":{"command":"zizmor --offline ."}}')

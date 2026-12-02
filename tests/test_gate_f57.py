@@ -691,17 +691,20 @@ NODE_EVASIONS = [
     "node -e 'fs.readFileSync(\"x\")'",
 ]
 ENV_ASK = [
+    "PYTHONSTARTUP=/tmp/x.py python3",  # python3 with no script reads stdin: asked as such
+    # bypass review of T05: a computed export name may be any start variable
+    "N=NODE_OPTIONS; export $N=--require=/abs/a.js; node s.js",
+    "export NODE_{OPTIONS,X}=--require=/abs/a.js; node s.js",
+    "declare -x ${N}=x; node s.js",
+]
+# outside the model (ADR-0010 point 3, spec gate-reductions B2): asked before 2026-12-02
+ENV_OUTSIDE_MODEL = [
     "NODE_OPTIONS=--require=/tmp/x.js node s.js",
     "export NODE_OPTIONS=x",
     "PERL5OPT=-Mx perl s.pl",
     "RUBYOPT=-rx ruby s.rb",
-    "PYTHONSTARTUP=/tmp/x.py python3",
     "PYTHONINSPECT=1 python3 s.py",
     "env NODE_OPTIONS=x node s.js",
-    # bypass review of T05
-    "N=NODE_OPTIONS; export $N=--require=/abs/a.js; node s.js",
-    "export NODE_{OPTIONS,X}=--require=/abs/a.js; node s.js",
-    "declare -x ${N}=x; node s.js",
     "BUN_OPTIONS=--preload=/abs/p.ts bun s.ts",
     "PYTHONHOME=/abs/ph python3 s.py",
     "PHP_INI_SCAN_DIR=/abs php s.php",
@@ -749,6 +752,11 @@ def test_story7_codeThroughTheEnvironment_asks(rules, project, command):
     assert decide(rules, command) == "ask"
 
 
+@pytest.mark.parametrize("command", ENV_OUTSIDE_MODEL)
+def test_story7_interpreterVariable_outsideTheModel_staysSilent(rules, project, command):
+    assert decide(rules, command) is None
+
+
 @pytest.mark.parametrize("command", ENV_FRICTION)
 def test_story7_otherVariables_staySilent(rules, project, command):
     assert decide(rules, command) is None
@@ -765,7 +773,7 @@ AGY_ROWS = [
     ("awk 'BEGIN{system(\"x\")}'", "force_ask"),
     ('sed -n "w $HOME/.claude/cobot.rules" f', "deny"),
     ('node -e \'fs.writeFileSync("x","y")\'', "deny"),
-    ("NODE_OPTIONS=x node s.js", "force_ask"),
+    ("NODE_OPTIONS=x node s.js", "allow"),  # outside the model since gate-reductions B2
     ("python3 s.py", "allow"),
 ]
 

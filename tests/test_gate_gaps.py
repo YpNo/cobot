@@ -197,10 +197,10 @@ def test_rebase_isNeverOffered_commitStillIs(rules, tmp_path, monkeypatch):
 def test_ownerAllow_unscoped_doesNotOpenACommandToAReadOnlyAgent(rules, owner_layer, agent):
     owner_layer("allow Bash(git push*)")
     decision, reason = answer_of(rules, "git push origin feat/x", agent)
-    scope = "learner" if agent == "cobot:learner" else "consultant"
     assert decision == "ask"
-    assert reason.startswith(f"cobot rule: ask Bash(*) @{scope} (default layer)")
-    assert f"an owner allow matches but lacks @{scope}" in reason
+    assert reason.startswith("cobot rule: ask Bash(*) @reader (default layer)")
+    # the agent's own scope, never @reader, which would open the line to all four (gate-reductions)
+    assert "an owner allow matches but lacks @consultant or @learner" in reason
     assert len(reason) <= rules.REASON_LIMIT
 
 

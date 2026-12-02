@@ -249,7 +249,6 @@ DEBUGGER_ASK = [
     # the sole-argument rule
     "gdb --version -ex 'shell x'",
     # T02 review: a perf config can name the program perf report runs
-    "PERF_CONFIG=./x perf annotate --stdio",
     # T02 review: debuggers and disassemblers that run commands
     "r2 -c '!x' f",
     "radare2 -c x f",
@@ -393,7 +392,6 @@ SEARCH_PATH_ASK = [
     "PERL5LIB=/tmp perl x.pl",
     "RUBYLIB=/tmp ruby x.rb",
     "NODE_PATH=/tmp node x.js",
-    "cd /tmp && PYTHONPATH=. python3 x.py",
     "PYTHONPATH=src:/tmp python3 x.py",
     "PYTHONPATH=~/lib python3 x.py",
     "PYTHONPATH=$X python3 x.py",
@@ -474,12 +472,14 @@ def test_story5_longUnsetoptText_isLinear(rules, project):
     assert time.monotonic() - started < 1.0
 
 
-def test_story4_loaderVariables_ask(rules, project):
-    assert_all(rules, LOADER_ASK, "ask")
+def test_story4_loaderVariables_outsideTheModel_staySilent(rules, project):
+    # outside the model (ADR-0010 point 3, spec gate-reductions B2): asked before 2026-12-02
+    assert_all(rules, LOADER_ASK, None)
 
 
-def test_story4_searchPathOutside_asks(rules, project):
-    assert_all(rules, SEARCH_PATH_ASK, "ask")
+def test_story4_searchPathOutside_outsideTheModel_staysSilent(rules, project):
+    # outside the model (ADR-0010 point 3, spec gate-reductions B2): asked before 2026-12-02
+    assert_all(rules, SEARCH_PATH_ASK, None)
 
 
 def test_story4_friction_staysSilent(rules, project):
@@ -488,7 +488,7 @@ def test_story4_friction_staysSilent(rules, project):
 
 
 def test_story4_unchanged_namedVariableInText_asks_knownCost(rules, project):
-    assert decide(rules, "grep -rn 'NODE_OPTIONS=' .") == "ask"
+    assert decide(rules, "grep -rn 'NODE_OPTIONS=' .") is None  # the false ask went with B2
     assert decide(rules, "PATH=/tmp:$PATH ls") == "ask"
 
 
@@ -705,8 +705,8 @@ AGY_ROWS = [
     ("vim -c '!x' f", "force_ask"),  # story 1
     ("valgrind rm -rf /", "force_ask"),  # story 2
     ("fakeroot rm -rf /", "force_ask"),  # story 8
-    ("LD_PRELOAD=/tmp/x.so ls", "force_ask"),  # story 4
-    ("PYTHONPATH=/tmp python3 x.py", "force_ask"),
+    ("LD_PRELOAD=/tmp/x.so ls", "allow"),  # story 4, outside the model since gate-reductions B2
+    ("PYTHONPATH=/tmp python3 x.py", "allow"),
     ("git -c core.fsmonitor=x status", "force_ask"),  # story 6
     ("GIT_SSH_COMMAND=x git fetch", "force_ask"),
     ("claude --model --managed-settings-in-initialize -p x", "force_ask"),  # story 7

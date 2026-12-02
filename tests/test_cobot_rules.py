@@ -464,7 +464,7 @@ def test_gate_agentScope_consultantBashAsks(rules):
     assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
     out = json.loads(rules.gate(payload("echo hi", agent_type="consultant")))
     assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
-    assert "@consultant" in out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "@reader" in out["hookSpecificOutput"]["permissionDecisionReason"]  # the shared read list
     assert rules.gate(payload("echo hi", agent_type="builder")) is None
 
 
@@ -1824,7 +1824,7 @@ def test_gate_fourAsksWithPush_endsMoreAndKeepsTheStamp(rules, tmp_path, monkeyp
 
 def test_gate_agentScopedAsk_comesFirst(rules, tmp_path):
     reason = reason_of(rules, "git push; curl x", cwd=str(tmp_path), agent_type="cobot:consultant")[1]
-    assert reason.startswith("cobot rule: ask Bash(*) @consultant (default layer)")
+    assert reason.startswith("cobot rule: ask Bash(*) @reader (default layer)")
     assert "also asks: ask Bash(git push*)" in reason
 
 

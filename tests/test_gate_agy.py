@@ -1025,7 +1025,6 @@ def test_runCommand_ownerWrittenCommitAsk_neverOffersAllowLine(rules, workspace,
         "GIT_EDITOR=/tmp/e.sh make lint",
         "GIT_SEQUENCE_EDITOR=/tmp/e.sh npm run lint",
         "EDITOR=/tmp/e.sh just check",
-        "PYTHONPATH=/tmp/x make lint",
     ],
 )
 def test_runCommand_runnerWithAVariableThatRunsOtherCode_emitsForceAsk(rules, workspace, command):

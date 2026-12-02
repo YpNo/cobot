@@ -77,7 +77,7 @@ an owner `allow` there reaches every subagent.
 
 `allow Bash(git commit*)` silences the lead's commits and no cobot agent's. Eight default rows
 refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six builders, and
-`@consultant` and `@learner`, which also cover the auditor and the investigator. A `never` wins
+`@reader`, which covers the consultant, the learner, the auditor and the investigator. A `never` wins
 over any allow, so a builder still reports its change and the lead commits it. An agent cobot
 does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
 Under Antigravity the payload names no agent, and these rows do not apply there.
@@ -212,15 +212,16 @@ Code the gate cannot read asks (.agent/specs/gate-f57.md), in both runtimes:
 - **awk and sed.** `system()`, a command pipe, `getline` from a command, `@load` and gawk `-l`,
   and sed's `e` command and `e` flag ask; `print > "f"` and sed `w f` are write targets, so
   cobot's owner files are refused, and a computed target asks. `sed --sandbox` is silent.
-- **The environment.** Setting `NODE_OPTIONS`, `PERL5OPT`, `RUBYOPT`, `PYTHONSTARTUP`,
-  `PYTHONINSPECT`, `BUN_OPTIONS`, `PYTHONHOME` or `PHP_INI_SCAN_DIR` in the command asks, and so
-  does an exported name the command computes (`export $N=…`, `export NODE_{OPTIONS,X}=…`).
+- **The environment.** An exported name the command computes (`export $N=…`,
+  `export NODE_{OPTIONS,X}=…`) asks, as it may be any start variable. The interpreter variables
+  (`NODE_OPTIONS`, `PERL5OPT`, `RUBYOPT`, `PYTHONSTARTUP`, `PYTHONHOME`, …) are not read since
+  0.5.0: they load a program the session runs, which the gate never reads (ADR-0010 point 3).
 
 Not covered: a script copied, linked or fetched into the project earlier (`curl -o d.py u &&
 python3 d.py`); a module planted inside the project (`ruby -r json` with a planted `json.rb`);
 other interpreters (`lua`, `Rscript`, `osascript`, `julia`); an interpreter copied under
-another name. Search paths outside the project, loader variables, and editors and debuggers
-are covered below (spec gate-f63-f65).
+another name. Editors and debuggers are covered below (spec gate-f63-f65); loader variables
+and search paths are not read (spec gate-reductions).
 
 Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
 
@@ -294,21 +295,13 @@ both runtimes:
   stays silent, and so do `perf list` and `perf report` without `--objdump`. A launcher's inner
   deny becomes an ask (`valgrind rm -rf /`), as with `strace`. Friction: a project script named
   `./editor` asks.
-- **Loader variables ask.** Setting one in the command asks:
-  - `LD_*` and `DYLD_*`, `GCONV_PATH`, `OPENSSL_CONF`, `OPENSSL_MODULES` and `OPENSSL_ENGINES`;
-  - `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`;
-  - `DOTNET_STARTUP_HOOKS`, `DOTNET_ADDITIONAL_DEPS` and the CoreCLR profiler variables;
-  - `LUA_INIT`, `PERL5DB` and Erlang's `ERL_*FLAGS`;
-  - the GIO, GTK, Qt, GStreamer, Vulkan, Mesa and gdk-pixbuf module folders;
-  - `PERF_CONFIG`.
-- **Search paths outside the project ask.** These are `LD_LIBRARY_PATH`, the `DYLD_*_PATH`
-  names, `PYTHONPATH`, `PYTHONUSERBASE`, `PERL5LIB`, `RUBYLIB`, `NODE_PATH`, `LUA_PATH`,
-  `CLASSPATH`, `GEM_PATH`, `GEM_HOME` and `ERL_LIBS`.
-  - One asks when an entry lies outside the project, from the folder the command runs in, or
-    cannot be placed (an expansion, `~`, `~-`).
-  - `PYTHONPATH=. pytest`, `PYTHONPATH=$PWD/src pytest`, `PYTHONPATH=src:$PYTHONPATH` and
-    `CLASSPATH=…:lib/*` stay silent.
-  - They are read from the assignment, so `grep 'PYTHONPATH=' Makefile` stays silent.
+- **Loader variables and search paths are not read** (spec gate-reductions, B2; owner's answer
+  2026-12-02). `LD_PRELOAD`, `DYLD_*`, the JVM, .NET, Lua, Erlang and module-folder names,
+  `PERF_CONFIG`, `PYTHONPATH`, `LD_LIBRARY_PATH`, `NODE_PATH` and the other search paths load a
+  library or a module into a program the session runs, and `./x` or `python3 x.py` already run
+  unread. Still read: `BASH_ENV`, `ZDOTDIR`, `HOME`, `XDG_CONFIG_HOME`, `CURL_HOME`, `WGETRC`,
+  `PS4`, `SHELLOPTS`, `BASHOPTS`, `PROMPT_COMMAND`, `TAR_OPTIONS`, `UNZIP`, the `GIT_*` command
+  and config names, `LESSOPEN`, `CLAUDE_*`, `COBOT_*` and `ANTHROPIC_*`.
 - **Command variables and `git -c` ask.**
   - `git -c` or `--config-env` with a key whose value git runs (`core.fsmonitor`,
     `core.sshCommand`, `core.hooksPath`) asks, as `git config` does. So does
@@ -503,11 +496,12 @@ Precedence: `never` in any layer wins; a prompt-only ask (`terraform`, `tofu` an
 `apply` and `destroy`, `git rebase --exec`) asks whatever else matches; an `allow` from the owner
 layer (or an agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise
 the host's own permissions decide. One exception keeps the read-only agents read-only: an
-agent-scoped ask (`ask Bash(*) @consultant`) is lifted only by an allow that names an agent. Your
+agent-scoped ask (`ask Bash(*) @reader`) is lifted only by an allow that names an agent. Your
 `allow Bash(git push*)` silences the lead and the builders, and the consultant, the learner, the
 auditor and the investigator still ask; the reason then says
-`an owner allow matches but lacks @consultant`. Write `allow Bash(pytest*) @consultant` to open
-a command to them (`@learner` for the learner). Name the command that runs: where the gate
+`an owner allow matches but lacks @consultant or @learner`. Write `allow Bash(pytest*) @consultant`
+to open a command to the consultant, the auditor and the investigator (`@learner` for the
+learner, `@reader` for all four at once). Name the command that runs: where the gate
 reads a runner (`make test` with a Makefile, `npm test`, `uv run pytest`), the line must match
 what the runner runs, not the runner. A command of theirs that holds a substitution, a
 redirection or a variable assignment before it asks whatever the line says. For MCP tools, an owner or project `ask` also outranks a read and the
@@ -517,7 +511,7 @@ command a session grant covers (below); under agy it answers `allow` meaning no 
 repository-local task runners (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
 `cargo xtask`, `uv run`), `force_ask` for `git commit|rebase|init`, external-code runners (`npx`,
 `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, a runner
-behind a variable that runs other code (`GIT_EDITOR=…`, `PYTHONPATH=…`) or under an `ask` of
+behind a variable that runs other code (`GIT_EDITOR=…`, `BASH_ENV=…`) or under an `ask` of
 yours, and all other asks, `deny` for hard `never` rules, and never `auto_approve`.
 
 ### Session grants
@@ -670,10 +664,10 @@ after a prefix such as `mqtt_` or inside JSON quotes, HTTP Basic, cookies, Wi-Fi
 ## Cloud read lists
 
 The security sweep's `cobot:auditor` and the debug path's `cobot:investigator` read with the
-consultant's list: every `@consultant` row applies to them, and to no other agent name (an agent
-of your own called `auditor` or `investigator` keeps no scope). The investigator alone also gets
-the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them,
-and neither does an owner `allow` without an agent scope (*Precedence*, above).
+consultant's list: every `@consultant` and `@reader` row applies to them, and to no other agent
+name (an agent of your own called `auditor` or `investigator` keeps no scope). The investigator
+alone also gets the `@investigator` inspect rows (*Reverse engineering*). A session grant never
+reaches them, and neither does an owner `allow` without an agent scope (*Precedence*, above).
 
 For the read-only agents (consultant, learner, auditor, investigator), `gcloud … list|describe`,
 `kubectl get|describe|logs|diff`, `helm template|lint`, `kustomize build`, `kubeconform` and

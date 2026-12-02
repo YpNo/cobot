@@ -138,6 +138,14 @@ that had no reason are gone.
   one target it runs the grant command at once, whose prompt is your choice. Rejecting it leaves
   each command asking. A covered command names its target flag (`--project`, `--context`,
   `--kube-context`); one without it asks.
+- **Owner lines for the read-only agents: `@reader`.** The read list the consultant and the
+  learner share is written once under `@reader`, which reaches all four read-only agents. Your
+  `@consultant` and `@learner` lines keep their meaning; the hint for an unscoped allow names
+  `@consultant or @learner`, never `@reader`.
+- **Loader variables and search paths are no longer read.** `NODE_OPTIONS`, `LD_PRELOAD`,
+  `PYTHONPATH`, `JAVA_TOOL_OPTIONS` and the other interpreter, loader and module-folder names
+  were asked about, while the program they load runs unread anyway (`./x`, `python3 x.py`). The
+  shell, Claude Code, cobot, git and API-endpoint start variables are still read (decision 46).
 - **More `esphome` commands ask as a device step.** `esphome rename` and `esphome update-all`
   compile and flash (the second, every device of a folder), `esphome clean-mqtt` and
   `esphome discover` publish to the broker, and `aioesphomeapi-logs` reads a device: they were

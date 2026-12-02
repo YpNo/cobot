@@ -3638,16 +3638,21 @@ def candidates(tokens: list[str]) -> list[str]:
 # one read list, three agents (specs security-auditor and debug-path); the investigator alone
 # also gets the inspect rows of ``@investigator`` (spec cobot-reverse, T06)
 SCOPE_ALIASES = {"cobot:auditor": ("consultant",), "cobot:investigator": ("consultant", "investigator")}
-ALIAS_ONLY_SCOPES = frozenset({"investigator"})  # reached through SCOPE_ALIASES and nothing else
+ALIAS_ONLY_SCOPES = frozenset({"investigator", "reader"})  # reached through aliases and nothing else
+# the rows the consultant and the learner share, written once (spec gate-reductions, A1): @reader
+# reaches every agent @consultant or @learner reaches, and no agent by its own name
+READER_SCOPES = ("consultant", "learner")
 
 
 def agent_matches(scope: str, agent: str | None) -> bool:
     """``@consultant`` matches ``consultant`` and ``cobot:consultant``, and ``cobot:auditor`` and
     ``cobot:investigator`` (the hook's namespaced names only: a user's own agent called
     ``auditor`` or ``investigator`` keeps no scope). ``@investigator`` matches
-    ``cobot:investigator`` only."""
+    ``cobot:investigator`` only; ``@reader`` matches what ``@consultant`` or ``@learner`` does."""
     if not agent:
         return False
+    if scope.split(":")[-1] == "reader":
+        return any(agent_matches(name, agent) for name in READER_SCOPES)
     if agent in SCOPE_ALIASES:
         return scope.split(":")[-1] in SCOPE_ALIASES[agent]
     if scope.split(":")[-1] in ALIAS_ONLY_SCOPES:
@@ -3737,6 +3742,12 @@ def prompt_only(rule: Rule) -> bool:
 UNSCOPED_ALLOW_HINT = "an owner allow matches but lacks @{}"
 
 
+def own_scope(scope: str) -> str:
+    """The scope to name in the hint: an agent's own, never ``reader``, which would widen the
+    owner's line to every read-only agent (spec gate-reductions, A1)."""
+    return " or @".join(READER_SCOPES) if scope.split(":")[-1] == "reader" else scope
+
+
 def lifts(matched: list[Rule]) -> bool:
     """An allow silences the asks beside it, with one exception: an agent-scoped ask is lifted
     only by an allow written for an agent. The owner's ``allow Bash(git push*)`` leaves the
@@ -3762,7 +3773,7 @@ def resolve(matched: list[Rule], note: str = "") -> Verdict:
     asks = [r for r in matched if r.decision == "ask"]
     scoped = next((r for r in asks if r.agent), None)
     if scoped and any(allow_counts(r) for r in matched):
-        return Verdict(ASK, scoped, hint=UNSCOPED_ALLOW_HINT.format(scoped.agent))
+        return Verdict(ASK, scoped, hint=UNSCOPED_ALLOW_HINT.format(own_scope(scoped.agent)))
     if asks:
         return Verdict(ASK, asks[0])
     return Verdict(None, None, note)
@@ -6629,28 +6640,9 @@ def outside_script(argv: list[str], dirs: Dirs, cwd: str | None, holes: dict) ->
     return None
 
 
+# the assignment words a program runs under, read by the editor-variable check
 ASSIGNMENT_WORD_RE = re.compile(r"([A-Za-z_]\w*)\+?=(.*)", re.DOTALL)
-SEARCH_PATH_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly", "env"})
-SEARCH_PATH_READERS = frozenset({"read", "mapfile", "readarray", "printf"})  # set it from input
-
-
-# where a program looks for its libraries or modules ahead of the system's: read by value from the
-# assignment words, never by name from the text (spec gate-f63-f65, story 4, Q3); an entry outside
-# the project, or one the gate cannot place, asks
-SEARCH_PATHS = frozenset(
-    "LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH DYLD_FRAMEWORK_PATH "
-    "DYLD_FALLBACK_FRAMEWORK_PATH PYTHONPATH PYTHONUSERBASE PERL5LIB PERLLIB RUBYLIB NODE_PATH "
-    "LUA_PATH LUA_CPATH CLASSPATH GEM_PATH GEM_HOME ERL_LIBS".split()
-    + [f"LUA_{kind}PATH_5_{minor}" for kind in ("", "C") for minor in range(1, 5)]  # T03 review
-)
-SEARCH_PATH_NAMES = "|".join(sorted(SEARCH_PATHS))
-# other ways a command sets a search path, read from its text (T03 review): a nameref to it, a loop
-# or getopts variable
-SEARCH_PATH_INDIRECT_RE = re.compile(
-    rf"\b(?:for|select)\s+(?:{SEARCH_PATH_NAMES})\s+in\b|\bgetopts\s+\S+\s+(?:{SEARCH_PATH_NAMES})\b"
-    rf"|\b(?:declare|typeset|local)\s+(?:-\w+\s+)*\w+=(?:{SEARCH_PATH_NAMES})\b"
-)
-PWD_ASSIGNED_RE = re.compile(r"(?<!\$)(?<!\$\{)\bPWD\b")  # the script names PWD other than as $PWD
+ASSIGNMENT_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly", "env"})
 
 
 def program_walk(segment: list[str]) -> tuple[list[str], list[str]]:
@@ -6663,7 +6655,7 @@ def program_walk(segment: list[str]) -> tuple[list[str], list[str]]:
         if ASSIGNMENT_WORD_RE.fullmatch(tokens[0]):
             found.append(tokens.pop(0))
             continue
-        if tokens[0] in SEARCH_PATH_SETTERS:
+        if tokens[0] in ASSIGNMENT_SETTERS:
             break
         rest = drop_wrapper(tokens)
         if rest is None:
@@ -6677,7 +6669,7 @@ def assignment_words(segment: list[str]) -> list[str]:
     for ``export`` or ``declare``, those before its program for ``env`` (wrap code review: ``env grep
     NAME=x f`` is grep's data)."""
     found, rest = program_walk(segment)
-    if not rest or rest[0] not in SEARCH_PATH_SETTERS:
+    if not rest or rest[0] not in ASSIGNMENT_SETTERS:
         return found
     words = rest[1:]
     if rest[0] == "env":
@@ -6685,41 +6677,6 @@ def assignment_words(segment: list[str]) -> list[str]:
             itertools.takewhile(lambda w: w.startswith("-") or ASSIGNMENT_WORD_RE.fullmatch(w), words)
         )
     return found + [word for word in words if ASSIGNMENT_WORD_RE.fullmatch(word)]
-
-
-@functools.lru_cache(maxsize=8)
-def search_path_facts(text: str) -> tuple[bool, bool]:
-    """Read once per command, not per segment (wrap code review): whether it sets a search path
-    indirectly, and whether ``$PWD`` keeps its meaning (the command names PWD nowhere else)."""
-    return bool(SEARCH_PATH_INDIRECT_RE.search(text)), not PWD_ASSIGNED_RE.search(text)
-
-
-def search_path_reason(segment: list[str], dirs: Dirs, cwd: str | None, holes: dict, text: str) -> str | None:
-    """A search path (SEARCH_PATHS) set in the segment with an entry outside the project, or one the
-    gate cannot place, asks (spec gate-f63-f65, story 4, Q3). Read from the assignment words, so a
-    ``grep`` for the name stays silent. An empty entry or ``.`` is the folder the segment runs in,
-    ``$PWD`` and ``~+`` are that folder unless the command names PWD, and the variable's own name is
-    the inherited value (the F-59 class). ``text`` is the whole command."""
-    _, program = program_walk(segment)
-    if (
-        program[:1]
-        and program[0] in SEARCH_PATH_READERS
-        and any(word.removeprefix("-v") in SEARCH_PATHS for word in program)
-    ):
-        return "a search path set from input: the gate cannot place it"
-    indirect, pwd_known = search_path_facts(text)
-    if indirect:
-        return "a search path set through a nameref, a loop or getopts: the gate cannot place it"
-    root = Path(cwd or os.getcwd()).resolve()
-    bases = placed_bases(None, dirs, root)
-    for word in assignment_words(segment):
-        name, value = ASSIGNMENT_WORD_RE.fullmatch(word).groups()
-        if name not in SEARCH_PATHS:
-            continue
-        for entry in value.split(":"):
-            if not search_entry_inside(entry, name, bases, root, holes, pwd_known):
-                return f"{name} loads code from outside the project: '{show(entry, holes)[:60]}'"
-    return None
 
 
 EDITOR_VARIABLES = frozenset({"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "EDITOR", "VISUAL"})
@@ -6734,23 +6691,6 @@ def editor_variable_reason(segment: list[str], holes: dict) -> str | None:
         if name in EDITOR_VARIABLES and value.strip() not in SAFE_COMMAND_VALUES:
             return f"{name} names a command a program runs: '{show(value, holes)[:60]}'"
     return None
-
-
-def search_entry_inside(
-    entry: str, name: str, bases: list[Path] | None, root: Path, holes: dict, pwd_known: bool
-) -> bool:
-    """Whether one entry of a search path lies in the project from every folder the segment runs in."""
-    shown = show(entry, holes)
-    if shown in (f"${name}", f"${{{name}}}"):
-        return True  # the inherited value
-    if name == "CLASSPATH" and shown.endswith("*") and "*" not in shown[:-1]:
-        entry = shown[:-1]  # Java's own wildcard, every jar of a folder (T03 review)
-    here = (*PWD_NAMES, "~+") if pwd_known else ()
-    lead = next((word for word in here if entry == word or entry.startswith(word + "/")), None)
-    entry = "." + entry[len(lead) :] if lead else entry or "."
-    if entry.startswith("~") and entry != "~" and not entry.startswith("~/"):
-        return False  # ``~-`` (OLDPWD), ``~user``: a folder the gate does not place
-    return word_inside(entry, bases, root)
 
 
 def script_words(argv: list[str]) -> tuple[list[str], str | None]:
@@ -7386,10 +7326,8 @@ def judge_bash(
             verdict = Verdict(ASK, None, "a downloader reads options the gate does not see (a config file)")
         if extraction_unplaced(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "absolute or rewritten member names: it may land anywhere")
-        outside = (
-            outside_script(program_of(segment), dirs, cwd, holes)
-            or search_path_reason(segment, dirs, cwd, holes, command)
-            or editor_variable_reason(segment, holes)
+        outside = outside_script(program_of(segment), dirs, cwd, holes) or editor_variable_reason(
+            segment, holes
         )
         if outside and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
             verdict = Verdict(ASK, None, outside)
@@ -7442,24 +7380,9 @@ START_VARIABLES = (
     "BASH_ENV ZDOTDIR HOME XDG_CONFIG_HOME CURL_HOME WGETRC PS4 SHELLOPTS BASHOPTS PROMPT_COMMAND "
     # options an extractor reads from its environment (spec gate-f56-f60, T04 review)
     "TAR_OPTIONS UNZIP UNZIPOPT "
-    # code an interpreter loads or runs before its script (spec gate-f57, Q5; T05 review adds the
-    # last three: Bun's flags, a Python home with its sitecustomize, a PHP ini with a prepend file)
-    "NODE_OPTIONS PERL5OPT RUBYOPT PYTHONSTARTUP PYTHONINSPECT BUN_OPTIONS PYTHONHOME "
-    "PHP_INI_SCAN_DIR "
-    # a perf config can name the objdump or addr2line perf report runs (spec gate-f63-f65, T02 review)
-    "PERF_CONFIG PERF_EXEC_PATH "
-    # a library, an agent or code any program of its kind loads (spec gate-f63-f65, story 4, F-65):
-    # the dynamic loader's, OpenSSL's engine config, every JVM's, .NET's, Lua's, Perl's debugger,
-    # Erlang's flags (-eval); the LD_, DYLD_ and profiler names by their prefix, START_PREFIXES
-    "GCONV_PATH OPENSSL_CONF JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS DOTNET_STARTUP_HOOKS "
-    "LUA_INIT PERL5DB ERL_AFLAGS ERL_FLAGS ERL_ZFLAGS "
-    # T03 review: the module folders GIO, GTK, Qt, GStreamer, Vulkan, Mesa, gdk-pixbuf, OpenSSL and
-    # .NET load every library from, into every program of their kind
-    "GIO_EXTRA_MODULES GIO_MODULE_DIR GTK_MODULES GTK_PATH QT_PLUGIN_PATH GST_PLUGIN_PATH "
-    "GST_PLUGIN_SYSTEM_PATH VK_LAYER_PATH VK_ICD_FILENAMES LIBGL_DRIVERS_PATH GDK_PIXBUF_MODULE_FILE "
-    "OPENSSL_MODULES OPENSSL_ENGINES DOTNET_ADDITIONAL_DEPS "
-    # the Python decoders sigrok-cli loads (spec cobot-reverse, T07)
-    "SIGROKDECODE_DIR "
+    # the interpreter, loader and module-folder names (NODE_OPTIONS, LD_PRELOAD, PYTHONPATH, …) are
+    # not read: they load a program the session runs, unread in any spelling (ADR-0010 point 3,
+    # spec gate-reductions B2, owner's answer 2026-12-02 reversing gate-f57 Q5 and gate-f63-f65 Q3)
     # a command git or less runs, or a config or command folder git reads instead of its own (spec
     # gate-f63-f65, story 6, F-70); GIT_CONFIG_KEY_<n> and _VALUE_<n> by their prefix. The pagers
     # are left out: none runs without a terminal (Q5)
@@ -7496,23 +7419,14 @@ COMPUTED_EXPORT_RE = re.compile(
 )
 
 
-START_PREFIXES = (
-    *("CLAUDE_CODE_", "LD_", "DYLD_", "CORECLR_PROFILER", "COR_PROFILER", "LUA_INIT_"),
-    *("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"),
-    # qemu-user's loader prefix, environment and gdb stub; Wireshark's plugin and data folders;
-    # rizin's plugins and config (spec cobot-reverse, T07, after F-65)
-    *("QEMU_", "WIRESHARK_", "RZ_"),
-)
-# the search paths a prefix would name are left to their value reading (search_path_reason)
-PREFIX_EXCLUDED = "|".join(sorted(SEARCH_PATHS))
+START_PREFIXES = ("CLAUDE_CODE_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
 QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 
 
 def sets_start_variable(text: str, name: str, prefix: bool = False) -> bool:
     """Assigned, handed to a setter, or made the target of a nameref (``declare -n h=BASH_ENV``);
     with ``prefix``, any name that starts with ``name``."""
-    # a prefix names every word under it but the search paths, read by value (spec gate-f63-f65)
-    word = rf"(?!(?:{PREFIX_EXCLUDED})\b){re.escape(name)}\w+" if prefix else re.escape(name)
+    word = rf"{re.escape(name)}\w+" if prefix else re.escape(name)
     # after a comma, an equals sign or a bracket too: ``((a=1,NAME=1))``, ``let x=NAME=1``,
     # ``a[NAME=1]=x`` assign it (spec gate-f58, T03 review)
     return bool(

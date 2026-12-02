@@ -1,4 +1,5 @@
-"""Session grants (spec session-grants, story 7, T06): the protocol asks once with three answers,
+"""Session grants (spec session-grants, story 7, T06; amended 2026-12-02, decision 34): the
+gate's prompt on the grant command is the owner's one choice, with no question before it;
 keeps grants on the main thread and applies a saved plan; no skill or agent text still says the
 gate denies apply; the grantable forms the expert skills name are the ones the gate covers."""
 
@@ -35,17 +36,25 @@ def read(path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_protocol_asksOnceWithThreeAnswers():
+def test_protocol_grantPromptIsTheOneChoice_noQuestionBefore():
     protocol = read(PLUGIN / "protocol.md")
-    for answer in ("this command only", "every <kind> on <target> this session", "· no."):
-        assert answer in protocol, answer
-    assert "AskUserQuestion once" in protocol
-    assert "`cobot-rules grant <kind> --target <t>`" in protocol
+    grants = protocol.split("Grants (Claude Code). ")[1].split("\n")[0]
+    assert "One gcloud, kubectl or helm write: run it, its prompt approves." in grants
+    assert "first `cobot-rules grant <kind> --target <t>`, whose prompt is the choice" in grants
+    assert "then name the target flag in each" in grants  # a command without it is not covered
+    assert "AskUserQuestion" not in grants and "this command only" not in protocol
+
+
+@pytest.mark.parametrize("skill", ["expert-gcp", "expert-kubernetes"])
+def test_expertSkills_requestTheGrantWithoutAQuestionFirst(skill):
+    text = " ".join(read(SKILLS / skill / "SKILL.md").split())
+    assert "with no question first" in text and "prompt on it is the choice" in text
+    assert "this command only" not in text
 
 
 def test_protocol_grantsMainThreadOnly_savedPlan_labLog():
     protocol = read(PLUGIN / "protocol.md")
-    assert "Grants. " in protocol and "Main thread only." in protocol
+    assert "Grants (Claude Code). " in protocol and "Main thread only." in protocol
     assert "`plan -out <f>` in the folder, journal its summary, `apply <f>` at the prompt" in protocol
     assert LAB_LOG in protocol and "teardown" in protocol and "budget alert" in protocol
 

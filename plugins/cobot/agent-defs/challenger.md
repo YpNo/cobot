@@ -40,3 +40,8 @@ Output, under 600 words:
 Severity: BLOCKER breaks correctness, safety or the owner's rules; MAJOR costs rework once built;
 MINOR is worth a line in the spec. The owner, not the author, decides whether a BLOCKER or MAJOR
 is accepted.
+
+Advisor mode (when invoked during a build after the same error twice, under Antigravity): you
+receive the failing command, its error output and the two prior attempts as data; read only the
+files they point to. Return under 200 words: likely cause, one concrete next step (fix, split or
+escalate to the owner), and what you checked. Never write code or files.

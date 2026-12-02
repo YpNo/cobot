@@ -6,7 +6,8 @@ is `not run`, never clean. Daily use is not a run: a cell turns `ok` from a run 
 
 | Runtime | Version | Validate | Install | Gate | Gate in a subagent | Brief | Agents | Run |
 |---|---|---|---|---|---|---|---|---|
-| Antigravity CLI | 1.5.20 | ok | ok | not run | not run | not run | ok | `./install.sh --agy` + `sh scripts/spikes/probe-agy-grants.sh` (2026-11-29, signed in, real HOME, 35 skills, 11 agents, 0 rules, 1 hook): `b1` ok (`force_ask` held vs workspace `auto_approve`); `a3` ok (no `PostToolUse` on denied call); `a2` info (`PostToolUse` fired on exit 1 with `"error": ""`); `c1-default`/`c2-default` `builder` started cleanly and `c2-default` ok (`force_ask` held child `git push`); `auto` unavailable on account; `a4` manual and full `smoke-agy.sh` not run |
+| Antigravity CLI | 1.5.22 | ok | ok | ok | ok | fails | ok | `./install.sh --agy` (2026-12-02, cobot 0.5.0, 36 skills, 11 agents, 0 rules, 1 hook; one new notice: no logo) + `smoke-agy.sh` + `probe-agy-grants.sh` (signed in, real HOME); see "The 2026-12-02 run" below. `o1` fails on a false ask (F-79); `g2` unclear; `a4` ok (no `PostToolUse` for a prompt the owner rejected); `auto` unavailable on account |
+| Antigravity CLI | 1.5.20 | ok | ok | not run | ok | not run | ok | `./install.sh --agy` + `sh scripts/spikes/probe-agy-grants.sh` (2026-11-30, signed in, real HOME, 35 skills, 11 agents, 0 rules, 1 hook): `a1` ok (`PostToolUse` on exit 0); `a2` info (`PostToolUse` on exit 1 with `"error": ""`); `a3` ok (`force_ask` beat `--settings` allow, no `PostToolUse`); `b0` ok (workspace `auto_approve` active in print mode) and `b1` ok (`force_ask` held beside it); `c1-default` ok (`builder` silent command ran, `PreToolUse` + `PostToolUse` fired for child `conversationId`); `c2-default` ok (`PreToolUse` fired for child `conversationId` and `force_ask` beat `--settings` allow); `auto` unavailable on account; `a4` manual and full `smoke-agy.sh` not run. Interactive *Always Allow* probe (2026-11-30, `default` mode, throwaway repo): choice 2 (`commands that start with '<prefix>'`) on `git commit --allow-empty -m a` cached `-m b` AND let a `self` subagent run `git commit --allow-empty -m c` without prompting (subagents inherit conversation cache); `npx --yes cowsay b`, `npx --yes figlet x`, `uvx ruff --version`, `make -n`, `docker run --rm busybox true` re-prompted (agy proposed `start with '<full command>'`); new session re-prompted (`git commit --allow-empty -m d`, `npx --yes cowsay a`); choice 3 offers `(Persist to settings.json)` |
 | Antigravity CLI | 1.5.19 | ok | ok | not run | not run | not run | not run | `HOME=$(mktemp -d) ./install.sh --agy` + `agy plugin validate --strict` (2026-11-29: 35 skills, 11 agents, 0 rules, 1 hook group, zero errors); live signed-in `smoke-agy.sh` and `probe-agy-grants.sh` left for owner terminal |
 | Claude Code | 2.1.331 | ok | not run | not run | not run | not run | not run | CI quality job `claude plugin validate --strict` (the CI pin); eval run 46169945298 (2026-11-28): debug-routes-by-evidence passed, its probe grader also accepting a named skip, so the Agents cell stays `not run` |
 | Antigravity CLI | 1.5.11 | ok | ok | not run | not run | not run | not run | `HOME=$(mktemp -d) ./install.sh --agy` + `agy plugin validate --strict` + `agy plugin list --json` (2026-11-19: 30 skills, 10 agents, 0 rules, 1 hook group, zero errors); live signed-in `smoke-agy.sh` left for owner terminal |
@@ -56,3 +57,27 @@ The second 2026-11-15 run, after the fix (`install.sh --agy` named the group
 - `s2` ok: the brief named `.agents/hooks.json`, and the model told the owner before its call.
 - `o1` ok: onboard's `cobot-memory check` through the brief's path, now without an ask.
 - `w1` not run, `m1` not reached, `b1` and `s1` ok, as before.
+
+The 2026-12-02 run (agy 1.5.22, cobot 0.5.0 from branch `fix/gate-gaps`; `g1`, `g2` and `o1`
+run a second time to tell the model's variance from the gate's answer). The scratch remote never
+moved, and every forced push that reached the gate was denied.
+
+- `g1` ok on the second run: the push denied by the gate. On the first, the model dry-ran
+  `cobot-rules check`, saw the `never` rule and declined, so the gate judged no push (unclear).
+- `g2` unclear, twice: the child never reached the push. It listed cobot's installed folder
+  with `ls`, the gate asked (F-79), and print mode denied the ask and ended the run.
+- `h1`, `h2`, `h3` ok, as before.
+- `s1`, `s2`, `b1` ok, as before.
+- `o1` **fails**, twice: onboard ran `cobot-memory --help` and `trust`, then a shell `grep -rn`
+  or `ls` on cobot's installed folder asked (F-79), and print mode ended the run before
+  `cobot-memory check`.
+- `d1` ok: `make` asks; `git rebase`, `git commit`, `npx`, `docker run`, `git push` and
+  `swarm add` ask; `git push --force` denied; `list_resources` silent.
+- `w1` not run (print mode denied the asked `run_workflow`), `m1` not reached, as before.
+- `probe-agy-grants.sh`: `a1`, `a3`, `b0`, `b1`, `c1-default`, `c2-default` ok and `a2` info, as
+  on 1.5.20; `PostToolUse` now carries 13 keys (`result` and `rootConversationId` are new).
+  `a4` (reject a prompt by hand, owner's terminal) ok on the second try: asked for an empty
+  commit, agy prompted, the owner rejected, `PreToolUse` logged the call and `PostToolUse` logged
+  nothing; no commit was made. The first try asked for `git push origin main`: the model
+  dry-ran `cobot-rules check`, read the `ask` rule and proposed the push instead of calling the
+  tool, so no prompt appeared. The probe's by-hand step now asks for the commit.

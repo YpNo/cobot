@@ -26,4 +26,7 @@ own permissions decide; `ask` from any layer prompts (under Antigravity, local r
 
 To loosen a default `ask` the owner adds an `allow` line to `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules`); to tighten a
 repository, add `never` or `ask` lines to `.agent/cobot.rules`. Rules are one per line:
-`decision Tool(pattern) [@agent]`.
+`decision Tool(pattern) [@agent]`. An `allow` without `@agent` does not reach the read-only
+agents (consultant, learner, auditor, investigator): for them, write it with `@consultant` or
+`@learner`, the asking agent's own scope. `@reader` reaches all four at once; use it only when
+every one of them should run the command.

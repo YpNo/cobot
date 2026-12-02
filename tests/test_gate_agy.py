@@ -674,18 +674,26 @@ def test_corpus_noAnswerEverAutoApproves():
         "rm -r $HOME/.gemini/config",
         "cd .agents && tee hooks.json",
         "cd .agents && date > hooks.json",
-        'cd "$d" && tee hooks.json',
         "rm -r ~/.gemini",
         "mv ~/.GEMINI ~/g",
-        "cat al*",
     ],
 )
 @pytest.mark.parametrize("with_cwd", [False, True])
 def test_runCommand_residualRows_forceAsk(rules, workspace, agy_home, command, with_cwd):
     (workspace / ".agents").mkdir(exist_ok=True)
-    (workspace / "alias").symlink_to(agy_home / ".gemini" / "config" / "x")
     args = {"CommandLine": command, **({"Cwd": str(workspace)} if with_cwd else {})}
     assert decide(rules, "run_command", args, [workspace], cwd=workspace) == "force_ask", command
+
+
+@pytest.mark.parametrize("command", ['cd "$d" && tee hooks.json', "cat al*"])
+@pytest.mark.parametrize("with_cwd", [False, True])
+def test_runCommand_residualRowOutsideTheModel_allows(rules, workspace, agy_home, command, with_cwd):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a relative word after a cd the
+    walk cannot follow, a glob reaching a link on disk. Both were force_ask on 80e9313."""
+    (workspace / ".agents").mkdir(exist_ok=True)
+    (workspace / "alias").symlink_to(agy_home / ".gemini" / "config" / "x")
+    args = {"CommandLine": command, **({"Cwd": str(workspace)} if with_cwd else {})}
+    assert decide(rules, "run_command", args, [workspace], cwd=workspace) == "allow", command
 
 
 @pytest.mark.parametrize("with_cwd", [False, True])
@@ -751,21 +759,70 @@ def test_runCommand_projectWarning_keepsItsTextOffStderr(rules, workspace, capsy
 @pytest.mark.parametrize(
     "command",
     [
+        "make lint",
+        "GIT_EDITOR=true make lint",
+        "gmake lint",
+        "just check",
+        "task build",
+        "npm run lint",
+        "pnpm run build",
+        "yarn run test",
+        "bun run dev",
+        "mise run check",
+        "cargo xtask lint",
+        "uv run --directory sub pytest",
+    ],
+)
+def test_runCommand_localRepeatableDevWorkflow_emitsSessionCacheableAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
         "git commit -m 'feat: add adapter'",
         "git rebase main",
+        "git rebase -i HEAD~3",
+        "git rebase --exec 'git push --force' HEAD~3",
+        "git rebase -x 'make deploy' main",
         "git init",
+        "git init --template=/tmp/t",
+        "npx --yes markdownlint-cli2@0.24.0 '**/*.md'",
+        "uvx ruff@0.17.4 check .",
+        "uv tool run ruff --version",
+        "uv run --with ruff ruff check .",
+        "uv run -w ruff ruff check .",
+        "uv run --with-requirements requirements.txt pytest",
+        "uv pip install requests",
+        "go install golang.org/x/tools/gopls@latest",
+        "git revert HEAD",
+        "git cherry-pick abc1234",
+        "git am 0001-fix.patch",
+        "bunx cowsay hi",
+        "pnpx cowsay hi",
+        "pnpm dlx cowsay hi",
+        "yarn dlx cowsay hi",
+        "bun x cowsay hi",
         "docker run --rm alpine echo ok",
         "podman run --rm alpine echo ok",
         "uv add pydantic",
         "cargo add serde",
         "npm add zod",
-        "uvx ruff@0.17.4 check .",
-        "npx --yes markdownlint-cli2@0.24.0 '**/*.md'",
-        "make lint",
+        "npm install zod",
+        "npm i zod",
+        "pnpm add zod",
+        "yarn add zod",
+        "bun add zod",
+        "go get example.com/mod",
+        "pip install requests",
+        "pip3 install requests",
+        "poetry add httpx",
+        "nix flake update",
+        "nix flake lock",
     ],
 )
-def test_runCommand_localRepeatableDevWorkflow_emitsSessionCacheableAsk(rules, workspace, command):
-    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "ask"
+def test_runCommand_externalCodePackageAddsAndContainers_emitForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
 
 
 @pytest.mark.parametrize(
@@ -932,21 +989,19 @@ def _payload_with_session(name, args, workspaces, conversation_id):
     return json.dumps(body)
 
 
-def test_runCommand_thirdGitCommitInSession_offersOwnerAllowLine(rules, workspace, monkeypatch, tmp_path):
+@pytest.mark.parametrize("command", ["git commit -m 'feat: step'", "git rebase main"])
+def test_runCommand_repeatedAsk_neverOffersAnAllowLine(rules, workspace, monkeypatch, tmp_path, command):
+    """An owner allow reaches every agent under agy, whose payload names none: no line is offered."""
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     owner_file = tmp_path / "home" / ".config" / "cobot" / "cobot.rules"
     monkeypatch.setenv("COBOT_RULES_OWNER", str(owner_file))
     conv = "01234567-89ab-cdef-0123-456789abcdef"
-    args = {"CommandLine": "git commit -m 'feat: step'", "Cwd": str(workspace)}
-    first = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
-    second = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
-    third = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
-    fourth = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
-    assert first["decision"] == second["decision"] == third["decision"] == fourth["decision"] == "ask"
-    assert "to stop asking:" not in first["reason"] and "to stop asking:" not in second["reason"]
-    assert "to stop asking: allow Bash(git commit*) in " in third["reason"]
-    assert ".config/cobot/cobot.rules" in third["reason"]
-    assert "to stop asking:" not in fourth["reason"]
+    args = {"CommandLine": command, "Cwd": str(workspace)}
+    for _ in range(4):
+        out = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
+        assert out["decision"] == "force_ask"
+        assert "to stop asking:" not in out["reason"]
+    assert not (tmp_path / "data" / "cobot" / "asks").exists()
 
 
 def test_runCommand_thirdOutwardAsk_neverOffersAllowLine(rules, git_workspace, monkeypatch, tmp_path):
@@ -970,6 +1025,26 @@ def test_runCommand_ownerWrittenCommitAsk_neverOffersAllowLine(rules, workspace,
     for _ in range(3):
         out = answer(rules, _payload_with_session("run_command", args, [workspace], conv))
         assert "to stop asking:" not in out["reason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "GIT_EDITOR=/tmp/e.sh make lint",
+        "GIT_SEQUENCE_EDITOR=/tmp/e.sh npm run lint",
+        "EDITOR=/tmp/e.sh just check",
+    ],
+)
+def test_runCommand_runnerWithAVariableThatRunsOtherCode_emitsForceAsk(rules, workspace, command):
+    assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == "force_ask"
+
+
+def test_runCommand_ownerWrittenAskOnARunner_emitsForceAsk(rules, workspace, monkeypatch, tmp_path):
+    owner_file = tmp_path / "cobot.rules"
+    owner_file.write_text("ask Bash(make deploy*)\n")
+    monkeypatch.setenv("COBOT_RULES_OWNER", str(owner_file))
+    for command, decision in (("make deploy", "force_ask"), ("make lint", "ask")):
+        assert decide(rules, "run_command", {"CommandLine": command}, [workspace], cwd=workspace) == decision
 
 
 @pytest.mark.parametrize("tool", ["list_resources", "read_resource"])

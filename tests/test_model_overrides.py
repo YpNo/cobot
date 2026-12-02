@@ -117,3 +117,106 @@ def test_modelOverridesLine_untrustedProjectFile_isNotRead(session, owner, tmp_p
     project = project_with_models(tmp_path, monkeypatch, session, {"claude": {"builder": "opus"}})
     monkeypatch.setattr(session, "repo_trust", lambda root, agent_dir: (False, "strangers"))
     assert session.model_overrides_line("claude", str(project)) == ""
+
+
+def test_modelOverridesLine_underClaudeCode_acceptsFable(session, owner, monkeypatch):
+    # the Agent call's `model` takes the alias (Claude Code sub-agents docs, read 2026-12-02)
+    monkeypatch.setenv("COBOT_AGENT_MODELS", "challenger=fable")
+    line = session.model_overrides_line("claude", None)
+    assert "challenger=fable" in line and "Agent call" in line and "not applied" not in line
+
+
+def test_modelOverridesLine_underClaudeCode_aFullModelIdIsRefused_andSaysWhy(session, owner, monkeypatch):
+    monkeypatch.setenv("COBOT_AGENT_MODELS", "challenger=claude-opus-5-5")
+    line = session.model_overrides_line("claude", None)
+    assert line.startswith("agent models: invalid override")
+    assert "an alias" in line and "full model id" in line
+
+
+def test_modelOverridesLine_underAgy_anInvalidTierDoesNotMentionClaudeAliases(session, owner, monkeypatch):
+    monkeypatch.setenv("COBOT_AGENT_MODELS", "challenger=fable")
+    line = session.model_overrides_line("agy", None)
+    assert line.startswith("agent models: invalid override") and "full model id" not in line
+
+
+def test_claudeModels_areOneListForTheSessionAndThePackager(session):
+    assert session.CLAUDE_MODELS is common.CLAUDE_MODELS
+    assert session.PER_CALL_MODELS == common.CLAUDE_MODELS - {"inherit"}
+
+
+# ---------------------------------------------------------------- two owner folders
+
+
+@pytest.fixture
+def bare_home(tmp_path, monkeypatch):
+    """A HOME of its own and nothing in the environment that places the owner folder."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    placing = ("COBOT_CONFIG_DIR", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "COBOT_RULES_OWNER")
+    for name in (*placing, "COBOT_AGENT_MODELS"):
+        monkeypatch.delenv(name, raising=False)
+    return home
+
+
+def test_ignoredOwnerPath_legacyRulesFileAndXdgFolder_namesTheXdgFolder(bare_home):
+    (bare_home / ".claude").mkdir()
+    (bare_home / ".claude" / "cobot.rules").write_text("")
+    (bare_home / ".config" / "cobot").mkdir(parents=True)
+    assert common.cobot_config_dir() == bare_home / ".claude" / "cobot"
+    assert common.ignored_owner_path() == bare_home / ".config" / "cobot"
+
+
+@pytest.mark.parametrize("legacy, xdg", [(True, False), (False, True), (False, False)])
+def test_ignoredOwnerPath_onlyOnePlace_isNone(bare_home, legacy, xdg):
+    if legacy:
+        (bare_home / ".claude" / "cobot").mkdir(parents=True)
+    if xdg:
+        (bare_home / ".config" / "cobot").mkdir(parents=True)
+    assert common.ignored_owner_path() is None
+
+
+@pytest.mark.parametrize("name", ["COBOT_CONFIG_DIR", "CLAUDE_CONFIG_DIR"])
+def test_ignoredOwnerPath_whenTheEnvironmentPlacesIt_isNone(bare_home, monkeypatch, name):
+    (bare_home / ".claude" / "cobot").mkdir(parents=True)
+    (bare_home / ".config" / "cobot").mkdir(parents=True)
+    monkeypatch.setenv(name, str(bare_home / "elsewhere"))
+    assert common.ignored_owner_path() is None
+
+
+def test_ignoredOwnerPath_theFlatRulesFileAlone_isNamed(bare_home):
+    (bare_home / ".claude" / "cobot").mkdir(parents=True)
+    (bare_home / ".config").mkdir()
+    (bare_home / ".config" / "cobot.rules").write_text("")
+    assert common.owner_rules_path() == bare_home / ".claude" / "cobot.rules"
+    assert common.ignored_owner_path() == bare_home / ".config" / "cobot.rules"
+
+
+def test_ignoredOwnerPath_aLinkToTheFolderThatIsRead_isNotASecondFolder(bare_home):
+    (bare_home / ".config" / "cobot").mkdir(parents=True)
+    (bare_home / ".claude").mkdir()
+    (bare_home / ".claude" / "cobot").symlink_to(bare_home / ".config" / "cobot")
+    assert common.ignored_owner_path() is None
+
+
+def test_ignoredOwnerPath_xdgPointingAtTheLegacyFolder_isNotASecondFolder(bare_home, monkeypatch):
+    (bare_home / ".claude" / "cobot").mkdir(parents=True)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(bare_home / ".claude"))
+    assert common.ignored_owner_path() is None
+
+
+def test_ownerFolderLine_namesTheFolderReadAndTheOneIgnored(session, bare_home):
+    (bare_home / ".claude" / "cobot").mkdir(parents=True)
+    (bare_home / ".config" / "cobot").mkdir(parents=True)
+    (bare_home / ".config" / "cobot" / "models.json").write_text('{"claude": {"builder": "opus"}}')
+    line = session.owner_folder_line()
+    assert str(bare_home / ".claude" / "cobot") in line and str(bare_home / ".config" / "cobot") in line
+    assert str(bare_home / ".claude" / "cobot.rules") in line  # the rules file read, named too
+    assert "ignored" in line and "COBOT_CONFIG_DIR" in line and "because it exists" not in line
+    assert line in session.build_payload("{}")
+    assert "builder=opus" not in session.build_payload("{}")  # the ignored file is not read
+
+
+def test_ownerFolderLine_oneFolder_isEmpty(session, bare_home):
+    (bare_home / ".config" / "cobot").mkdir(parents=True)
+    assert session.owner_folder_line() == ""

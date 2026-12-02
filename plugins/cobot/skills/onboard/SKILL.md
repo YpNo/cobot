@@ -120,7 +120,10 @@ disable-model-invocation: true
    which renders the owner's allow lines as `settings.json` permissions so the host stops prompting.
    The gate unwraps `distrobox enter … --`, `toolbox run` and `bash -c '…'` and judges the inner
    command, so allow the inner command; host permission rules match the command as typed, so synced
-   lines cover the plain form only. Print the lines and offer to append them to
+   lines cover the plain form only. A line reaches the read-only agents (a debug investigator
+   running the tests) only with `@consultant`, on the command that runs (`pytest`, not the
+   `make test` the gate reads through): print that twin for the test command. Print the lines
+   and offer to append them to
    `~/.config/cobot/cobot.rules` (or `~/.claude/cobot.rules` if present). Mention
    `~/.config/cobot/models.json` when tuning per-agent models. Never touch `settings.json`; the
    owner applies what `sync` renders.

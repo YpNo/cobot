@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+cobot now runs on two hosts from one checkout: Claude Code and the Antigravity CLI each install
+a bundle packaged for them, the owner's files live in one host-neutral folder, and each agent's
+model can be changed. Home automation gains two experts, one for the radio networks (Zigbee,
+Z-Wave, Matter, Thread) and one for ESPHome devices. `/cobot:debug` now runs a remedy off
+production, one approval per command, and remembers your lab projects. The gate answers more
+everyday commands correctly: read-only agents stay read-only whatever you allow, no cobot agent
+commits, package launchers and the commands that make a commit ask, a protected folder mounted
+in a container is caught, every `esphome` command that reaches a device asks, and several asks
+that had no reason are gone.
+
 ### Added
 
 - **Host-agnostic core, pure per-host packaging, explicit Gemini tiers, and `agy` mode alignment
@@ -31,8 +43,9 @@ All notable changes to this project are documented here. The format follows
     `.agent/models.json` counts there too,
     concrete Gemini 4 `/swarm` role mapping (`Neon` for language builders, `Carbon` advisor for
     `challenger`/`auditor`, `Hydrogen` medium for `consultant`/`investigator`/`builder`, `Argon`
-    for `learner`), a proportional Advisor gate (`challenger` consulted after hitting the exact
-    same error twice in `build`), and a session line saying which overrides hold: under
+    for `learner`), an Antigravity-only proportional Advisor gate (`cobot-session` brief + short
+    advisor mode in `challenger.md`; Claude Code `build` step 4 and `protocol.md` unchanged), and a
+    session line saying which overrides hold: under
     Antigravity, the ones the installed agents carry and the ones waiting for a reinstall.
   - The `never` rows on cobot's owner folder follow it wherever `COBOT_CONFIG_DIR`, a moved
     `XDG_CONFIG_HOME` or `COBOT_RULES_OWNER` places it; a command naming the folder, a file in it
@@ -40,15 +53,21 @@ All notable changes to this project are documented here. The format follows
     `COBOT_CONFIG_DIR=…` or `COBOT_RULES_OWNER=…` in front of a command asks.
   - `cobot-agy.zip` keeps the hook group name `cobot`: install with `./install.sh --agy`, which
     names the group at random; a session on a zip install warns about it.
-  - Split Antigravity gate asks into session-cacheable `ask` for local repeatable dev commands
-    (`git commit/rebase/init`, `docker/podman run`, dependency adds, `make`, `just`, `uvx`, `npx`,
-    `npm run`) vs `force_ask` for outward/destructive/privilege/prompt-only/`swarm add`/`swarm
-    model` calls, wired repeated-ask allow suggestions (`with_offer` via `conversationId`) into
-    `gate_agy`, extended `cobot-memory` `config_prefix()` to propagate `COBOT_CONFIG_DIR` in
-    `trust not recorded:`, added `cobot-rules sync --runtime agy`, added `1.5.11` native `swarm`
-    and `list_resources`/`read_resource` governance plus `1.5.16–1.5.19` `update_steps` support
-    in `_cobot_agy.py`, sealed `~/.agents/skills/*` and aligned `agy *plugin*` rules with F-58
-    (`--all`, `-a`, `remove`, case-insensitive cobot matching) in `default.rules`.
+  - Split Antigravity gate asks into session-cacheable `ask` for repository-local tasks
+    (`make`, `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`, `cargo xtask`,
+    `uv run`) vs `force_ask` for `git commit|rebase|init` (builders never commit, and live
+    `agy 1.5.20` testing proved subagents inherit the conversation's *Always Allow* prefix
+    cache, so `git rebase` remembered would cover `git rebase --exec …`), external-code runners
+    (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, a
+    runner behind a variable that runs other code (`GIT_EDITOR=…`, `PYTHONPATH=…`) or under an
+    owner `ask`, and outward/destructive/privilege/prompt-only/`swarm add`/`swarm model` calls;
+    no allow line is offered under `agy` (an owner `allow` there reaches every subagent),
+    extended `cobot-memory` `config_prefix()` to propagate
+    `COBOT_CONFIG_DIR` in `trust not recorded:`, added `cobot-rules sync --runtime agy`, added
+    `1.5.11` native `swarm` and `list_resources`/`read_resource` governance plus `1.5.16–1.5.19`
+    `update_steps` support in `_cobot_agy.py`, sealed `~/.agents/skills/*` and aligned
+    `agy *plugin*` rules with F-58 (`--all`, `-a`, `remove`, case-insensitive cobot matching) in
+    `default.rules`.
 - `tests/test_ops_corpus.py`: 87 everyday ops commands with the answer each one gets in a lab
   project, so a change that adds or removes an ask has to say so.
 - **`expert-iot-protocols` (decision 42).** Zigbee (ZHA, Zigbee2MQTT), Z-Wave (Z-Wave JS),
@@ -56,8 +75,20 @@ All notable changes to this project are documented here. The format follows
   a coordinator or controller, border routers, and where each network's keys are. Each
   protocol has its own reference, every line dated and read at a primary source.
   `/cobot:debug` routes a device that will not pair, drops off or goes unavailable to it.
+- **`expert-esphome` (decision 45).** ESPHome device firmware: the device YAML (packages,
+  substitutions, `!secret`, external components), each `esphome` command and what it touches,
+  first flash and OTA, safe mode and recovery, and the native API, adoption, firmware updates
+  and Bluetooth proxy with Home Assistant. Four references, every line dated and read at
+  esphome.io or at the source of release 2026.11.1. `/cobot:debug` routes a device that will
+  not compile, update, boot or stay connected to it, and starts with `esphome -q config`, which
+  prints no configuration.
 - **Device management in `expert-homeassistant`.** A new reference covers entity states,
   firmware updates, backups and the `ha` command.
+- **`fable` as an agent model under Claude Code.** `COBOT_AGENT_MODELS=challenger=fable` and
+  `models.json` accept the alias, which the lead passes on the Agent call. A full model id is
+  still refused, and the brief now says why: an Agent call takes an alias only.
+- **`./install.sh --agy` and `--check` say when `agy` is older than 1.5.11**, the minimum the
+  README names. It is a warning: the strict validation that follows is the proof.
 
 ### Changed
 
@@ -67,6 +98,27 @@ All notable changes to this project are documented here. The format follows
   `never Bash(git commit*) @<agent>`. Your owner line `allow Bash(git commit*)` therefore
   silences the lead's commits only; before these rows it also let those agents commit with no
   prompt. An agent cobot does not ship follows the plain row and your allow line.
+- **An owner `allow` no longer opens a command to the read-only agents (decision 44).** Under
+  Claude Code, `allow Bash(git push*)` in your owner rules silenced the push for the consultant,
+  the learner, the auditor and the investigator too, although `ask Bash(*) @consultant` makes
+  them read-only. They now keep asking, and the reason says
+  `an owner allow matches but lacks @consultant`. **Migration:** for a command they should run
+  without a prompt (a debug investigator running your tests), write the line with its agent,
+  on the command that runs: `allow Bash(pytest*) @consultant` (`@learner` for the learner).
+  Where the gate reads a runner (`make test`, `npm test`), a line on the runner does not count.
+  A command with a substitution, a redirection or a variable assignment before it asks whatever
+  the line says. The lead, the builders and agents cobot does not ship are unchanged.
+- **More plain commands ask (decision 44).** `uv run --with <package> …` (and `-w`,
+  `--with-requirements`, `--with-editable`), `uv pip install` and `go install <module>@<version>`
+  ask, as `uvx`, `pip install` and `cargo install` already did. For `uv run --with`, the ask is
+  about the part that fetches the package (`uv run --with ruff`); an allow on it lifts that ask,
+  and the command after it is judged as before. `git revert`, `git cherry-pick` and `git am`
+  ask, as `git commit` does. The repository's own test command is one of them;
+  `docs/development.md` gives the allow line.
+- **`git rebase --exec` always asks, and the gate no longer offers an allow line for rebase.**
+  `git rebase --exec <command>` and `-x` keep their prompt under any allow line. After three
+  asks the gate still names `allow Bash(git commit*)`; it no longer names
+  `allow Bash(git rebase*)`, which would let every builder rebase with no prompt.
 - **`/cobot:debug` fixes where it is safe (decision 41).** It still prints every remedy with
   its inverse. When your own message asked for a fix and the target is not production, the
   lead then runs the remedy, one approval per command, and reruns the reproduction to check
@@ -81,8 +133,63 @@ All notable changes to this project are documented here. The format follows
   and does not ask about it again. The line holds project IDs only and grants nothing;
   `cobot-memory check` warns when it does not count.
 
+- **A session grant costs one prompt, not two.** The model no longer asks a three-answer
+  question before `cobot-rules grant`: one write runs at its own prompt, and before several on
+  one target it runs the grant command at once, whose prompt is your choice. Rejecting it leaves
+  each command asking. A covered command names its target flag (`--project`, `--context`,
+  `--kube-context`); one without it asks.
+- **Owner lines for the read-only agents: `@reader`.** The read list the consultant and the
+  learner share is written once under `@reader`, which reaches all four read-only agents. Your
+  `@consultant` and `@learner` lines keep their meaning; the hint for an unscoped allow names
+  `@consultant or @learner`, never `@reader`.
+- **The protected-file check reads literal words only.** `exit ${PIPESTATUS[0]}`,
+  `PATH=$HOME/.cargo/bin:$PATH cargo build` and `cd ~/x; ls docs/*.md` asked as if they touched a
+  protected file (F-77, about 3% of real commands). A variable, a substitution or a glob outside a
+  protected folder is no longer read as a path; literal paths, globs under `~/.claude`, and
+  deleting or moving globs over a protected folder keep their answer. The walk now follows
+  `cd ~/x` itself, so `cd ~/proj && make build` reads the Makefile there. The gate is 270 lines
+  shorter (decision 46).
+- **Loader variables and search paths are no longer read.** `NODE_OPTIONS`, `LD_PRELOAD`,
+  `PYTHONPATH`, `JAVA_TOOL_OPTIONS` and the other interpreter, loader and module-folder names
+  were asked about, while the program they load runs unread anyway (`./x`, `python3 x.py`). The
+  shell, Claude Code, cobot, git and API-endpoint start variables are still read (decision 46).
+- **More `esphome` commands ask as a device step.** `esphome rename` and `esphome update-all`
+  compile and flash (the second, every device of a folder), `esphome clean-mqtt` and
+  `esphome discover` publish to the broker, and `aioesphomeapi-logs` reads a device: they were
+  silent while `esphome upload` asked. No allow line and no grant answers a device step.
+  `--show-secrets` now asks on every spelling, `esphome -s k v config … --show-secrets` and
+  `python3 -m esphome` included.
+
 ### Fixed
 
+- **ESPHome's build folder is held from read-only agents (F-76).** A consultant, learner,
+  auditor or investigator could print `.esphome/build/`, where ESPHome writes every secret of a
+  device into the generated sources, and `.esphome/esphome.json`, the dashboard's cookie key.
+  Both are now refused as `secrets.yaml` is; the cloned external components stay readable.
+- **Two false refusals on secret reads.** `rg` over a tree with a hidden `.storage/` was refused
+  though `rg` skips hidden folders without `--hidden`, and `grep -e .storage .gitignore` took
+  the pattern for a file. A glob after a secret folder (`cat .storage/*`) was silent and is now
+  refused.
+- **A folder named like a device tool is not the tool.** `python3 -m pytest esphome/ -k run`
+  asked as a device step, with no allow able to silence it. Under `python3 -m <module>` the
+  module decides: pytest runs, not esphome.
+- **Two owner folders, one read.** When `~/.claude/cobot` (or `~/.claude/cobot.rules`) and
+  `~/.config/cobot` both exist, the first is read and the second was ignored without a word, so
+  a `models.json` written where the README says had no effect. The session brief now names
+  both and tells the owner to move the files or set `COBOT_CONFIG_DIR`.
+- **A protected folder mounted in a container is no longer silent.** With
+  `allow Bash(docker run*)` in your owner rules, `docker run -v ~/.claude:/c …` ran with no
+  prompt, and so did a mount of `~/.kube`, `~/.config/cobot` or `~/.gemini`. The host side of
+  `-v` and `--mount` of `docker run` and `podman run` is now judged as a folder the command
+  writes in: refused when it is, or holds, cobot's owner files; an ask when it is, or holds,
+  another protected path (`~/.kube`, `~/.config`, `~/.ssh` because of `~/.ssh/rc`,
+  `.mcp.json`). `-v ${HOME}:/h` and `-v /home:/h` ask as `-v $HOME:/h` does. The gate holds no
+  list of credential folders: `~/.aws` or `~/.config/gcloud` mounted in a tooling container
+  follows your allow line. Not read: `docker compose run -v …` followed by a command.
+- **`git --attr-source <tree> <verb>` and `git --config-env <k=v> <verb>`** hid the verb from
+  the rules: `git --attr-source HEAD push --force` was silent. Both options now take their value.
+- **The device-step reason** told a read (`mosquitto_sub`, `esphome logs`) to back the device up
+  first. It now says to declare the step, and to back the device up before a write.
 - **Asks with no reason.** A runner asked only what it is or what it holds no longer asks: a
   sole `--version` or `--help` (`bash --version`, `just --version`, `npx --version`),
   `just --list`, `just --summary`, `task --list`, `task --list-all`, a bare `npm run`,

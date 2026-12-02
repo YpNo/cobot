@@ -69,7 +69,7 @@ cobot/
                     SKILL.md (+ refs)                                  paths-gated, not user-invocable
       expert-gha/ expert-containers/ expert-cicd/ expert-gitlab-ci/ expert-gitea/ expert-ui/ expert-api/
       expert-gcp/ expert-kubernetes/ expert-service-mesh/ expert-homeassistant/ expert-reverse/
-      expert-iot-protocols/
+      expert-iot-protocols/ expert-esphome/
                     SKILL.md (+ refs)                                  idiom, paths-gated inline
       consult/  SKILL.md (router: one cobot:consultant per domain, in one message)
                 domains/gha.md containers.md gitlab-ci.md ui.md gcp.md kubernetes.md service-mesh.md
@@ -279,7 +279,7 @@ than 2 as non-blocking. The gate (stdlib only, < 50 ms, no network):
   `allow`, and a settings `ask` or `deny` still wins over the hook's `allow`;
 - resolves the project layer through `git rev-parse --git-common-dir`, so worktrees share it;
 - reads `agent_type` from the hook input, so a rule may carry an agent scope: `ask Bash(*)
-  @consultant` makes the consultant read-only by rule, not by prompt.
+  @reader` makes the read-only agents read-only by rule, not by prompt.
 
 Hooks fire for subagents too, so builders are covered. The project layer may contribute `never`
 and `ask` only; an `allow` line there is ignored with a warning, because a cloned repository
@@ -298,7 +298,7 @@ Default set (owner decision 6: nothing outward runs on its own):
 | Decision | Patterns |
 |---|---|
 | never | `git push --force*`, `git push -f*`, Terraform state surgery (`state rm\|mv\|push`, `force-unlock`, `import`, `taint`, `-lock=false`), credential printers, `kubectl diff --show-secrets` (decision 35), `gcloud projects delete`, `set-iam-policy`, cluster-wide `kubectl delete`, kubeconfig writes, `cargo\|npm\|pnpm\|uv publish*`, `gh release create*`, `git tag -a v*`, `gh api -X DELETE*`, `Edit\|Write(~/.claude/settings*.json)`, `Edit\|Write(.claude/settings*.json)` |
-| ask (prompt only) | `terraform\|tofu\|terragrunt apply\|destroy*`: no owner `allow` and no grant silences them (decision 34) |
+| ask (prompt only) | `terraform\|tofu\|terragrunt apply\|destroy*`: no owner `allow` and no grant silences them (decision 34); `git rebase --exec\|-x`: it runs the command it is given (decision 44) |
 | ask | `git push*`, `gh pr create\|merge\|comment\|review*`, `gh issue create\|comment*`, `gh api -X POST\|PUT\|PATCH*`, `ansible-playbook*` (without `--check`), `kubectl apply\|delete*`, `gcloud * create\|delete\|update*`, `rm -rf*`, `git reset --hard*`, `git clean*`, `git rebase*`, `git commit*`, `docker\|podman run*`, `mcp__*` except reads by name and the host's UI tools (0.2.0) |
 | allow (sync only) | the verified-commands table of CONTEXT.md, `git status\|diff\|log\|add\|stash*`, `gh pr view\|checks\|diff*`, `gh issue view\|list*` |
 

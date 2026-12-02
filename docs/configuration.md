@@ -28,8 +28,8 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 | `~/.config/cobot/trusted` | `<root commit> <name>` per line | absent | repositories trusted by root commit (no remote, or a fork with foreign remotes) |
 | `~/.config/cobot/grants/<session>.json` (or `~/.claude/cobot/grants/<session>.json`) | JSON, written by cobot's gate and hooks only | absent | the session's grants (`kind`, `target`, `granted`, `expires`), pending requests, and the commands run under a grant (at most 200, 200 characters each); Edit, Write and shell writes to it are denied; removed at SessionEnd, files older than a week pruned (Claude Code only) |
 | `~/.config/cobot/machine.md` | Markdown, one `## <host>` or `## <host>/<container>` section | absent | the owner's answers only: `route:` (install route) and `declined:` (helpers not to advise), written by `cobot-env prefer` and `decline`; lines you add are kept; nothing detected is stored |
-| `~/.config/cobot/models.json`, `.agent/models.json` | JSON `{"agy": {...}, "claude": {...}}` | absent | per-agent model overrides (`.agent/models.json` only in trusted repos < owner `models.json` < `--models` < `COBOT_AGENT_MODELS`). Antigravity: applied when the bundle is installed (`./install.sh --agy`, `scripts/package-plugin.py`), never from `.agent/models.json`; the session brief names an override the installed agents lack. Claude Code: the agent files keep their model and the brief asks the lead to pass each override as `model` on the Agent call, which is requested, not enforced, and cannot carry `inherit` |
-| `COBOT_AGENT_MODELS` | `agent=tier,...` or global `tier` | unset | model override, e.g. `consultant=pro,builder=pro` or `pro`: read by `./install.sh --agy` under Antigravity, and at session start under Claude Code |
+| `~/.config/cobot/models.json`, `.agent/models.json` | JSON `{"agy": {...}, "claude": {...}}` | absent | per-agent model overrides (`.agent/models.json` only in trusted repos < owner `models.json` < `--models` < `COBOT_AGENT_MODELS`). Antigravity: applied when the bundle is installed (`./install.sh --agy`, `scripts/package-plugin.py`), never from `.agent/models.json`; the session brief names an override the installed agents lack. Claude Code: the agent files keep their model and the brief asks the lead to pass each override as `model` on the Agent call, which is requested, not enforced, and cannot carry `inherit`. Claude Code names: `sonnet`, `opus`, `haiku`, `fable` or `inherit`; a full model id is refused, because an Agent call takes an alias only. When `~/.claude/cobot` or `~/.claude/cobot.rules` exists, that folder is the owner folder and `~/.config/cobot` is not read: the session brief says so when both exist |
+| `COBOT_AGENT_MODELS` | `agent=tier,...` or global `tier` | unset | model override, e.g. `consultant=pro,builder=pro` or `pro`: read by `./install.sh --agy` under Antigravity, and at session start under Claude Code (`challenger=fable`) |
 | `.agent/CONTEXT.md` `runs:` | header field | `host` | where commands run locally (`podman · builds: distrobox enter dev --`), asked by onboard step 3b or a new project's first spec; verified commands stay bare and CI runs them bare |
 | `.agent/CONTEXT.md` `gcp-mcp:` | header field, `yes` or `no`, a `# comment` may follow; not in the template | absent (asked) | whether Google Cloud live reads go through the owner's `gcp-*` MCP servers (`yes`) or `gcloud` and `kubectl` (`no`); asked once by the first Google Cloud work (onboard step 6c, `/cobot:consult gcp`, spec or wrap picking the gcp consultant, `/cobot:debug` on a Google Cloud target), never again; any other value, a second line or a line below the header counts as unset and `cobot-memory check` warns (decision 37) |
 | `.agent/CONTEXT.md` `lab-projects:` | header field, Google Cloud project IDs separated by a comma and a space, a `# comment` may follow; not in the template | absent (asked) | the projects you said are not production: `/cobot:debug` asks about them once per repository instead of every session, and writes the line itself. It grants nothing: every remedy command still gets its approval. A kube context counts only when named `gke_<a listed project>_…`; `cobot-memory check` warns when the line does not count. Edit it to change it |
@@ -65,21 +65,28 @@ then `+N more`. Another ask is named by its row (a project row by its place) and
 by the first 40 characters of the gate's note. The reason stays within the prompt's 200
 characters, and a `git push` stamp keeps its room. A deny shows only the deny.
 
-From the third time `ask Bash(git commit*)` or `ask Bash(git rebase*)` asks in one Claude Code
-session, the reason ends once with the line that would stop it:
+From the third time `ask Bash(git commit*)` asks in one Claude Code session, the reason ends
+once with the line that would stop it:
 `· to stop asking: allow Bash(git commit*) in ~/.claude/cobot.rules`. cobot never writes the line;
-you add it to your owner layer if you want. Only these two rows of local, undoable work are ever
-offered, never an outward, install, credential, agent-scoped or owner-written row. The gate counts
+you add it to your owner layer if you want. Only this row is ever offered, never an outward,
+install, credential, agent-scoped or owner-written row, and not `git rebase`: its allow would
+let every builder rebase with no prompt. The gate counts
 asks per session in `~/.local/share/cobot/asks/` (rule texts and counts, no command text; files
-older than a week are removed). agy's payload carries a `conversationId`, which cobot does not
-use, so it is never offered there.
+older than a week are removed). It is never offered under agy: its payload names no agent, so
+an owner `allow` there reaches every subagent.
 
 `allow Bash(git commit*)` silences the lead's commits and no cobot agent's. Eight default rows
 refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six builders, and
-`@consultant` and `@learner`, which also cover the auditor and the investigator. A `never` wins
+`@reader`, which covers the consultant, the learner, the auditor and the investigator. A `never` wins
 over any allow, so a builder still reports its change and the lead commits it. An agent cobot
 does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
 Under Antigravity the payload names no agent, and these rows do not apply there.
+
+The other verbs that make a commit ask for everyone, the lead included: `git revert`,
+`git cherry-pick` and `git am`. The commit allow line does not cover them. `git merge` and
+`git pull` stay silent. `git rebase --exec <command>` (and `-x`) runs the command it is given
+after each commit, so it asks whatever allow line you hold, `allow Bash(git rebase*)` included;
+the gate does not read that command.
 
 A `never` Edit or Write row for a whole folder (`~/.gemini/config/*`) makes shell access to a
 path inside it ask too. With a command substitution in the path, it asks only where the path
@@ -161,18 +168,24 @@ Where a file lands (spec gate-f56-f60):
   neither quoting nor the shell's structure, `cd ~/.claude || rm -r cobot` and a quoted
   `cd "~/.claude" && …` are refused too, and `cd ~/.claude/cobot` alone is refused, as
   `ls ~/.claude/cobot` is.
-- After a `cd` the gate cannot follow (`cd "$X"`, `cd -`, `popd`), a word through a folder named
-  as the config dir asks: `ln -sfn /tmp/o .claude`, `rm -r .claude/cobot`, `tar -C .claude`,
-  `cd .claude && ln -sfn /tmp/o cobot`. It asks rather than refuses, since the folder may be a
-  project with its own `.claude`; reads (`ls .claude`) stay silent, a copy out of it asks.
+- The walk follows `cd ~/x`, `cd $HOME/x` and a bare `cd` itself, so `cd ~/.claude && cp x
+  cobot.rules` is refused and `cd ~/proj && make build` reads the Makefile there. After a `cd`
+  the gate cannot follow (`cd "$X"`, `cd -`, `popd`), a relative word is not read by name any
+  more (spec gate-reductions, B1); the folders a `~` cd reached still hold for cobot's owner
+  files, a redirection included.
 
-Not covered: a link reached after a second hole segment (`*/d*/key.txt`), an inherited variable
-or run-time data standing for a whole protected path (F-59), a `CDPATH` set only in your shell
-profile, a link created between the check and the run, archive members (the gate never opens an
-archive), a client's own command language (`sftp -b`, `lftp -c`), sandboxes other than `bwrap`
-(`firejail`, `proot`, `systemd-run`), `rar`, aria2c's hooks and RPC, `dpkg --root`, a symlinked
-`~/.gemini` under agy, `busybox find`, and after a `cd` the gate cannot follow, a word with no
-part named as the config dir (`mv . /tmp/x`, `mv shell-snapshots /tmp`).
+Not covered since 0.5.0 (spec gate-reductions, B1, ADR-0010 point 4): a word that is a whole
+variable or substitution (`exit ${PIPESTATUS[0]}`, `cp x "${A[0]}"`), an assignment value
+holding one (`PATH=$HOME/.cargo/bin:$PATH`), a glob whose literal part names no protected folder
+(links listed on disk, `dotglob`), a quoted `~` (`cd "~/x"`, read as `$HOME/x`). A glob under a
+literal protected folder (`~/.claude/*`) and a deleting or moving glob over one (`rm -rf ~/.*`)
+still ask. Also not covered: a link reached after a second hole segment (`*/d*/key.txt`), an
+inherited variable or run-time data standing for a whole protected path (F-59), a `CDPATH` set
+only in your shell profile, a link created between the check and the run, archive members (the
+gate never opens an archive), a client's own command language (`sftp -b`, `lftp -c`), sandboxes
+other than `bwrap` (`firejail`, `proot`, `systemd-run`), `rar`, aria2c's hooks and RPC, `dpkg
+--root`, a symlinked `~/.gemini` under agy, `busybox find`, and after a `cd` the gate cannot
+follow, a word with no part named as the config dir (`mv . /tmp/x`, `mv shell-snapshots /tmp`).
 
 A script that writes files is denied, whatever the host suggests: a Python script read from stdin
 or `-c` whose code opens a file for writing, calls `write_text`, `write_bytes`, `shutil.copy`,
@@ -205,15 +218,16 @@ Code the gate cannot read asks (.agent/specs/gate-f57.md), in both runtimes:
 - **awk and sed.** `system()`, a command pipe, `getline` from a command, `@load` and gawk `-l`,
   and sed's `e` command and `e` flag ask; `print > "f"` and sed `w f` are write targets, so
   cobot's owner files are refused, and a computed target asks. `sed --sandbox` is silent.
-- **The environment.** Setting `NODE_OPTIONS`, `PERL5OPT`, `RUBYOPT`, `PYTHONSTARTUP`,
-  `PYTHONINSPECT`, `BUN_OPTIONS`, `PYTHONHOME` or `PHP_INI_SCAN_DIR` in the command asks, and so
-  does an exported name the command computes (`export $N=…`, `export NODE_{OPTIONS,X}=…`).
+- **The environment.** An exported name the command computes (`export $N=…`,
+  `export NODE_{OPTIONS,X}=…`) asks, as it may be any start variable. The interpreter variables
+  (`NODE_OPTIONS`, `PERL5OPT`, `RUBYOPT`, `PYTHONSTARTUP`, `PYTHONHOME`, …) are not read since
+  0.5.0: they load a program the session runs, which the gate never reads (ADR-0010 point 3).
 
 Not covered: a script copied, linked or fetched into the project earlier (`curl -o d.py u &&
 python3 d.py`); a module planted inside the project (`ruby -r json` with a planted `json.rb`);
 other interpreters (`lua`, `Rscript`, `osascript`, `julia`); an interpreter copied under
-another name. Search paths outside the project, loader variables, and editors and debuggers
-are covered below (spec gate-f63-f65).
+another name. Editors and debuggers are covered below (spec gate-f63-f65); loader variables
+and search paths are not read (spec gate-reductions).
 
 Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
 
@@ -242,10 +256,6 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
 - **Launchers.** `volta run`, `asdf exec`, `fnm exec`, `nodenv exec`, `nvm exec|run` and `n exec`
   are judged by the command they run; `pnpx`, `dx`, `uv tool run` and `npm explore` ask. A path
   ending in `@anthropic-ai/claude-code/cli.js` is read as `claude`.
-- **A glob naming a protected file.** A glob that matches `~/.claude.json`, its backups or
-  `.mcp.json` on disk asks, as the written-out word does (`tee ~/.claude.js?n`, `tee
-  .mc?.json`). Without `dotglob`, `ls *` and `cat *.json` reach no dotfile and stay silent.
-  Friction: `ls ~/.c*` and `du -sh ~/.*` ask.
 - **Claude Code changing itself.** `claude install`, `update`, `upgrade`, `purge`, `import`,
   `auto-mode reset` and `setup-token` ask, and so do `claude auth login`, `auth logout`, and `rm`
   with `--discard-unpushed` or `--force-remove-worktree`. Their `--help` stays silent.
@@ -263,7 +273,7 @@ Not covered, accepted by the owner: a copy or link of the binary or of `cli.js` 
 name (the gate reads names, not files); a start variable already in the gate's own environment.
 Also not covered: `AWS_ENDPOINT_URL*` (set daily for local AWS work).
 
-Editors, debuggers, newlines, loader variables and dotglob (.agent/specs/gate-f63-f65.md), in
+Editors, debuggers and newlines (.agent/specs/gate-f63-f65.md), in
 both runtimes:
 
 - **Newlines are read as bash reads them.** A quoted newline stays in its word, and an escaped
@@ -287,21 +297,13 @@ both runtimes:
   stays silent, and so do `perf list` and `perf report` without `--objdump`. A launcher's inner
   deny becomes an ask (`valgrind rm -rf /`), as with `strace`. Friction: a project script named
   `./editor` asks.
-- **Loader variables ask.** Setting one in the command asks:
-  - `LD_*` and `DYLD_*`, `GCONV_PATH`, `OPENSSL_CONF`, `OPENSSL_MODULES` and `OPENSSL_ENGINES`;
-  - `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`;
-  - `DOTNET_STARTUP_HOOKS`, `DOTNET_ADDITIONAL_DEPS` and the CoreCLR profiler variables;
-  - `LUA_INIT`, `PERL5DB` and Erlang's `ERL_*FLAGS`;
-  - the GIO, GTK, Qt, GStreamer, Vulkan, Mesa and gdk-pixbuf module folders;
-  - `PERF_CONFIG`.
-- **Search paths outside the project ask.** These are `LD_LIBRARY_PATH`, the `DYLD_*_PATH`
-  names, `PYTHONPATH`, `PYTHONUSERBASE`, `PERL5LIB`, `RUBYLIB`, `NODE_PATH`, `LUA_PATH`,
-  `CLASSPATH`, `GEM_PATH`, `GEM_HOME` and `ERL_LIBS`.
-  - One asks when an entry lies outside the project, from the folder the command runs in, or
-    cannot be placed (an expansion, `~`, `~-`).
-  - `PYTHONPATH=. pytest`, `PYTHONPATH=$PWD/src pytest`, `PYTHONPATH=src:$PYTHONPATH` and
-    `CLASSPATH=…:lib/*` stay silent.
-  - They are read from the assignment, so `grep 'PYTHONPATH=' Makefile` stays silent.
+- **Loader variables and search paths are not read** (spec gate-reductions, B2; owner's answer
+  2026-12-02). `LD_PRELOAD`, `DYLD_*`, the JVM, .NET, Lua, Erlang and module-folder names,
+  `PERF_CONFIG`, `PYTHONPATH`, `LD_LIBRARY_PATH`, `NODE_PATH` and the other search paths load a
+  library or a module into a program the session runs, and `./x` or `python3 x.py` already run
+  unread. Still read: `BASH_ENV`, `ZDOTDIR`, `HOME`, `XDG_CONFIG_HOME`, `CURL_HOME`, `WGETRC`,
+  `PS4`, `SHELLOPTS`, `BASHOPTS`, `PROMPT_COMMAND`, `TAR_OPTIONS`, `UNZIP`, the `GIT_*` command
+  and config names, `LESSOPEN`, `CLAUDE_*`, `COBOT_*` and `ANTHROPIC_*`.
 - **Command variables and `git -c` ask.**
   - `git -c` or `--config-env` with a key whose value git runs (`core.fsmonitor`,
     `core.sshCommand`, `core.hooksPath`) asks, as `git config` does. So does
@@ -313,10 +315,6 @@ both runtimes:
     `:` or `cat`.
   - Pagers are left out (`GIT_PAGER`, `PAGER`, `core.pager`), because no pager runs without a
     terminal.
-- **dotglob.** A command that turns on bash's `dotglob` or zsh's `globdots` asks when a glob
-  matches `~/.claude.json` or `.mcp.json` on disk. That covers `shopt -s`, `setopt`, a shell's
-  `-O` or `-o` at any depth, `GLOBIGNORE`, and zsh's inversions. `shopt -s dotglob; ls *.md`
-  stays silent where nothing matches.
 - **Claude Code 2.1.331.** `--managed-settings-in-initialize`, `--initialize-fields` and
   `--routine` ask wherever they sit, value slots included. `--trusted-folder`, the gateway
   options, `--web` and `--discard` ask with their own reasons. `--max-cost` stays silent.
@@ -421,7 +419,7 @@ so. The claim covers these named printers, not every way a secret can be printed
 - `git credential fill`, `git credential-<helper> get` and `docker-credential-* get`;
 - `ot-ctl dataset active` or `pending` (plain or `-x`), `ot-ctl dataset tlvs`, `ot-ctl networkkey`
   and `ot-ctl pskc`, which print or set a Thread network's keys (`dataset active -ns` redacts them
-  and stays silent), and `esphome config --show-secrets`;
+  and stays silent), and `esphome` with `--show-secrets` on any subcommand (`python3 -m esphome` too);
 - `kubectl config view --raw` or `--flatten`, `kubectl get secret` with an output that prints its
   data (`yaml`, `kyaml`, `json`, `jsonpath`, `go-template`, `custom-columns`, in any case, or
   `--template`), and `kubectl get --raw` of a secrets path (refused);
@@ -493,13 +491,26 @@ that point a program at a file:
   with a shell.
 
 Precedence: `never` in any layer wins; a prompt-only ask (`terraform`, `tofu` and `terragrunt`
-`apply` and `destroy`) asks whatever else matches; an `allow` from the owner layer (or an
-agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise the host's
-own permissions decide. For MCP tools, an owner or project `ask` also outranks a read and the
+`apply` and `destroy`, `git rebase --exec`) asks whatever else matches; an `allow` from the owner
+layer (or an agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise
+the host's own permissions decide. One exception keeps the read-only agents read-only: an
+agent-scoped ask (`ask Bash(*) @reader`) is lifted only by an allow that names an agent. Your
+`allow Bash(git push*)` silences the lead and the builders, and the consultant, the learner, the
+auditor and the investigator still ask; the reason then says
+`an owner allow matches but lacks @consultant or @learner`. Write `allow Bash(pytest*) @consultant`
+to open a command to the consultant, the auditor and the investigator (`@learner` for the
+learner, `@reader` for all four at once). Name the command that runs: where the gate
+reads a runner (`make test` with a Makefile, `npm test`, `uv run pytest`), the line must match
+what the runner runs, not the runner. A command of theirs that holds a substitution, a
+redirection or a variable assignment before it asks whatever the line says. For MCP tools, an owner or project `ask` also outranks a read and the
 host's UI tools, which are otherwise silent. Under Claude Code the gate emits `allow` only for a
 command a session grant covers (below); under agy it answers `allow` meaning no opinion, `ask`
-(session-cacheable via *Always Allow*) for local repeatable dev actions, `force_ask` for all other
-asks, `deny` for hard `never` rules, and never `auto_approve`.
+(session-cacheable via *Always Allow*, prefix-keyed and inherited by subagents) only for
+repository-local task runners (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
+`cargo xtask`, `uv run`), `force_ask` for `git commit|rebase|init`, external-code runners (`npx`,
+`uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`, a runner
+behind a variable that runs other code (`GIT_EDITOR=…`, `BASH_ENV=…`) or under an `ask` of
+yours, and all other asks, `deny` for hard `never` rules, and never `auto_approve`.
 
 ### Session grants
 
@@ -508,9 +519,10 @@ the rest of a Claude Code session, without a prompt for each. Kinds: `gcloud` an
 `gcloud-delete` (target: a project id), `kubectl`, `kubectl-delete`, `helm` and
 `helm-uninstall` (target: a context name).
 
-- The model asks you once with three answers: this command only, every `<kind>` on `<target>`
-  this session, or no. On the second it runs `cobot-rules grant <kind> --target <t>`; the gate
-  asks you about that command, and your approval is the grant. A rule cannot lift that ask, and
+- One write simply asks. Before several writes on one target, the model runs
+  `cobot-rules grant <kind> --target <t>` without a question first: the gate asks you about
+  that command, your approval is the grant, and a rejection leaves each command asking (Claude
+  Code then stops the turn: say how to go on). A rule cannot lift that ask, and
   a subagent or an agy session is denied. The grant is recorded only where Claude Code sets
   `CLAUDE_CODE_SESSION_ATTENDED=1` (the interactive CLI and the desktop app), so a headless
   session never holds one.
@@ -577,12 +589,14 @@ judges it like this:
 
 A long-lived token acts with its user's full rights: a non-admin user's token is enough to read.
 The consultant, learner, auditor and investigator are refused a command that would print
-`secrets.yaml` or a `.storage/` file: naming it, a `<` redirect, a recursive `grep`, `rg`,
-`semgrep` or verbose unredacted `gitleaks` over a tree holding one (exclude it:
-`--exclude=secrets.yaml --exclude-dir=.storage`, `-g '!secrets.yaml' -g '!.storage'`), a history
-printer (`git log -p`, `git show`, `git diff`, `git grep`) in a repository that tracks or tracked
-one unless a pathspec excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*'`), or a `curl` `file:`
-URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
+`secrets.yaml`, a `.storage/` file, or ESPHome's build tree or dashboard key (`.esphome/build/`,
+`.esphome/esphome.json`): naming it (a glob after a secret folder too), a `<` redirect, a
+recursive `grep`, `rg` (`--hidden` for a hidden folder), `semgrep` or verbose unredacted
+`gitleaks` over a tree holding one (exclude it: `--exclude=secrets.yaml --exclude-dir=.storage
+--exclude-dir=build --exclude=esphome.json`, `-g '!secrets.yaml' -g '!.storage'
+-g '!**/.esphome/build' -g '!**/.esphome/esphome.json'`), a history printer (`git log -p`,
+`git show`, `git diff`, `git grep`) in a repository that tracks or tracked one unless a pathspec
+excludes it (`-- . ':!*secrets.yaml' ':!*.storage/*' ':!*.esphome/*'`), or a `curl` `file:` URL; they are refused any expansion of a token variable. The Read tool is not gated, so the
 consult's procedure carries the rule there.
 
 ## Reverse engineering
@@ -620,7 +634,8 @@ consult's procedure carries the rule there.
   `avrdude`, `openocd`, `st-flash`, `pyocd`, `probe-rs`, `stm32flash`, `minipro`,
   `mosquitto_pub`, `mosquitto_sub`, `mosquitto_rr`, `espota`, `pio -t upload|program`,
   `pio device monitor`, `idf.py` flash, monitor and erase targets, `arduino-cli upload`,
-  `esphome upload|run|logs` (`python3 -m esphome` too); any program, a
+  `esphome upload|run|logs|rename|update-all|clean-mqtt|discover` (`python3 -m esphome` too),
+  `aioesphomeapi-logs`; any program, a
   redirection included, that names a serial port, a block device or a USB or HID node
   (`/dev/tty*`, `/dev/sd*`, `/dev/mmcblk*`, `/dev/bus/usb`; `ls`, `stat` and `udevadm` only name
   it); bash's `/dev/tcp` and `nc`, `telnet`, `socat`, `tftp` and `coap-client` to a private or
@@ -647,9 +662,10 @@ after a prefix such as `mqtt_` or inside JSON quotes, HTTP Basic, cookies, Wi-Fi
 ## Cloud read lists
 
 The security sweep's `cobot:auditor` and the debug path's `cobot:investigator` read with the
-consultant's list: every `@consultant` row applies to them, and to no other agent name (an agent
-of your own called `auditor` or `investigator` keeps no scope). The investigator alone also gets
-the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them.
+consultant's list: every `@consultant` and `@reader` row applies to them, and to no other agent
+name (an agent of your own called `auditor` or `investigator` keeps no scope). The investigator
+alone also gets the `@investigator` inspect rows (*Reverse engineering*). A session grant never
+reaches them, and neither does an owner `allow` without an agent scope (*Precedence*, above).
 
 For the read-only agents (consultant, learner, auditor, investigator), `gcloud … list|describe`,
 `kubectl get|describe|logs|diff`, `helm template|lint`, `kustomize build`, `kubeconform` and

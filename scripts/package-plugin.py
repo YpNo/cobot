@@ -32,7 +32,6 @@ import _cobot_common as common  # noqa: E402
 from _cobot_agy import AGENT_TIERS  # noqa: E402
 
 HOSTS = frozenset({"agy", "claude"})
-CLAUDE_MODELS = frozenset({"opus", "sonnet", "haiku", "inherit"})
 VALUE_OPTIONS = {"": {"host", "out", "zip", "plugin", "models"}}
 SWITCHES = {"": {"no-user-models", "fixed-group"}}
 MODEL_LINE = re.compile(r"^model:\s*\S+\s*$", re.M)
@@ -75,7 +74,7 @@ def remove_path(target: Path) -> None:
 
 def load_overrides(host: str, explicit: str | None, skip_user: bool) -> dict[str, str]:
     """Validated agent -> model overrides for ``host``; invalid entries raise ValueError."""
-    allowed = AGENT_TIERS if host == "agy" else CLAUDE_MODELS
+    allowed = AGENT_TIERS if host == "agy" else common.CLAUDE_MODELS
     return common.resolve_model_overrides(
         host,
         allowed,

@@ -168,10 +168,13 @@ everywhere: `kubectl config view --raw|--flatten`, `create token`, `get secret` 
 
 ## Session grants (main thread only)
 
-A lab on one named context can run without a prompt per write. Ask the owner once, as the
-protocol says: this command only, every `kubectl` (or `helm`) on `<context>` this session, or
-no. On the second answer run `cobot-rules grant kubectl --target <context>`; the owner's prompt
-on it is the grant. Deletes are their own kinds and need their own grant.
+A lab on one named context can run without a prompt per write. As the protocol says: one
+write runs at its own prompt; before several on one context, run
+`cobot-rules grant kubectl --target <context>` (or `helm`) with no question first: the owner's
+prompt on it is the choice, and an approval is the grant. A rejected one leaves each command
+asking. Every covered command then names `--context <context>` (`--kube-context` for helm): a
+command without it is not covered and asks. Deletes are their own kinds and need their own
+grant.
 
 - `kubectl`: `apply -f`, `create -f`, `patch --patch-file`, `label`, `annotate`, `set image`.
   `kubectl-delete`: `delete`, `scale`, `rollout restart`.

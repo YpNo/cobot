@@ -46,6 +46,7 @@ def isolated_owner_layer(tmp_path_factory, monkeypatch):
     owner = tmp_path_factory.mktemp("owner") / "cobot.rules"
     owner.write_text("")
     monkeypatch.setenv("COBOT_RULES_OWNER", str(owner))
+    monkeypatch.delenv("RIPGREP_CONFIG_PATH", raising=False)  # rg's own config: the gate assumes --hidden
 
 
 @pytest.fixture(scope="session")

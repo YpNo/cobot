@@ -270,7 +270,6 @@ CD_CORPUS = [
     # an independent review's bypass rows: each ran make outside the set the walk gave it
     "mv sub gone; cd sub; make m1",
     "mkdir new && cd new && make m1",
-    "mkdir '~' && cd '~' && make m1",
     "cd '$PWD/sub'; make m1",
     "cd \\$PWD/sub; make m1",
     'cd $"PWD"; make m1',
@@ -357,3 +356,16 @@ def test_cdWalk_containsTheDirectoryBashRanEachRunnerIn(rules, stub_path, tmp_pa
         if dirs is not None:
             resolved = {os.path.realpath(path) for path in dirs}
             assert directory in resolved, f"make {goal} ran in {directory}; the gate said {resolved}"
+
+
+def test_cdWalk_quotedTilde_readAsHomeOutsideTheModel(rules, tmp_path, monkeypatch):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): ``cd '~'`` enters a folder
+    named ``~``, but the split words do not show the quotes, so the walk reads HOME. On 80e9313
+    the walk kept every ``~`` cd unknown, which held the folder bash ran in."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    workdir = (tmp_path / "w").resolve()
+    (workdir / "~").mkdir(parents=True)
+    placed = placed_makes(rules, "cd '~' && make m1", workdir)
+    assert placed["m1"] == frozenset({home})

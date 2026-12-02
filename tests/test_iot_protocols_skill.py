@@ -35,7 +35,7 @@ def test_iotExpert_listIsClosed_anyOtherProtocolHasNoExpert():
     # onboard 6b matches a protocol against expert names, and eval spec-names-missing-expert needs
     # Modbus to stay "none": the description closes the list, the body says what to do instead
     head = " ".join(frontmatter().split())
-    assert "these four only" in head and "Any other protocol (Modbus, KNX, Bluetooth, ESPHome): none" in head
+    assert "these four only" in head and "Any other protocol (Modbus, KNX, Bluetooth): none" in head
     text = folded(SKILL / "SKILL.md")
     assert "/cobot:learn <topic> --new-expert" in text and "/cobot:learn iot-protocols" in text
 

@@ -1,4 +1,4 @@
-# Antigravity CLI mechanics that shape cobot (verified 2026-11-29, agy 1.5.20)
+# Antigravity CLI mechanics that shape cobot (verified 2026-11-30, agy 1.5.20)
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
@@ -62,7 +62,10 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `hookEventName`, `cwd` (the agent's working directory, 1.5.4+); no agent identity (docs, live).
 - `PreToolUse` stdin adds `toolCall {id, name, args}`; the answer is `decision`: `allow` defers
   to the next hook or the default policy, `auto_approve` widens, `ask` respects a cached grant,
-  `force_ask` does not, `deny` blocks (live; the built-in docs abridge `allow`).
+  `force_ask` does not, `deny` blocks (live; the built-in docs abridge `allow`). On 1.5.20,
+  returning `{}` without a `"decision"` key from a `PreToolUse` hook denies the call
+  (`tool call denied by pre-tool hook`); a pass-through `PreToolUse` hook must print
+  `{"decision": "allow"}` (`probe-agy-grants.sh`, 2026-11-30).
 - A hook that exits non-zero: on 1.5.3 the call ran (spike, live docs); on 1.5.9 a workspace
   hook printing deny and exiting 1 blocked the call with "JSON hook … failed" (smoke `h1`).
   cobot's shim still prints a deny with exit 0 on every failure, which holds either way.
@@ -71,25 +74,37 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   Workspace hooks ran before the plugin's (`h1`). cobot's answer: `install.sh --agy` names the
   group `cobot-<random>` per install, and the brief warns on workspace hooks and plugins.
   A workspace hook's `auto_approve` did not override cobot's `deny` (smoke `h3`) nor cobot's
-  `force_ask` (`probe-agy-grants.sh` `b1`, 1.5.19 & 1.5.20: denied in print mode); the order in
-  which agy runs workspace and plugin hooks varied between runs (`h1`).
+  `force_ask` (`probe-agy-grants.sh` on 1.5.20, 2026-11-30: control `b0` proved workspace
+  `auto_approve` executed `echo probe-b0` in print mode with no `--settings` allow, and `b1`
+  denied `git push origin main` via `denied_actions` with remote unchanged); the order in which
+  agy runs workspace and plugin hooks varied between runs (`h1`).
 - `PostToolUse` fires for workspace hooks on executed tool calls (11 stdin keys confirmed on 1.5.19
   & 1.5.20: `artifactDirectoryPath`, `conversationId`, `cwd`, `error`, `hookEventName`,
-  `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`). On
-  1.5.20 it also fired after a failed `run_command` (`ls /nonexistent-probe-path`, exit 1) with
-  `"error": ""` and no exit code (`probe a2`), whereas calls denied by print mode (`a1`, `a3`,
-  `b1`, `c1`, `c2`) produced no `PostToolUse` entry.
-- `PreToolUse` `force_ask` held inside a running `builder` subagent (`probe-agy-grants.sh`
-  `c2-default`, 1.5.20: `git push` denied in print mode, remote unchanged).
+  `lastUserInput`, `modelName`, `stepIdx`, `toolCall`, `transcriptPath`, `workspacePaths`; 1.5.22
+  adds `result` and `rootConversationId`, `probe-agy-grants.sh` 2026-12-02). On
+  1.5.20 (`probe-agy-grants.sh`, 2026-11-30), it fired after exit 0 (`a1` `echo probe-success`,
+  `b0` `echo probe-b0`, `c1-default` `echo probe-child-default`) and after exit 1 (`a2`
+  `ls /nonexistent-probe-path`, with `"error": ""` and no exit code), whereas calls held by
+  cobot's `force_ask` and denied by print mode (`a3`, `b1`, `c2-default`) produced no
+  `PostToolUse` entry. Nor did a call the owner rejected at the interactive prompt (`a4`, 1.5.22,
+  2026-12-02: `git commit --allow-empty -m probe-a4`, `PreToolUse` logged, no commit made).
+- `PreToolUse` `force_ask` beat `--settings` `permissions.allow` (`command(git push origin main)`)
+  both in the main thread (`a3`, 1.5.20) and inside a running `builder` subagent (`c2-default`,
+  1.5.20, 2026-11-30): `PreToolUse` logged the child's own `conversationId` for `run_command`
+  `git push origin main`, `PostToolUse` did not fire, print mode reported `denied_actions`, and
+  the remote remained unchanged. `--mode auto` fell back to `default` as unavailable on the tested
+  account.
 - Print mode (`agy -p`) denies an ask it cannot prompt for ("headless mode cannot prompt"), so
   a `force_ask` is a deny there (smoke `w1`, `b1`).
 - `run_command` saw the checkout's `.git` read-only (a `git push` could not update its
   remote-tracking ref) (smoke `h2`).
 - `SessionStart` answers `{"injectSteps": [{"systemMessage": {"systemMessage": "…"}}]}`; no size
   limit is documented (docs, live). A user-message step would read as the owner's own words.
-- `PreToolUse` fires for an `invoke_subagent` child's calls (smoke `g2`). *smoke*: inside
-  `run_workflow` (`call_tool` runs pre-tool hooks and an unapproved ask is denied: docs); not
-  reached in print mode, which denies the asked `run_workflow` itself.
+- `PreToolUse` and `PostToolUse` fire for an `invoke_subagent` child's calls with the child's own
+  `conversationId` (smoke `g2` on 1.5.9; `probe-agy-grants.sh` `c1-default` and `c2-default` on
+  1.5.20, 2026-11-30). *smoke*: inside `run_workflow` (`call_tool` runs pre-tool hooks and an
+  unapproved ask is denied: docs); not reached in print mode, which denies the asked `run_workflow`
+  itself.
 
 ## Tools
 
@@ -132,6 +147,32 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   none of it (`cobot-rules sync --runtime agy` renders a diff only).
 - Execution modes: `auto`, `accept-edits`, `plan`, and `default` respect `PreToolUse` `deny`,
   `force_ask` (prompts every call), and `ask` (honors session *Always Allow* cache).
+- **Session *Always Allow* cache (measured live 2026-11-30, agy 1.5.20, interactive `default` mode,
+  cobot installed in a throwaway git repo):**
+  - *Prompt choices:* on an `ask` verdict, `agy` offers choice 2 (`Yes, and always allow in this
+    conversation for commands that start with '<prefix>'`) and choice 3 (`Yes, and always allow for
+    commands that start with '<prefix>' (Persist to settings.json)`).
+  - *Generalization (prefix, not exact command):* approving `git commit --allow-empty -m a` with
+    choice 2 let `git commit --allow-empty -m b` run without prompting. For `uvx ruff --version`,
+    `make -n`, `docker run --rm alpine true`, and `docker run --rm busybox true`, `agy` proposed
+    `commands that start with '<full command>'`, so `npx --yes cowsay b`, `npx --yes figlet x`,
+    `uvx ruff --version`, `make -n`, and `docker run --rm busybox true` re-prompted. Because every
+    cached rule is still a prefix (`start with`), generalizes `binary subcommand` on commands such
+    as `git commit`, and exposes choice 3 (`Persist to settings.json`), cobot keeps `ask` only for
+    repository-local runners (`make`, `gmake`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`,
+    `cargo xtask`, `uv run`), moving `git rebase|init`, external-code runners (`npx`, `uvx`,
+    `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, and `docker|podman run` to `force_ask`.
+    The prefix `agy` would pick for `git rebase` was not measured.
+  - *Subagent inheritance:* after choice 2 on `git commit --allow-empty -m a` in the main thread,
+    a `self` subagent running `git commit --allow-empty -m c` in the same session ran **without
+    prompting** (subagents inherit the conversation's *Always Allow* cache). `git commit*`
+    therefore also moves to `force_ask`, since builders never commit and `force_ask` is the only
+    enforced barrier under `agy`.
+  - *Session scope and storage:* opening a new `agy` session in the same directory re-prompted on
+    both `git commit --allow-empty -m d` and `npx --yes cowsay a` after choice 2; choice 3 writes
+    to `~/.gemini/antigravity-cli/settings.json`, while choice 2 stays in memory (`find ~/.gemini
+    -newer` showed only regular session/conversation artifacts: `conversations/<uuid>.db`,
+    `annotations/<uuid>.pbtxt`, `history.jsonl`, `cli.log`, and `settings.json` mtime).
 - Terminal sandbox (`1.5.10+`, changelog): sandboxed commands are blocked from reading `~/.config`
   (`$XDG_CONFIG_HOME`) and `~/.git-credentials` by default. cobot's hooks run as host processes
   outside the sandbox and keep reading `~/.config/cobot/` normally.

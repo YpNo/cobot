@@ -45,7 +45,7 @@ careful colleague would bring:
   kubectl, helm) on one project or context for the session.
 - **Experts on call.** GitHub Actions, GitLab CI, Gitea, CI/CD, containers, Google Cloud,
   Kubernetes, service mesh, UI, API, Home Assistant, home automation radio networks (Zigbee,
-  Z-Wave, Matter, Thread) and reverse-engineering experts; the audits read your files and change nothing.
+  Z-Wave, Matter, Thread), ESPHome devices and reverse-engineering experts; the audits read your files and change nothing.
 
 cobot is a plugin. It runs inside one of two supported hosts, from the same checkout:
 
@@ -102,6 +102,7 @@ Read further:
 ## Prerequisites
 
 - One host: Claude Code 2.1.285 or newer, or the Antigravity CLI 1.5.11 or newer (or both).
+  `./install.sh --agy` warns when `agy` is older and installs anyway.
 - Python 3.12 or newer on `PATH` as `python3`; cobot's tools use the standard library only.
 - POSIX `sh` and `git`.
 
@@ -110,7 +111,7 @@ Read further:
 Clone cobot once, at a release tag:
 
 ```bash
-git clone --branch v0.4.0 https://github.com/YpNo/cobot.git
+git clone --branch v0.5.0 https://github.com/YpNo/cobot.git
 ```
 
 **Claude Code**, in the repository you work on:
@@ -214,12 +215,18 @@ The gate, the session brief, the skills and the eleven agents come along. What a
   whatever agy does with a failing hook. A machine without `sh` would still fail open.
 - **A repository's own agy hooks run beside the gate.** The brief warns when a workspace holds
   hooks or plugins: read them before you let the session run.
-- **The gate respects `agy` execution modes.** Local repeatable dev commands (`git commit`, `uv add`,
-  `make`, `uvx`, `npx`) emit `ask` (honoring *Always Allow* per session; the third `git commit`
-  or `git rebase` ask in a session also suggests the `allow` rule for your owner rules file),
-  while outward, destructive, credential, `swarm add`, and shell-wrapper calls emit `force_ask`,
-  and `never` rows emit `deny`. `/rules sync --runtime agy` renders
-  `~/.gemini/antigravity-cli/settings.json` permissions without writing to it.
+- **The gate respects `agy` execution modes.** Commands that run the repository's own tasks
+  (`make`, `just`, `task`, `npm|pnpm|yarn|bun run`, `mise run`, `cargo xtask`, `uv run`) emit
+  `ask` (honoring *Always Allow* per session), while `git commit`, `git rebase` and `git init`
+  (subagents inherit agy's conversation cache, and it is keyed by a prefix, so `force_ask` keeps
+  builders from committing and `git rebase --exec …` in front of you), external-code runners
+  (`npx`, `uvx`, `bunx`, `pnpm|yarn dlx`, `bun x`), package additions, `docker|podman run`,
+  outward, destructive, credential, `swarm add`, and shell-wrapper calls emit `force_ask`, and
+  `never` rows emit `deny`. A runner asks with `force_ask` too when a variable set before it runs
+  other code (`GIT_EDITOR=…`, `BASH_ENV=…`) or when a rule of yours asks about it. No allow line
+  is offered under `agy`: its payload names no agent, so an owner `allow` reaches every subagent.
+  `/rules sync --runtime agy` renders `~/.gemini/antigravity-cli/settings.json` permissions
+  without writing to it.
 - **Account-safe Gemini agent tiers + opt-in `pro` overrides.** Agents default to `inherit`
   (matching your active session model/plan, avoiding `pro` 404s on accounts or Vertex regions
   without access) for adversarial/security/language roles and `flash` for parallel `consultant`

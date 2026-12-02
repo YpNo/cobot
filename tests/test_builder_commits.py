@@ -17,7 +17,6 @@ COMMIT_FORMS = (
     "git add -A && git commit -m x",
     "git -C sub commit -m x",
 )
-READ_ONLY_SCOPES = ("consultant", "learner")
 READ_ONLY_AGENTS = ("cobot:consultant", "cobot:learner", "cobot:auditor", "cobot:investigator")
 OTHER_GIT_WORK = ("git status", "git add -A", "git diff --stat", "git log --oneline -3")
 OWNER_ALLOW = "allow Bash(git commit*)\n"
@@ -51,7 +50,7 @@ def test_builders_areTheSixAgentDefinitions():
     ]
 
 
-@pytest.mark.parametrize("scope", [*BUILDERS, *READ_ONLY_SCOPES])
+@pytest.mark.parametrize("scope", [*BUILDERS, "reader"])  # @reader: the read-only four (gate-reductions)
 def test_defaultRules_everyAgentScope_hasItsCommitRow(rules, scope):
     rows = {rule.text() for rule in rules.load_rules(None)[0] if rule.layer == "default"}
     assert f"never Bash(git commit*) @{scope}" in rows

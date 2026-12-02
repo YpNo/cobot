@@ -124,8 +124,32 @@ stage_agy() { # DIR: stage a pure Antigravity bundle into DIR/cobot
   python3 -I "$REPO_DIR/scripts/package-plugin.py" --host agy --out "$1/cobot" || return 1
 }
 
+# The minimum the README names, from the runs in docs/harnesses.md. Older is a warning, never a
+# refusal: `agy plugin validate --strict` just below is the proof for the version at hand.
+AGY_MINIMUM="1.5.11"
+
+older_version() { # A B: true when dotted version A sorts before B
+  a=$1; b=$2
+  for _ in 1 2 3; do
+    [ "${a%%.*}" -lt "${b%%.*}" ] && return 0
+    [ "${a%%.*}" -gt "${b%%.*}" ] && return 1
+    a=${a#*.}; b=${b#*.}
+  done
+  return 1
+}
+
+agy_version_note() { # prints one line when agy is older than the minimum, or unreadable
+  found=$(agy --version 2>/dev/null | sed -n -E '1s/^[^0-9]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p') || found=""
+  if [ -z "$found" ]; then
+    echo "install: agy version unknown; cobot needs $AGY_MINIMUM or newer (docs/harnesses.md)"
+  elif older_version "$found" "$AGY_MINIMUM"; then
+    echo "install: agy $found is older than $AGY_MINIMUM, the minimum cobot names (docs/harnesses.md): update agy if a step fails"
+  fi
+}
+
 cmd_agy() { # validate strictly, then install: agy replaces an installed copy in place and restores it on failure
   command -v agy >/dev/null 2>&1 || { echo "install: agy not found on PATH" >&2; exit 1; }
+  agy_version_note >&2
   stage=$(mktemp -d) || { echo "install: no temporary folder" >&2; exit 1; }
   trap 'rm -rf "$stage"' EXIT
   stage_agy "$stage" || exit 1
@@ -145,6 +169,7 @@ report_agy() {
   echo "== Antigravity (agy)"
   if ! command -v agy >/dev/null 2>&1; then echo "  agy: not found"; return 0; fi
   echo "  agy $(agy --version 2>/dev/null || echo 'version unknown')"
+  note=$(agy_version_note); [ -z "$note" ] || echo "  ${note#install: }"
   agy plugin list 2>/dev/null | grep "$PLUGIN" || echo "  $PLUGIN: not installed"
 }
 

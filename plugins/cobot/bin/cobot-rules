@@ -43,7 +43,7 @@ import sys
 import time
 import unicodedata
 import urllib.parse
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -237,9 +237,14 @@ COMPOSE_RUN_FLAGS = frozenset(
 NOTHING_HIDDEN: list[str] = []  # a wrapper form that runs nothing of its own (interactive, or not a wrapper)
 # project launchers: `uv run <cmd>` and `pnpm|npm|yarn exec <bin>` name their command in argv;
 # `pnpm|npm|yarn|bun run <script>` (and the pnpm/yarn shorthand, npm's test/start aliases) read
-# it from package.json. uvx, npx, dlx and bunx download code and stay opaque.
-UV_RUN_VALUE_OPTIONS = frozenset(
-    "-p --python --with --with-requirements --with-editable --directory --project --package --group "
+# it from package.json. uvx, npx, dlx and bunx download code and stay opaque. ``uv run`` with a
+# package named on the command line (UV_PACKAGE_OPTIONS, uv 0.12.23) is both: the command is
+# read, and the part that fetches the package asks as ``uvx`` does (``uv_package_prefix``).
+UV_PACKAGE_OPTIONS = frozenset({"-w", "--with", "--with-requirements", "--with-editable"})
+UV_RUN_MODULE = frozenset({"-m", "--module"})
+UV_RUN_SCRIPT = frozenset({"-s", "--script"})
+UV_RUN_VALUE_OPTIONS = UV_PACKAGE_OPTIONS | frozenset(
+    "-p --python --directory --project --package --group "
     "--only-group --extra --env-file --index --default-index --find-links -c --constraint -b "
     "--build-constraint --exclude-newer --cache-dir --config-file --color --resolution --prerelease "
     "--link-mode --python-preference --index-strategy --keyring-provider --compile-bytecode".split()
@@ -338,7 +343,7 @@ MAKE_NAMES = frozenset({"make", "gmake"})
 # global options of known binaries: options that take a value, and flags without a value
 GLOBAL_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "git": (
-        frozenset({"-C", "-c", "--git-dir", "--work-tree", "--exec-path", "--namespace"}),
+        frozenset("-C -c --git-dir --work-tree --exec-path --namespace --attr-source --config-env".split()),
         frozenset({"--no-pager", "-p", "--paginate", "-P", "--bare"}),
     ),
     "terraform": (frozenset({"-chdir"}), frozenset()),
@@ -522,12 +527,14 @@ class Verdict:
     note: str = ""
     via: str = ""  # the runner invocation this verdict was resolved from, e.g. ``mise run deploy``
     also: tuple[str, ...] = ()  # the other distinct asks of the command, as ask_label names them
-    session_ask: bool | None = None  # agy: True when every ask in this verdict is local repeatable dev
+    session_ask: bool | None = None  # agy: True when each ask of the verdict is a repository task runner
+    hint: str = ""  # what the owner can change, after the rule (an allow that lacks its agent scope)
 
     def own_reason(self) -> str:
         if self.rule:
             text = f"cobot rule: {self.rule.shown()} ({self.rule.layer} layer)"
             text += f": {self.rule.note}" if self.rule.note else ""
+            text += f" · {self.hint}" if self.hint else ""
         else:
             text = f"cobot gate: {self.note}"
         return f"{text} via {self.via}" if self.via else text
@@ -2968,39 +2975,49 @@ def expand_make(plain: list[str], here: Path | None) -> tuple[list[str], Dirs] |
     return None if commands is None else (commands, frozenset({folder}))
 
 
+def uv_run_options(plain: list[str]) -> tuple[list[str], list[str]] | None:
+    """The names of uv's own options in ``uv run [options] <cmd>`` and the words after them; None
+    when it is no ``uv run``, on an option the table does not know, and on ``--directory`` (the
+    command runs in another directory)."""
+    if len(plain) < 3 or plain[:2] != ["uv", "run"]:
+        return None
+    args, index, names = plain[2:], 0, []
+    while index < len(args) and args[index].startswith("-"):
+        if args[index] == "--":
+            return names, args[index + 1 :]
+        name, has_value, _ = args[index].partition("=")
+        if name in UV_RUN_VALUE_OPTIONS and name != "--directory":
+            index += 1 if has_value else 2
+        elif name in UV_RUN_FLAGS | UV_RUN_MODULE | UV_RUN_SCRIPT and not has_value:
+            index += 1
+        else:
+            return None
+        names.append(name)
+    return names, args[index:]
+
+
 def expand_uv(plain: list[str]) -> list[str] | None:
     """The command behind ``uv run [options] <cmd>``: argv after uv's own options; ``-m`` and a
     ``.py`` file become ``python …``. None on an option the table does not know."""
-    if len(plain) < 3 or plain[1] != "run":
+    names, rest = uv_run_options(plain) or ([], [])
+    if not rest:
         return None
-    args, index, module, script = plain[2:], 0, False, False
-    while index < len(args):
-        arg = args[index]
-        if arg == "--":
-            index += 1
-            break
-        if not arg.startswith("-"):
-            break
-        name, has_value, _ = arg.partition("=")
-        if name in ("-m", "--module"):
-            module = True
-        elif name in ("-s", "--script"):
-            script = True
-        elif name == "--directory":
-            return None  # the command runs in another directory
-        elif name in UV_RUN_VALUE_OPTIONS:
-            index += 0 if has_value else 1
-        elif name not in UV_RUN_FLAGS or has_value:
-            return None
-        index += 1
-    rest = args[index:]
-    if not rest or index > len(args):
-        return None
-    if module:
+    if UV_RUN_MODULE & set(names):
         return [shell.join(["python", "-m", *rest])]
-    if script or rest[0].endswith((".py", ".pyw")):
+    if UV_RUN_SCRIPT & set(names) or rest[0].endswith((".py", ".pyw")):
         return [shell.join(["python", *rest])]
     return [shell.join(rest)]
+
+
+def uv_package_prefix(plain: list[str]) -> list[str] | None:
+    """``uv run`` and its own options when one of them names a package to fetch (``uv run --with
+    ruff``): the part the gate asks about, as it asks about ``uvx``, and the only part an allow
+    on it lifts. The command after it is judged on its own, so its rows hold under any allow."""
+    names, rest = uv_run_options(plain) or ([], [])
+    if not rest or not UV_PACKAGE_OPTIONS & set(names):
+        return None
+    prefix = plain[: len(plain) - len(rest)]
+    return prefix[:-1] if prefix[-1] == "--" else prefix
 
 
 def package_scripts(here: Path | None) -> dict[str, str] | None:
@@ -3141,6 +3158,10 @@ def union(left: Dirs, right: Dirs) -> Dirs:
     return None if left is None or right is None else left | right
 
 
+# a script that may assign HOME, as PWD_UNKNOWN_RE reads PWD: ``cd ~`` stays unknown to the walk
+HOME_UNKNOWN_RE = re.compile(PWD_UNKNOWN_RE.pattern.replace("PWD", "HOME"))
+
+
 @dataclass(frozen=True)
 class ShellState:
     """What a whole script lets the walk trust, read from its text (quotes included, so a mention
@@ -3148,10 +3169,12 @@ class ShellState:
 
     trackable: bool  # nothing that redefines cd or how it resolves (function, alias, CDPATH, set -P)
     pwd_known: bool  # nothing can assign PWD, so ``$PWD`` is the directory in effect
+    home_known: bool  # nothing can assign HOME, so ``~`` and ``$HOME`` are the gate's HOME
 
 
 def shell_state(text: str) -> ShellState:
-    return ShellState(not UNTRACKABLE_RE.search(text), not PWD_UNKNOWN_RE.search(text))
+    pwd_known, home_known = (not regex.search(text) for regex in (PWD_UNKNOWN_RE, HOME_UNKNOWN_RE))
+    return ShellState(not UNTRACKABLE_RE.search(text), pwd_known, home_known)
 
 
 def directory_verb(segment: list[str]) -> list[str] | None:
@@ -3173,8 +3196,8 @@ def directory_verb(segment: list[str]) -> list[str] | None:
 
 
 def literal_directory(word: str) -> bool:
-    """A cd operand the gate can resolve: no expansion, option or stack index. A ``~`` stays
-    unknown: the split words do not show whether it was quoted (``"~/x"`` is a folder named ``~``)."""
+    """A cd operand the gate can resolve: no expansion, option or stack index (``~+``, ``~-``,
+    ``~user``: ``expand_home`` has put in the plain ``~``)."""
     if not word or word[0] in "-+~" or shell.has_sentinel(word):
         return False
     return not UNSURE_PATH_CHARS & set(word)
@@ -3188,20 +3211,33 @@ def expand_pwd(word: str, here: Path) -> str:
     return word
 
 
-def cd_target(here: Path | None, operands: list[str]) -> Path | None:
+def expand_home(word: str) -> str:
+    """A cd operand with a leading ``~``, ``$HOME`` or ``${HOME}`` put in as HOME (spec
+    gate-reductions, story 3). A quoted ``~`` (a folder named ``~``) reads the same: the split
+    words do not show the quotes, outside the model (ADR-0010)."""
+    for name in ("~", *HOME_WORDS):
+        if word == name or word.startswith(name + "/"):
+            return os.path.expanduser("~") + word[len(name) :]
+    return word
+
+
+def cd_target(here: Path | None, operands: list[str], home_known: bool = True) -> Path | None:
     """Where ``cd``/``pushd`` with these operands lands from ``here`` (None: unknown), when the gate
-    can know it: one literal operand naming a directory the shell can enter. None for ``-``, a
-    variable, a glob, a substitution, a relative name ``CDPATH`` could send elsewhere, or a folder
-    that is not there now."""
+    can know it: one literal operand naming a directory the shell can enter, ``~`` and ``$HOME``
+    read as HOME unless the script may assign it. None for ``-``, a variable, a glob, a
+    substitution, a relative name ``CDPATH`` could send elsewhere, or a folder that is not there
+    now."""
     physical = False
     while operands[:1] and operands[0] in CD_OPTIONS:
         physical = physical or operands[0] == "-P"
         operands = operands[1:]
     if operands[:1] == ["--"]:
         operands = operands[1:]
-    if len(operands) != 1 or not literal_directory(operands[0]):
+    if len(operands) != 1:
         return None
-    target = operands[0]
+    target = expand_home(operands[0]) if home_known else operands[0]
+    if not literal_directory(target):
+        return None
     if not os.path.isabs(target):
         if here is None or (os.environ.get("CDPATH") and target.split("/")[0] not in (".", "..")):
             return None
@@ -3293,6 +3329,7 @@ class DirectoryWalk:
             self.dirs = None
             return
         heres = [None] if self.dirs is None else sorted(self.dirs)
+        operands = operands or (["~"] if verb == "cd" else [])  # a bare ``cd`` is ``cd ~``
         targets = [self.target(here, operands) for here in heres]
         landed = None if None in targets else frozenset(targets)
         if leads:
@@ -3305,7 +3342,7 @@ class DirectoryWalk:
         """``cd_target``, with ``$PWD`` put in while the script cannot have changed it."""
         if self.state.pwd_known and here is not None:
             operands = [expand_pwd(word, here) for word in operands]
-        return cd_target(here, operands)
+        return cd_target(here, operands, self.state.home_known)
 
 
 def walk_directories(
@@ -3417,7 +3454,8 @@ def expand_plain(segment: list[str], here: Dirs, depth: int, reached: Reached) -
     if not expansions or (globbed and not globs_reach_inner(plain, expansions)):
         return [(segment, "", here)]
     origin = show(" ".join(plain), shell.REGISTRY)[:MAX_ORIGIN]
-    out: list[Placed] = []
+    fetching = uv_package_prefix(plain)
+    out: list[Placed] = [(fetching, "", here)] if fetching else []
     for parts, start in expansions:
         reached.add(flatten([targets for _, targets, _ in parts]), flatten([writes for *_, writes in parts]))
         texts = [text for text, *_ in parts]
@@ -3621,15 +3659,20 @@ def candidates(tokens: list[str]) -> list[str]:
 # also gets the inspect rows of ``@investigator`` (spec cobot-reverse, T06)
 SCOPE_ALIASES = {"cobot:auditor": ("consultant",), "cobot:investigator": ("consultant", "investigator")}
 ALIAS_ONLY_SCOPES = frozenset({"investigator"})  # reached through SCOPE_ALIASES and nothing else
+# the rows the consultant and the learner share, written once (spec gate-reductions, A1): @reader
+# reaches every agent @consultant or @learner reaches, and no agent by its own name (agent_matches)
+READER_SCOPES = ("consultant", "learner")
 
 
 def agent_matches(scope: str, agent: str | None) -> bool:
     """``@consultant`` matches ``consultant`` and ``cobot:consultant``, and ``cobot:auditor`` and
     ``cobot:investigator`` (the hook's namespaced names only: a user's own agent called
     ``auditor`` or ``investigator`` keeps no scope). ``@investigator`` matches
-    ``cobot:investigator`` only."""
+    ``cobot:investigator`` only; ``@reader`` matches what ``@consultant`` or ``@learner`` does."""
     if not agent:
         return False
+    if scope.split(":")[-1] == "reader":
+        return any(agent_matches(name, agent) for name in READER_SCOPES)
     if agent in SCOPE_ALIASES:
         return scope.split(":")[-1] in SCOPE_ALIASES[agent]
     if scope.split(":")[-1] in ALIAS_ONLY_SCOPES:
@@ -3716,18 +3759,41 @@ def prompt_only(rule: Rule) -> bool:
     return rule.decision == "ask" and rule.layer == "default" and rule.note.startswith(PROMPT_ONLY_NOTE)
 
 
+UNSCOPED_ALLOW_HINT = "an owner allow matches but lacks @{}"
+
+
+def own_scope(scope: str) -> str:
+    """The scope to name in the hint: an agent's own, never ``reader``, which would widen the
+    owner's line to every read-only agent (spec gate-reductions, A1)."""
+    return " or @".join(READER_SCOPES) if scope.split(":")[-1] == "reader" else scope
+
+
+def lifts(matched: list[Rule]) -> bool:
+    """An allow silences the asks beside it, with one exception: an agent-scoped ask is lifted
+    only by an allow written for an agent. The owner's ``allow Bash(git push*)`` leaves the
+    read-only agents asking (``ask Bash(*) @consultant``) until the line carries its ``@agent``."""
+    allows = [r for r in matched if allow_counts(r)]
+    if any(r.decision == "ask" and r.agent for r in matched):
+        return any(r.agent for r in allows)
+    return bool(allows)
+
+
 def resolve(matched: list[Rule], note: str = "") -> Verdict:
     """Apply the precedence: never > prompt-only ask > allow (owner, or default with an agent
-    scope) > ask > silence."""
+    scope; see ``lifts``) > ask > silence. An agent-scoped ask that an unscoped allow could not
+    lift says so, so the owner knows which line to scope."""
     nevers = [r for r in matched if r.decision == "never"]
     if nevers:
         return Verdict(DENY, nevers[0])
     prompted = [r for r in matched if prompt_only(r)]
     if prompted:
         return Verdict(ASK, prompted[0])
-    if any(allow_counts(r) for r in matched):
+    if lifts(matched):
         return Verdict(None, None, "allow rule")
     asks = [r for r in matched if r.decision == "ask"]
+    scoped = next((r for r in asks if r.agent), None)
+    if scoped and any(allow_counts(r) for r in matched):
+        return Verdict(ASK, scoped, hint=UNSCOPED_ALLOW_HINT.format(own_scope(scoped.agent)))
     if asks:
         return Verdict(ASK, asks[0])
     return Verdict(None, None, note)
@@ -4251,103 +4317,35 @@ def protected_anchors(protected: list[Rule]) -> frozenset[str]:
     return frozenset(anchors)
 
 
-GLOB_ENTRIES_MAX = 4096  # folder entries one command's link-glob checks may read
-# the seconds they may take; past either, the command asks. One second, not a quarter: a small
-# scan on a busy machine outlived 0.25 s and asked for no reason. GATE_DEADLINE bounds the answer
-GLOB_DEADLINE = 1.0
-
-
-@dataclass
-class GlobBudget:
-    """What is left for one command's link-glob scans: entries and a monotonic deadline."""
-
-    entries: int
-    deadline: float
-    dotglob: bool = False  # the command turns dotglob on: a glob reaches dotfiles (gate-f63-f65)
-
-    @classmethod
-    def fresh(cls, dotglob: bool = False) -> GlobBudget:
-        return cls(GLOB_ENTRIES_MAX, time.monotonic() + GLOB_DEADLINE, dotglob)
-
-    def take(self) -> bool:
-        """One more entry; False once the entries or the time are spent."""
-        self.entries -= 1
-        return self.entries >= 0 and time.monotonic() <= self.deadline
-
-
-def glob_links(
-    token: str,
-    cwd: str | None,
-    protected: list[Rule],
-    budget: GlobBudget,
-    named: Callable[[str], bool] | None = None,
-) -> bool:
-    """Whether a glob reaches a protected path through what it expands to: the folder before its
-    first hole segment is listed (dotfiles included), and each entry that segment could match is
-    read with the rest of the glob, through links and ``..``. Regular files are judged lexically
-    already, so without ``named`` only links and folders are read; with it (a ``cd`` target, a
-    move, a link, a deletion: the word stands for whole folders) every matching name with no hole
-    left is judged as that literal name, since a glob only expands to names that exist. Past the
-    budget it counts as a touch (ask)."""
-    glob, _ = path_glob(os.path.expanduser(token))
-    parts = os.path.join(cwd or os.getcwd(), glob).split("/")
-    first = next((i for i, part in enumerate(parts) if GLOB_HOLES & set(part)), None)
-    if first is None:
-        return False
-    folder = "/".join(parts[:first]) or "/"
-    if not os.path.isdir(folder):
-        return False
-    rest = "/".join(parts[first + 1 :])
-    try:
-        with os.scandir(folder) as entries:
-            for entry in entries:
-                if not budget.take():
-                    return True
-                if not globs_meet(parts[first].casefold(), entry.name.casefold()):  # nocaseglob
-                    continue
-                if named is not None and not GLOB_HOLES & set(rest):
-                    if named(os.path.join(entry.path, rest) if rest else entry.path):
-                        return True
-                    continue
-                if rest and entry.is_dir() and link_reaches(entry.path, rest, protected):
-                    return True
-                if not rest and entry.is_symlink() and link_reaches(entry.path, "", protected):
-                    return True
-    except OSError:
-        return False
-    return False
-
-
 def folder_and_patterns(rule: Rule) -> list[str]:
     """The rule's patterns (``~`` both ways), and for a folder row the folder itself."""
     patterns = rule_patterns(rule)
     return patterns + [pattern[:-2] for pattern in patterns if pattern.endswith("/*")]
 
 
-def link_reaches(entry: str, rest: str, protected: list[Rule]) -> bool:
-    """A matched entry, with what the glob still names under it, against the protected rows: a
-    link anywhere up to the next hole, or a ``..``, is resolved first (``a*/l/config/x``,
-    ``s*/../.gemini/config/x``)."""
-    if not rest:
-        return any(matches_file(r, file_forms(os.path.realpath(entry), None), fold=True) for r in protected)
-    form = os.path.normpath(resolved_prefix(f"{entry}/{rest}")).casefold()
-    return any(
-        globs_meet(form, pattern.casefold()) or globs_meet(form, f"*/{pattern}".casefold())
-        for r in protected
-        for pattern in folder_and_patterns(r)
-    )
-
-
 def glob_meets_anchor(token: str, cwd: str | None, anchors: frozenset[str], relocating: bool) -> bool:
-    """Whether a word with holes could name a protected folder's parent (``rm -r ~/.gem*``) or,
-    for a move or a link, a customization root (``mv x .agen*``)."""
+    """Whether a word with holes could name a protected folder's parent (``rm -r ~/.gem*``), its
+    literal prefix holds one (``mv /ho* x``), or, for a move or a link, it could name a
+    customization root (``mv x .agen*``)."""
     glob, _ = path_glob(os.path.expanduser(token))
     form = os.path.normpath(os.path.join(cwd or os.getcwd(), glob)).casefold()
-    if any(globs_meet(form, anchor) for anchor in anchors):
+    prefix = form[: min((form.find(c) for c in GLOB_HOLES if c in form), default=len(form))]
+    if any(globs_meet(form, anchor) or prefix_meets(form, prefix, anchor) for anchor in anchors):
         return True
     name = os.path.basename(glob.rstrip("/")).casefold()
     literal = name.strip("*?" + SEGMENT_STAR)  # a bare ``*`` would meet every root: ``cp -r assets/* dist/``
     return relocating and bool(literal) and any(globs_meet(name, root) for root in CUSTOMIZATION_ROOTS_FOLDED)
+
+
+def prefix_meets(form: str, prefix: str, anchor: str) -> bool:
+    """Whether the glob's literal prefix holds ``anchor`` and its first hole segment can name the
+    anchor's folder at that depth (``mv /ho* x`` reaches ``/home/u/.claude``; ``mv *.txt d`` in
+    HOME does not, as ``*.txt`` names no ``.claude``)."""
+    if not anchor.startswith(prefix):
+        return False
+    depth = prefix.count("/")
+    parts, names = form.split("/"), anchor.split("/")
+    return depth < len(parts) and depth < len(names) and globs_meet(parts[depth], names[depth])
 
 
 def merges_into_an_anchor(segment: list[str], base: str, anchors: frozenset[str]) -> str | None:
@@ -4706,40 +4704,24 @@ def word_touches(
     relocating: bool,
     anchors: frozenset[str],
     destroying: bool = False,
-    budget: GlobBudget | None = None,
     whole: bool = False,
 ) -> bool:
     """Whether one shell word names, or could name, a protected file. A bare word is a path in the
-    working directory too, so ``tee hooks.json`` run inside ``.agents/`` is caught; a word that
-    is only a substitution is not resolved, like a variable, while a bare glob reaches real files.
-    An ``ask`` row counts for a literal word only: a glob that could name ``.mcp.json`` is every
-    glob, and a refusal is what a "could name" protects."""
-    pathlike = "/" in token or token.startswith("~") or globstar(token)
-    pathlike = pathlike or any(full_hole(key) for key in shell.sentinels(token))
+    working directory too, so ``tee hooks.json`` run inside ``.agents/`` is caught. A word with a
+    hole is read by its literal text only, never listed on disk (spec gate-reductions, story 3): it
+    meets a ``never`` row through a literal protected folder (``~/.claude/*``), or, deleted or
+    moved, names a protected folder or its parent (``rm -rf ~/.*``). An ``ask`` row counts for a
+    literal word only: a glob that could name ``.mcp.json`` is every glob."""
     if shell.has_sentinel(token):
+        pathlike = "/" in token or token.startswith("~") or globstar(token)
+        pathlike = pathlike or any(full_hole(key) for key in shell.sentinels(token))
         bare_glob = all(shell.kind_of(key) == "glob" for key in shell.sentinels(token))
-        placed = with_known_folders(token, cwd)  # ``$PWD/.mc?.json`` (T05 review)
-        if (
-            placed is not None
-            and budget is not None
-            and glob_names_asked_file(placed, cwd, protected, budget)
-        ):
-            return True
-        protected = [r for r in protected if r.decision == "never"]
         if not (pathlike or bare_glob):
             return False
         acting = relocating or destroying or whole  # the word stands for whole folders
-        if any(path_may_match(r, token, cwd, acting and not bare_glob) for r in protected):
+        if any(path_may_match(r, token, cwd, acting) for r in protected if r.decision == "never"):
             return True
-        if not bare_glob:  # a substitution: its text is unknown, so read it lexically
-            return (relocating or destroying) and glob_meets_anchor(token, cwd, anchors, relocating)
-        if budget is None:
-            return False
-
-        def named(name: str) -> bool:
-            return word_touches(name, cwd, protected, relocating, anchors, destroying, None, whole)
-
-        return glob_links(token, cwd, protected, budget, named if acting else None)
+        return (relocating or destroying) and glob_meets_anchor(token, cwd, anchors, relocating)
     forms = file_forms(token, cwd)
     if any(matches_file(r, forms, fold=True) for r in protected):
         return True
@@ -4752,96 +4734,6 @@ def word_touches(
     return named_root or anchored
 
 
-def with_known_folders(token: str, cwd: str | None) -> str | None:
-    """A glob word with a leading ``$PWD`` or ``$HOME`` (kept as text by the scanner) written out,
-    so it can be listed on disk; None when a hole other than a glob is in it."""
-    if any(shell.kind_of(key) != "glob" for key in shell.sentinels(token)):
-        return None
-    for name, folder in ((PWD_NAMES, cwd or os.getcwd()), (HOME_WORDS, os.path.expanduser("~"))):
-        lead = next((word for word in name if token == word or token.startswith(word + "/")), None)
-        if lead:
-            return folder + token[len(lead) :]
-    return token
-
-
-PLAIN_OPTION_RE = re.compile(r"[A-Za-z_]+")
-GLOBDOTS = "globdots"  # zsh's name, read without case or underscores
-# read from the quote-stripped text, so a shell's flag one level down counts (``bash -c 'bash -O
-# dotglob -c …'``, ``find -exec bash -O dotglob``), and zsh's inversions (T05 review)
-DOTGLOB_TEXT_RE = re.compile(
-    r"(?:^|[\s;&|(`])(?:-O\s+dotglob|-o\s+glob_?dots|\+o\s+no_?glob_?dots)\b"
-    r"|\bunsetopt\b[^;&|\n]{0,256}?\bno_?glob_?dots\b|\boptions\[glob_?dots\]",  # bounded (wrap review)
-    re.IGNORECASE,
-)
-ZSH_GLOBDOTS_LETTER = "4"  # zsh's one-letter flag for GLOB_DOTS (zsh, set and setopt)
-
-
-def dotglob_on(segments: list[list[str]], command: str) -> bool:
-    """Whether the command may turn on dotglob (bash) or globdots (zsh), so a glob reaches dotfiles
-    (spec gate-f63-f65, story 5, Q4). Read from the words of every segment, ``bash -c`` bodies
-    included, so ``dot''glob`` is ``dotglob``; an option name that is not plain (an expansion) counts.
-    ``GLOBIGNORE`` set in any way turns dotglob on too."""
-    text = re.sub(r"[\\'\"]", "", command)
-    if sets_start_variable(text, "GLOBIGNORE") or DOTGLOB_TEXT_RE.search(text):
-        return True
-    try:  # the written segments too: ``bash -O dotglob -c …`` is placed as its body only
-        written = split_segments(command)
-    except ValueError:
-        return True  # words the splitter cannot read: assume the worst
-    return any(segment_turns_dotglob_on(strip_wrappers(segment)) for segment in [*segments, *written])
-
-
-def segment_turns_dotglob_on(plain: list[str]) -> bool:
-    head = plain[0] if plain else ""
-    words = plain[1:]
-
-    def names(option: str) -> bool:
-        return (
-            option == "dotglob"
-            or option.replace("_", "").lower() == GLOBDOTS
-            or not PLAIN_OPTION_RE.fullmatch(option)
-        )
-
-    if head == "shopt" and any(w.startswith("-") and "s" in w for w in words):
-        return any(names(w) for w in words if not w.startswith("-"))
-    if head in ("zsh", "set", "setopt") and any(
-        w[:1] == "-" and w[1:2] != "-" and ZSH_GLOBDOTS_LETTER in w for w in words
-    ):
-        return True
-    if head == "setopt":
-        return any(names(w) for w in words if not w.startswith("-"))
-    takes = {"-O", "-o"} if head in SHELLS else {"-o"} if head == "set" else set()
-    return any(w in takes and names(v) for w, v in itertools.pairwise(words))
-
-
-def names_meet(last: str, pattern: str) -> bool:
-    """Whether a glob's last segment and a row's last segment can name the same file, either way
-    round (``.mc?.json`` and ``.mcp.json``; ``.claude.json.b*`` and ``.claude.json.backup*``).
-    ``*/README.md`` meets no protected file, so its folder is never listed for these rows (wrap:
-    the listing spent the glob budget the ``never`` rows need)."""
-    return globs_meet(last.casefold(), pattern.rsplit("/", 1)[-1].casefold())
-
-
-def glob_names_asked_file(token: str, cwd: str | None, protected: list[Rule], budget: GlobBudget) -> bool:
-    """A glob that could name a file an ``ask`` row protects (``~/.claude.json``, ``.mcp.json``)
-    and matches it on disk now asks, as the written-out word does (spec gate-f58, story 6, Q6). The
-    lexical "could match" comes first, so only such globs list a folder."""
-    glob, _ = path_glob(os.path.expanduser(token))
-    last = glob.rstrip("/").rsplit("/", 1)[-1]
-    if GLOB_HOLES & set(last) and not last.startswith(".") and not budget.dotglob:
-        return False  # without dotglob, bash reaches a dotfile only through a leading literal dot
-    asked = [r for r in protected if r.decision == "ask" and names_meet(last, r.pattern)]
-    if "/../" not in glob:  # a ``..`` after a hole defeats the lexical check (T05 review)
-        asked = [r for r in asked if path_may_match(r, token, cwd, False)]
-    if not asked:
-        return False
-
-    def named(name: str) -> bool:
-        return any(matches_file(r, file_forms(name, cwd), fold=True) for r in asked)
-
-    return glob_links(token, cwd, asked, budget, named)
-
-
 def protected_file_touched(
     placed: list[tuple[list[str], Dirs]],
     cwd: str | None,
@@ -4849,7 +4741,6 @@ def protected_file_touched(
     paths: list[str] | None = None,
     visited: Dirs = frozenset(),
     homes: frozenset[str] = frozenset(),
-    dotglob: bool = False,
 ) -> str | None:
     """A shell word that names, or with a hole in it could name, a file protected by a ``never``
     Edit/Write rule, or that names one an ``ask`` row covers (``~/.claude.json`` and ``.mcp.json``,
@@ -4858,58 +4749,54 @@ def protected_file_touched(
     is a path in every directory its segment may run in (``cd`` followed, F-31); ``paths`` (the
     redirection and runner targets) are checked word by word, never read as a command, in every
     directory the script visits. Either way the verdict is an ask (``protected_verdict``).
-    ``homes``: the ``~`` folders earlier cds reached, for the owner pass's one-segment jobs."""
+    ``homes``: the ``~`` folders earlier cds reached, for the owner pass's one-segment jobs. Literal
+    words only (spec gate-reductions, story 3): a whole variable, an assignment value holding one
+    and a relative word read by its name after a cd the walk lost are evasion spellings (ADR-0010)."""
     protected = [r for r in rules if r.tool in FILE_TOOLS and r.decision in ("never", ASK) and not r.agent]
     anchors = protected_anchors(protected)
     start = directories_of(Path(cwd or os.getcwd()))
-    homed = home_cd_targets([segment for segment, _ in placed])
-    budget = GlobBudget.fresh(dotglob)
     fallback: str | None = None
     jobs = [(segment, dirs, True) for segment, dirs in placed]
-    segments = [segment for segment, _ in placed]
-    latest = home_cd_reach(segments) + [frozenset()]
-    guessed = lost_cd_reach(segments) + [frozenset()]
+    latest = home_cd_reaches([segment for segment, _ in placed])
+    written = literal_cd_reach([segment for segment, _ in placed], str(cwd or os.getcwd()))
+    written = [*written, frozenset().union(*written)]  # the redirection targets: any of them
     if paths:
         jobs.append((paths, union(visited, start), False))
     for job, (segment, dirs, command) in enumerate(jobs):
-        # a folder unknown to the walk but not to the owner pass: a ``~`` cd, read by name (story 9)
-        lost = dirs is None and not (latest[job] or homes)
         program = own_tool_run(segment) if command else None
         relocating = command and relocates(segment)
         deleted = deleted_words(segment) if command else frozenset()
         entering = command and enters(segment)
-        # the ``~`` folder the cds before this segment reached, only while the walk lost it: a later
-        # known cd leaves it, and no other segment pays for it (story 9; wrap review: a global set
-        # timed a 3 KB command out)
-        earlier = homes | latest[job] if dirs is None else frozenset()
-        reached = homed | earlier
-        reached |= guessed[job] if dirs is None else frozenset()  # ``cd "$X"/.claude``: ask pass only (T13)
-        bases = sorted({str(d) for d in (dirs or start)} | reached)  # unknown: the payload cwd, and by name
+        # the ``~`` folder the cds before this segment reached, only while the walk lost it (a bare
+        # ``cd``, or a script ``UNTRACKABLE_RE`` marks): a later known cd leaves it, and no other
+        # segment pays for it (story 9; wrap review: a global set timed a 3 KB command out)
+        earlier = homes | latest[job] | written[job] if dirs is None else frozenset()
+        bases = sorted({str(d) for d in (dirs or start)} | earlier)  # unknown: the payload cwd
         folders = folder_options(segment) if command else []
         if len(folders) > FOLDER_OPTIONS_MAX:
             return folders[-1]  # past the cap the segment asks rather than judge every folder
         origin, joined = list(bases), set()
         for folder in folders:
-            for form in home_forms(folder):
-                if any(
-                    word_touches(form, base, protected, False, anchors, True, budget, True) for base in origin
-                ):
-                    return folder
-                if lost and not fallback:
-                    fallback = config_tail(form, protected, anchors, (False, True, True), budget)
+            if any(
+                word_touches(form, base, protected, False, anchors, True, True)
+                for form in home_forms(folder)
+                for base in origin
+            ):
+                return folder
             homed_folder = os.path.expanduser(home_forms(folder)[-1])
             joined.update(
                 os.path.normpath(os.path.join(b, homed_folder)) for b in origin
             )  # linear, never compounded
         bases = sorted({*bases, *joined})
-        landed = landing_option_hit(segment, bases, protected, anchors, budget) if command else None
-        landed = landed or (landing_hit(segment, bases, protected, anchors, budget) if relocating else None)
+        landed = landing_option_hit(segment, bases, protected, anchors) if command else None
+        landed = landed or (mount_hit(segment, bases, protected, anchors) if command else None)
+        landed = landed or (landing_hit(segment, bases, protected, anchors) if relocating else None)
         away = dirs != start  # a cd ran, or one the gate cannot follow
         if command and not landed:
-            landed = download_hit(segment, bases, protected, anchors, budget, away)
+            landed = download_hit(segment, bases, protected, anchors, away)
         if command and not landed:
             here = earlier  # the latest, not a folder a later cd left
-            landed = extraction_hit(segment, bases, protected, anchors, budget, dirs is not None, here)
+            landed = extraction_hit(segment, bases, protected, anchors, dirs is not None, here)
         if command and not landed:
             landed = lock_hit(segment, bases, protected)
         if command and not landed and protected:
@@ -4919,7 +4806,6 @@ def protected_file_touched(
         # an ask-tier landing (a glob, an unknown folder) must not hide a literal hit after it, in
         # this segment or a later one (wrap security review): it is returned only if none is found
         fallback = fallback or landed
-        moved = dirs != start  # a cd ran, or one the gate cannot follow (CDPATH may send it elsewhere)
         if FILES_FROM in deleted:
             return "-files0-from"
         merged = relocating and next(
@@ -4929,93 +4815,69 @@ def protected_file_touched(
         if merged:
             return merged
         if IMPLICIT_FOLDER in deleted and any(
-            word_touches(".", base, protected, relocating, anchors, True, budget, entering) for base in bases
+            word_touches(".", base, protected, relocating, anchors, True, entering) for base in bases
         ):
             return segment[0]
-        for index, token in enumerate(segment):
-            destroying = index in deleted
-            value = token.split("=", 1)[1] if "=" in token else ""
-            if value and any(
-                word_touches(form, base, protected, False, anchors, False, budget)
-                for form in home_forms(os.path.expanduser(value) if value.startswith("~") else value)
-                for base in bases
-            ):
-                return token
-            joined = JOINED_PATH_RE.fullmatch(token)
-            if joined and any(
-                word_touches(form, base, protected, False, anchors, False, budget)
-                for form in home_forms(joined.group(1))
-                for base in bases
-            ):
-                return token  # ``sort -o~/x``, ``curl -sD~/x``: a short option's joined path (F-60 review)
-            short = config_joined(token) if lost else ""  # ``-t.claude``, ``-vt.claude`` (wrap review)
-            attached = value or (joined.group(1) if joined else short)
-            if lost and attached and not fallback:  # ``--target-directory=.claude`` (T13 review)
-                fallback = config_tail(attached, protected, anchors, (relocating, False, False), budget)
-            if token.startswith("-") or index == program:
-                continue
-            if DIRECTORY_STACK_RE.match(token):
-                return token  # ``~-``, ``~1``: OLDPWD or the directory stack, unknown to the gate
-            for form in home_forms(token):
-                if PWD_TILDE_RE.match(form):
-                    form = form[2:].lstrip("/") or "."  # ``~+`` is PWD: the segment's own folder
-                anchored = os.path.isabs(form) or form.startswith("~")
-                if any(
-                    word_touches(form, base, protected, relocating, anchors, destroying, budget, entering)
-                    for base in bases[: 1 if anchored else None]
-                ):
-                    return token
-                if moved and not anchored and names_a_protected_file(form, protected, dirs is None):
-                    return token
-                if lost and not anchored and not fallback:
-                    acting = (relocating, destroying, entering)
-                    fallback = config_tail(form, protected, anchors, acting, budget)
+        acting = (relocating, entering, program)
+        hit = next(
+            (t for i, t in enumerate(segment) if word_hit(i, t, bases, protected, anchors, deleted, acting)),
+            None,
+        )
+        if hit:
+            return hit
     return fallback
 
 
-def config_tail(
-    form: str, protected: list[Rule], anchors: frozenset[str], acting: tuple[bool, bool, bool], budget
-) -> str | None:
-    """After a ``cd`` the gate cannot follow, a relative word through a folder named as the config
-    dir (``.claude``, ``.claude/cobot``) may be on it: read from the config dir's parent, a hit
-    asks (``<unknown working directory>/*``). Not a deny: a project has its own ``.claude``
-    (spec gate-f56-f60, story 9, T13)."""
-    if shell.has_sentinel(form):
-        return None
-    candidate = config_named(os.path.normpath(form).split("/"))
-    relocating, destroying, entering = acting
-    parent = os.path.dirname(config_literal())
-    if candidate and word_touches(
-        candidate, parent, protected, relocating, anchors, destroying, budget, entering
+def holds_hole(word: str) -> bool:
+    """Whether a word holds a variable or a substitution (a glob is no such hole)."""
+    return any(shell.kind_of(key) != "glob" for key in shell.sentinels(word))
+
+
+def word_hit(
+    index: int,
+    token: str,
+    bases: list[str],
+    protected: list[Rule],
+    anchors: frozenset[str],
+    deleted: frozenset[int],
+    acting: tuple[bool, bool, int | None],
+) -> bool:
+    """Whether one word of a segment, read in each of its folders, names a protected file: an
+    assignment's value, a short option's joined path, or the word itself. A whole variable or
+    substitution (``exit ${PIPESTATUS[0]}``) and a value holding one (``PATH=$HOME/x:$PATH``)
+    are not read (F-77, ADR-0010 point 4)."""
+    relocating, entering, program = acting
+    value = token.split("=", 1)[1] if "=" in token else ""
+    if holds_hole(value) or (shell.sentinels(token) == [token] and holds_hole(token)):
+        return False
+    homed = os.path.expanduser(value) if value.startswith("~") else value
+    if value and any(word_touches(f, b, protected, False, anchors) for f in home_forms(homed) for b in bases):
+        return True
+    joined = JOINED_PATH_RE.fullmatch(token)
+    if joined and any(
+        word_touches(form, base, protected, False, anchors)
+        for form in home_forms(joined.group(1))
+        for base in bases
     ):
-        return "<unknown working directory>/*"
-    return None
-
-
-def config_joined(token: str) -> str:
-    """A single-dash cluster's joined value from where the config dir's name starts in it
-    (``-vt.claude/cobot`` is ``.claude/cobot``): which letter takes the value is per program, so
-    the name is the anchor. Empty when there is none."""
-    if token[:1] != "-" or token[1:2] == "-":
-        return ""
-    found = token.casefold().find(os.path.basename(config_literal()).casefold())
-    return token[found:] if found > 1 else ""
-
-
-def config_named(parts: list[str]) -> str | None:
-    """The path from the last of ``parts`` named as the config dir on, read under the config dir's
-    parent (``x/.claude/cobot`` is ``~/.claude/cobot``); None without one. The last only: one
-    check per word, never one per part (T13 review: 1000 ``.claude`` parts took 37 s)."""
-    config = config_literal()
-    name = os.path.basename(config).casefold()
-    named = [i for i, part in enumerate(parts) if part.casefold() == name]
-    if not named or any(shell.has_sentinel(part) for part in parts[named[-1] :]):
-        return None
-    return os.path.normpath(os.path.join(os.path.dirname(config), *parts[named[-1] :]))
+        return True  # ``sort -o~/x``, ``curl -sD~/x``: a short option's joined path (F-60 review)
+    if token.startswith("-") or index == program:
+        return False
+    if DIRECTORY_STACK_RE.match(token):
+        return True  # ``~-``, ``~1``: OLDPWD or the directory stack, unknown to the gate
+    for form in home_forms(token):
+        if PWD_TILDE_RE.match(form):
+            form = form[2:].lstrip("/") or "."  # ``~+`` is PWD: the segment's own folder
+        anchored = os.path.isabs(form) or form.startswith("~")
+        if any(
+            word_touches(form, base, protected, relocating, anchors, index in deleted, entering)
+            for base in bases[: 1 if anchored else None]
+        ):
+            return True
+    return False
 
 
 def landing_option_hit(
-    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str], budget: GlobBudget
+    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str]
 ) -> str | None:
     """The landing option value that names a protected folder (as a relocating word) or a protected
     file (as a path word), in any of its forms (spec gate-f56-f60, story 1)."""
@@ -5023,15 +4885,32 @@ def landing_option_hit(
         for form in home_forms(value):
             anchored = os.path.isabs(form) or form.startswith("~")
             if any(
-                word_touches(form, base, protected, kind == "folder", anchors, False, budget)
+                word_touches(form, base, protected, kind == "folder", anchors)
                 for base in bases[: 1 if anchored else None]
             ):
                 return value
     return None
 
 
+def mount_hit(
+    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str]
+) -> str | None:
+    """The host side of a container mount that is, or holds, a protected path: a folder the
+    container reads and writes, judged as the folder of ``tar -C`` (decision 44). Each mount is
+    judged alone: the words after it are the container's, so it is no folder they are read in."""
+    for source in reverse.mount_sources(program_of(segment)):
+        for form in home_forms(source):
+            anchored = os.path.isabs(form) or form.startswith("~")
+            if any(
+                word_touches(form, base, protected, False, anchors, True, True)
+                for base in bases[: 1 if anchored else None]
+            ):
+                return source
+    return None
+
+
 def landing_hit(
-    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str], budget: GlobBudget
+    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str]
 ) -> str | None:
     """The landing word of a copy that names a protected file or folder (spec gate-f56-f60). Past
     COPY_TARGETS_MAX candidate targets or LANDING_WORDS_MAX words the copy asks rather than judge
@@ -5047,7 +4926,7 @@ def landing_hit(
         for form in home_forms(word):
             anchored = os.path.isabs(form) or form.startswith("~")
             if any(
-                word_touches(form, base, protected, True, anchors, False, budget)
+                word_touches(form, base, protected, True, anchors)
                 for base in bases[: 1 if anchored else None]
             ):
                 return word
@@ -5059,7 +4938,6 @@ def download_hit(
     bases: list[str],
     protected: list[Rule],
     anchors: frozenset[str],
-    budget: GlobBudget,
     unknown: bool = False,
 ) -> str | None:
     """A download or decompression that lands on a protected file, or whose names are unknown in a
@@ -5080,7 +4958,7 @@ def download_hit(
         for form in home_forms(word):
             anchored = os.path.isabs(form) or form.startswith("~")
             if any(
-                word_touches(form, base, protected, False, anchors, False, budget)
+                word_touches(form, base, protected, False, anchors)
                 for base in bases[: 1 if anchored else None]
             ):
                 return word
@@ -5093,7 +4971,7 @@ def download_hit(
             places = [os.path.normpath(os.path.join(b, os.path.expanduser(form))) for b in bases]
             named = [tilde_form(p) for p in places]  # the cwd by its ``~/`` name, as T01 reads a folder
             for name in named:
-                if word_touches(name, name, protected, True, anchors, False, budget):
+                if word_touches(name, name, protected, True, anchors):
                     return name
             if any(holds_an_anchor(p, anchors) for p in places):
                 return f"{folder.rstrip('/')}/*"
@@ -5343,7 +5221,6 @@ def extraction_hit(
     bases: list[str],
     protected: list[Rule],
     anchors,
-    budget,
     followed: bool = True,
     homes: set[str] | frozenset[str] = frozenset(),
 ) -> str | None:
@@ -5356,11 +5233,11 @@ def extraction_hit(
         return None
     if not followed:
         named = (tilde_form(os.path.normpath(home)) for home in sorted(homes))
-        hit = next((n for n in named if word_touches(n, n, protected, True, anchors, False, budget)), None)
+        hit = next((n for n in named if word_touches(n, n, protected, True, anchors)), None)
         return hit or "<unknown working directory>/*"
     for base in bases:
         name = tilde_form(os.path.normpath(base))
-        if word_touches(name, name, protected, True, anchors, False, budget):
+        if word_touches(name, name, protected, True, anchors):
             return name
         if holds_an_anchor(os.path.normpath(base), anchors):
             return f"{name.rstrip('/')}/*"
@@ -5520,40 +5397,6 @@ def protected_cwd(directories: list[Path], rules: list[Rule]) -> Verdict | None:
     return None
 
 
-def home_cd_targets(segments: list[list[str]]) -> set[str]:
-    """The folders a ``cd`` or ``pushd`` may reach that the directory walk leaves unknown: through
-    ``~``, ``$HOME`` or ``${HOME}`` (read as HOME), a bare ``cd`` (HOME), and a relative operand
-    under each ``CDPATH`` entry the command assigns or the hook inherits. The walk keeps them
-    unknown so runners stay opaque after them; the protected check also reads every word in them,
-    which can only add asks (``cd ~/.gemini && rm -r config``). A relative cd under one is
-    ``home_cd_reach``'s, per segment (story 9)."""
-    cdpath = [
-        entry
-        for segment in segments
-        for word in segment
-        if word.startswith("CDPATH=")
-        for entry in word[len("CDPATH=") :].split(":")
-    ] + os.environ.get("CDPATH", "").split(":")
-    roots = [os.path.expanduser(home_forms(e)[-1]) for e in cdpath if e and not shell.has_sentinel(e)]
-    folders = set()
-    for segment in segments:
-        argv = directory_verb(segment)
-        if not argv or argv[0] not in ("cd", "pushd"):
-            continue
-        operands = [w for w in argv[1:] if not w.startswith("-")]
-        if not operands and argv[0] == "cd":
-            folders.add(os.path.expanduser("~"))
-        for word in operands:
-            homed = home_forms(word)[-1]
-            if shell.has_sentinel(homed):
-                continue
-            if homed.startswith("~"):
-                folders.add(os.path.normpath(os.path.expanduser(homed)))
-            elif not os.path.isabs(homed) and not homed.startswith(("./", "../")):
-                folders.update(os.path.normpath(os.path.join(root, homed)) for root in roots)
-    return folders
-
-
 def home_cd_reach(segments: list[list[str]]) -> list[frozenset[str]]:
     """The ``~`` folder the script is in after each segment, as far as the cds before it say
     (the owner pass, spec gate-f56-f60, story 9): ``cd ~/x`` (or a bare ``cd``) puts it there,
@@ -5565,6 +5408,63 @@ def home_cd_reach(segments: list[list[str]]) -> list[frozenset[str]]:
         current = home_cd_step(directory_verb(segment), current)
         reach.append(current)
     return reach
+
+
+def home_cd_reaches(segments: list[list[str]]) -> list[frozenset[str]]:
+    """``home_cd_reach`` per segment, then for the redirection targets every ``~`` folder a cd
+    reached: a target is written by a segment that may run in any of them
+    (``source x && cd ~/.claude && echo x >> cobot.rules``; spec gate-reductions, story 3)."""
+    reach = home_cd_reach(segments)
+    return [*reach, frozenset().union(*reach)]
+
+
+def literal_cd_reach(segments: list[list[str]], start: str) -> list[frozenset[str]]:
+    """The folders the script may be in after each segment, read from the cd operands' text alone,
+    from ``start``: no disk, so a folder made earlier in the command counts (``mkdir -p .claude &&
+    cd .claude``), and a relative operand also lands under each CDPATH root the hook's environment
+    or a literal assignment in the command names. Read where the walk loses the script (a word
+    ``UNTRACKABLE_RE`` marks, a folder not there yet); a variable, ``-`` or ``popd`` leaves none
+    (code review of spec gate-reductions B1: these are plain forms, ADR-0010 4b)."""
+    roots = cdpath_roots(segments)
+    current = frozenset({os.path.normpath(start)})
+    reach = []
+    for segment in segments:
+        current = literal_cd_step(directory_verb(segment), current, roots)
+        reach.append(current)
+    return reach
+
+
+def cdpath_roots(segments: list[list[str]]) -> list[str]:
+    """The CDPATH roots in the hook's environment and in every literal ``CDPATH=`` the command
+    writes, ``~`` expanded; an empty entry is the current folder, already walked."""
+    values = [os.environ.get("CDPATH", "")]
+    values += [
+        w[len("CDPATH=") :]
+        for s in segments
+        for w in s
+        if w.startswith("CDPATH=") and not shell.has_sentinel(w)
+    ]
+    entries = (entry for value in values for entry in value.split(":"))
+    return sorted({os.path.normpath(os.path.expanduser(expand_home(e))) for e in entries if e and e != "."})
+
+
+def literal_cd_step(argv: list[str] | None, current: frozenset[str], roots: list[str]) -> frozenset[str]:
+    if not argv:
+        return current
+    word = cd_operand(argv)
+    if word is None:
+        return frozenset()  # popd, a hidden verb or more than one operand: the folder is unknown
+    if word == "":
+        return frozenset({os.path.expanduser("~")}) if argv[0] == "cd" else frozenset()
+    if shell.has_sentinel(word) or word.startswith(("-", "+")):
+        return frozenset()
+    word = os.path.expanduser(word)
+    if os.path.isabs(word):
+        return frozenset({os.path.normpath(word)})
+    landed = {os.path.normpath(os.path.join(folder, word)) for folder in current}
+    if word.split("/", 1)[0] not in (".", ".."):  # POSIX: CDPATH unless the first part is . or ..
+        landed |= {os.path.normpath(os.path.join(root, word)) for root in roots}
+    return frozenset(landed)
 
 
 def cd_operand(argv: list[str]) -> str | None:
@@ -5590,35 +5490,13 @@ def home_cd_step(argv: list[str] | None, current: frozenset[str]) -> frozenset[s
     return frozenset(os.path.normpath(os.path.join(folder, word)) for folder in current)
 
 
-def lost_cd_reach(segments: list[list[str]]) -> list[frozenset[str]]:
-    """After each segment, the folder a relative cd through a part named as the config dir may
-    have reached, read under the config dir's parent (``cd "$X"/.claude``, ``cd "$X" && cd
-    .claude``; T13 review). For the ask pass only: the owner pass never reads it, since the
-    unknown folder may be a project's own ``.claude``."""
-    current: frozenset[str] = frozenset()
-    reach = []
-    for segment in segments:
-        argv = directory_verb(segment)
-        if argv:
-            word = cd_operand(argv) or "/"  # none, or another directory verb: the folder is lost
-            named = None if word.startswith(("~", "/")) else config_named(word.split("/"))
-            if named:
-                current = frozenset({named})
-            elif shell.has_sentinel(word) or word.startswith(("-", "+", "~", "/")):
-                pass  # kept: ``cd -``, ``popd`` or a cd that fails may lead back (wrap review)
-            else:
-                current = frozenset(os.path.normpath(os.path.join(folder, word)) for folder in current)
-        reach.append(current)
-    return reach
-
-
-def names_a_protected_file(word: str, protected: list[Rule], unknown: bool = True) -> bool:
-    """Whether a relative word's last part matches, without case, the last part of a protected
-    file row (not a folder row): after a ``cd`` the gate cannot follow, ``tee settings.json`` may
-    be writing ``.claude/settings.json``."""
+def names_a_protected_file(word: str, protected: list[Rule]) -> bool:
+    """Whether a relative download landing's last part matches, without case, the last part of a
+    protected file row (not a folder row): after a ``cd`` the gate did not follow, ``curl -o
+    settings.json`` may be writing ``.claude/settings.json`` (T08)."""
     rows = [r for r in protected if not r.pattern.endswith("/*") and os.path.basename(r.pattern).strip("*")]
-    if shell.has_sentinel(word):  # a glob only where the folder is unknown: a known one is listed
-        if not unknown or not all(shell.kind_of(key) == "glob" for key in shell.sentinels(word)):
+    if shell.has_sentinel(word):
+        if holds_hole(word):
             return False
         name = os.path.basename(path_glob(word)[0].rstrip("/")).casefold()
         return any(globs_meet(name, os.path.basename(r.pattern).casefold()) for r in rows)
@@ -6120,55 +5998,27 @@ def ask_label(verdict: Verdict) -> str:
     return f"{name} via {verdict.via}" if verdict.via else name
 
 
-AGY_SESSION_ASK_PATTERNS = frozenset(
-    {
-        "git commit*",
-        "git rebase*",
-        "git init*",
-        "docker run*",
-        "podman run*",
-        "cargo add*",
-        "npm install *",
-        "npm i *",
-        "npm add*",
-        "pnpm add*",
-        "yarn add*",
-        "bun add*",
-        "go get*",
-        "uv add*",
-        "pip install*",
-        "pip3 install*",
-        "poetry add*",
-        "nix flake update*",
-        "nix flake lock*",
-    }
-)
-AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task", "uvx", "npx", "bunx"})
+AGY_DEV_OPAQUE_HEADS = frozenset({"make", "gmake", "just", "task"})
 AGY_DEV_OPAQUE_SUBCOMMANDS = {
     "mise": frozenset({"run", "r"}),
     "npm": frozenset({"run", "run-script"}),
-    "pnpm": frozenset({"run", "dlx"}),
-    "yarn": frozenset({"run", "dlx"}),
-    "bun": frozenset({"run", "x"}),
+    "pnpm": frozenset({"run"}),
+    "yarn": frozenset({"run"}),
+    "bun": frozenset({"run"}),
     "cargo": frozenset({"xtask"}),
     "uv": frozenset({"run"}),
 }
 
 
-def is_local_dev_rule(rule: Rule | None) -> bool:
-    return (
-        rule is not None
-        and rule.decision == "ask"
-        and rule.layer == "default"
-        and rule.tool == "Bash"
-        and rule.agent is None
-        and rule.pattern in AGY_SESSION_ASK_PATTERNS
-    )
+def uv_adds_packages(plain: list[str]) -> bool:
+    """``uv run --with <package> <cmd>``: a package fetched for this run, as ``uvx`` fetches one.
+    Every word is read, the inner command's too (an over-read: the stricter answer)."""
+    return plain[:1] == ["uv"] and any(word.partition("=")[0] in UV_PACKAGE_OPTIONS for word in plain[1:])
 
 
 def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
-    """True when an opaque runner is a local repeatable dev task/package runner without holes."""
-    if not plain or not holes_free:
+    """True when an opaque runner executes the repository's own tasks without holes."""
+    if not plain or not holes_free or uv_adds_packages(plain):
         return False
     head = plain[0]
     if head in AGY_DEV_OPAQUE_HEADS:
@@ -6181,13 +6031,10 @@ def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
 
 
 def verdict_is_session_ask(verdict: Verdict) -> bool:
-    if verdict.decision != ASK:
-        return False
-    if verdict.rule is not None and prompt_only(verdict.rule):
-        return False
-    if verdict.session_ask is not None:
-        return verdict.session_ask
-    return is_local_dev_rule(verdict.rule)
+    """agy: the one ask its *Always Allow* may answer, an opaque runner of the repository's own
+    tasks that nothing else asked about. No rule's ask is one: agy keys its memory by a prefix and
+    shares it with subagents, so ``git rebase`` remembered would cover ``git rebase --exec …``."""
+    return verdict.decision == ASK and verdict.session_ask is True
 
 
 def scoped(verdict: Verdict) -> bool:
@@ -6432,15 +6279,17 @@ def judge_words(
     agent_allow = [r for r in bash_rules if r.decision == "allow" and r.agent and matches_bash(r, forms)]
     matched = [r for r in bash_rules if matches_bash(r, forms) and not (foreign and r in agent_allow)]
     verdict = resolve(matched, "no rule matched")
+    if foreign and verdict.hint:
+        verdict = replace(verdict, hint="")  # a scoped allow would be left out here too
     if verdict.decision == DENY:
         verdict = never_through_option_value(verdict, matched, segment, forms)
     if refused and agent_allow and verdict.decision == ASK:
         verdict = Verdict(ASK, None, refused)
     plain = strip_wrappers(segment)
     if is_opaque(plain) and verdict.decision != DENY:
-        allowed = any(allow_counts(r) for r in matched)
-        prior_ok = verdict.decision is None or is_local_dev_rule(verdict.rule)
-        local_ok = prior_ok and is_local_dev_opaque(plain, agent_allows and not hole_keys(plain))
+        allowed = lifts(matched) or bool(verdict.hint)  # the hinted ask already stands
+        holes_free = agent_allows and not hole_keys(plain)
+        local_ok = verdict.decision is None and is_local_dev_opaque(plain, holes_free)
         verdict = (
             verdict
             if allowed
@@ -6505,10 +6354,12 @@ def judge_holed(
     if never:
         return never
     agents = agent_globs(segment, plain, refused)
+    # an unscoped allow covers nothing an agent-scoped ask could match (``lifts``)
+    held = could_match("ask", tested, [r for r in bash_rules if r.agent], hole)
     covering = [
         r
         for r in bash_rules
-        if allow_counts(r) and (not r.agent or agents == "counts") and covers(r, forms[-1])
+        if allow_counts(r) and (agents == "counts" if r.agent else not held) and covers(r, forms[-1])
     ]
     if covering:
         return Verdict(None, None, "allow rule"), covering
@@ -6603,28 +6454,9 @@ def outside_script(argv: list[str], dirs: Dirs, cwd: str | None, holes: dict) ->
     return None
 
 
+# the assignment words a program runs under, read by the editor-variable check
 ASSIGNMENT_WORD_RE = re.compile(r"([A-Za-z_]\w*)\+?=(.*)", re.DOTALL)
-SEARCH_PATH_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly", "env"})
-SEARCH_PATH_READERS = frozenset({"read", "mapfile", "readarray", "printf"})  # set it from input
-
-
-# where a program looks for its libraries or modules ahead of the system's: read by value from the
-# assignment words, never by name from the text (spec gate-f63-f65, story 4, Q3); an entry outside
-# the project, or one the gate cannot place, asks
-SEARCH_PATHS = frozenset(
-    "LD_LIBRARY_PATH DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH DYLD_FRAMEWORK_PATH "
-    "DYLD_FALLBACK_FRAMEWORK_PATH PYTHONPATH PYTHONUSERBASE PERL5LIB PERLLIB RUBYLIB NODE_PATH "
-    "LUA_PATH LUA_CPATH CLASSPATH GEM_PATH GEM_HOME ERL_LIBS".split()
-    + [f"LUA_{kind}PATH_5_{minor}" for kind in ("", "C") for minor in range(1, 5)]  # T03 review
-)
-SEARCH_PATH_NAMES = "|".join(sorted(SEARCH_PATHS))
-# other ways a command sets a search path, read from its text (T03 review): a nameref to it, a loop
-# or getopts variable
-SEARCH_PATH_INDIRECT_RE = re.compile(
-    rf"\b(?:for|select)\s+(?:{SEARCH_PATH_NAMES})\s+in\b|\bgetopts\s+\S+\s+(?:{SEARCH_PATH_NAMES})\b"
-    rf"|\b(?:declare|typeset|local)\s+(?:-\w+\s+)*\w+=(?:{SEARCH_PATH_NAMES})\b"
-)
-PWD_ASSIGNED_RE = re.compile(r"(?<!\$)(?<!\$\{)\bPWD\b")  # the script names PWD other than as $PWD
+ASSIGNMENT_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly", "env"})
 
 
 def program_walk(segment: list[str]) -> tuple[list[str], list[str]]:
@@ -6637,7 +6469,7 @@ def program_walk(segment: list[str]) -> tuple[list[str], list[str]]:
         if ASSIGNMENT_WORD_RE.fullmatch(tokens[0]):
             found.append(tokens.pop(0))
             continue
-        if tokens[0] in SEARCH_PATH_SETTERS:
+        if tokens[0] in ASSIGNMENT_SETTERS:
             break
         rest = drop_wrapper(tokens)
         if rest is None:
@@ -6651,7 +6483,7 @@ def assignment_words(segment: list[str]) -> list[str]:
     for ``export`` or ``declare``, those before its program for ``env`` (wrap code review: ``env grep
     NAME=x f`` is grep's data)."""
     found, rest = program_walk(segment)
-    if not rest or rest[0] not in SEARCH_PATH_SETTERS:
+    if not rest or rest[0] not in ASSIGNMENT_SETTERS:
         return found
     words = rest[1:]
     if rest[0] == "env":
@@ -6659,41 +6491,6 @@ def assignment_words(segment: list[str]) -> list[str]:
             itertools.takewhile(lambda w: w.startswith("-") or ASSIGNMENT_WORD_RE.fullmatch(w), words)
         )
     return found + [word for word in words if ASSIGNMENT_WORD_RE.fullmatch(word)]
-
-
-@functools.lru_cache(maxsize=8)
-def search_path_facts(text: str) -> tuple[bool, bool]:
-    """Read once per command, not per segment (wrap code review): whether it sets a search path
-    indirectly, and whether ``$PWD`` keeps its meaning (the command names PWD nowhere else)."""
-    return bool(SEARCH_PATH_INDIRECT_RE.search(text)), not PWD_ASSIGNED_RE.search(text)
-
-
-def search_path_reason(segment: list[str], dirs: Dirs, cwd: str | None, holes: dict, text: str) -> str | None:
-    """A search path (SEARCH_PATHS) set in the segment with an entry outside the project, or one the
-    gate cannot place, asks (spec gate-f63-f65, story 4, Q3). Read from the assignment words, so a
-    ``grep`` for the name stays silent. An empty entry or ``.`` is the folder the segment runs in,
-    ``$PWD`` and ``~+`` are that folder unless the command names PWD, and the variable's own name is
-    the inherited value (the F-59 class). ``text`` is the whole command."""
-    _, program = program_walk(segment)
-    if (
-        program[:1]
-        and program[0] in SEARCH_PATH_READERS
-        and any(word.removeprefix("-v") in SEARCH_PATHS for word in program)
-    ):
-        return "a search path set from input: the gate cannot place it"
-    indirect, pwd_known = search_path_facts(text)
-    if indirect:
-        return "a search path set through a nameref, a loop or getopts: the gate cannot place it"
-    root = Path(cwd or os.getcwd()).resolve()
-    bases = placed_bases(None, dirs, root)
-    for word in assignment_words(segment):
-        name, value = ASSIGNMENT_WORD_RE.fullmatch(word).groups()
-        if name not in SEARCH_PATHS:
-            continue
-        for entry in value.split(":"):
-            if not search_entry_inside(entry, name, bases, root, holes, pwd_known):
-                return f"{name} loads code from outside the project: '{show(entry, holes)[:60]}'"
-    return None
 
 
 EDITOR_VARIABLES = frozenset({"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "EDITOR", "VISUAL"})
@@ -6708,23 +6505,6 @@ def editor_variable_reason(segment: list[str], holes: dict) -> str | None:
         if name in EDITOR_VARIABLES and value.strip() not in SAFE_COMMAND_VALUES:
             return f"{name} names a command a program runs: '{show(value, holes)[:60]}'"
     return None
-
-
-def search_entry_inside(
-    entry: str, name: str, bases: list[Path] | None, root: Path, holes: dict, pwd_known: bool
-) -> bool:
-    """Whether one entry of a search path lies in the project from every folder the segment runs in."""
-    shown = show(entry, holes)
-    if shown in (f"${name}", f"${{{name}}}"):
-        return True  # the inherited value
-    if name == "CLASSPATH" and shown.endswith("*") and "*" not in shown[:-1]:
-        entry = shown[:-1]  # Java's own wildcard, every jar of a folder (T03 review)
-    here = (*PWD_NAMES, "~+") if pwd_known else ()
-    lead = next((word for word in here if entry == word or entry.startswith(word + "/")), None)
-    entry = "." + entry[len(lead) :] if lead else entry or "."
-    if entry.startswith("~") and entry != "~" and not entry.startswith("~/"):
-        return False  # ``~-`` (OLDPWD), ``~user``: a folder the gate does not place
-    return word_inside(entry, bases, root)
 
 
 def script_words(argv: list[str]) -> tuple[list[str], str | None]:
@@ -7248,7 +7028,10 @@ def owner_hits(
     jobs = [([p], []) for p in placed] + [([], reached.paths)]
     # each segment in the ``~`` folders the cds before it reached (story 9): one at a time, the
     # job would not see them (``cd ~/.claude && rm -r cobot``)
-    homes = home_cd_reach([segment for segment, _ in placed]) + [frozenset()]
+    segments = [segment for segment, _ in placed]
+    written = literal_cd_reach(segments, str(cwd or os.getcwd()))
+    written = [*written, frozenset().union(*written)]
+    homes = [a | b for a, b in zip(home_cd_reaches(segments), written, strict=True)]
     hits = [
         protected_file_touched(job, cwd, owner_rows, paths, reached.visited, homes[i])
         for i, (job, paths) in enumerate(jobs)
@@ -7327,11 +7110,10 @@ def judge_bash(
     ]
     best = Verdict(None, None, "no rule matched")
     placed = [(segment, dirs) for segment, _, _, dirs in entries]
-    homed = {Path(folder) for folder in home_cd_targets([segment for segment, _ in placed])}
+    homed = {Path(folder) for reach in home_cd_reach([segment for segment, _ in placed]) for folder in reach}
     directories = sorted({d for _, dirs in placed for d in (dirs or ())} | set(start or ()) | homed)
     reached.paths.extend(program_writes([segment for segment, _ in placed], holes))
-    dotglob = dotglob_on([segment for segment, _ in placed], command)
-    touched = protected_file_touched(placed, cwd, rules, reached.paths, reached.visited, dotglob=dotglob)
+    touched = protected_file_touched(placed, cwd, rules, reached.paths, reached.visited)
     in_protected = protected_cwd(directories, rules)
     if touched:
         best = protected_verdict(touched, holes, placed, cwd, rules, reached)
@@ -7360,17 +7142,17 @@ def judge_bash(
             verdict = Verdict(ASK, None, "a downloader reads options the gate does not see (a config file)")
         if extraction_unplaced(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "absolute or rewritten member names: it may land anywhere")
-        outside = (
-            outside_script(program_of(segment), dirs, cwd, holes)
-            or search_path_reason(segment, dirs, cwd, holes, command)
-            or editor_variable_reason(segment, holes)
+        outside = outside_script(program_of(segment), dirs, cwd, holes) or editor_variable_reason(
+            segment, holes
         )
-        if outside and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
+        if outside and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
             verdict = Verdict(ASK, None, outside)
+        elif outside and verdict.decision == ASK:
+            verdict = replace(verdict, session_ask=False)  # agy: the reason is not shown, yet it holds
         # every folder the segment may run in; None when the walk cannot know (``cd ~``)
         folders = None if dirs is None else [str(d) for d in sorted(dirs)] or [cwd or os.getcwd()]
         session = nested.nested_reason(program_of(segment), folders)  # a nested Claude Code (gate-f58)
-        if session and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
+        if session and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
             verdict = Verdict(ASK, None, session)
         # the reverse layers (spec cobot-reverse, T07): no allow or grant answers a device step
         shown = [show(word, holes) for word in program_of(segment)]  # ``[fe80::1]`` is no glob here
@@ -7414,24 +7196,9 @@ START_VARIABLES = (
     "BASH_ENV ZDOTDIR HOME XDG_CONFIG_HOME CURL_HOME WGETRC PS4 SHELLOPTS BASHOPTS PROMPT_COMMAND "
     # options an extractor reads from its environment (spec gate-f56-f60, T04 review)
     "TAR_OPTIONS UNZIP UNZIPOPT "
-    # code an interpreter loads or runs before its script (spec gate-f57, Q5; T05 review adds the
-    # last three: Bun's flags, a Python home with its sitecustomize, a PHP ini with a prepend file)
-    "NODE_OPTIONS PERL5OPT RUBYOPT PYTHONSTARTUP PYTHONINSPECT BUN_OPTIONS PYTHONHOME "
-    "PHP_INI_SCAN_DIR "
-    # a perf config can name the objdump or addr2line perf report runs (spec gate-f63-f65, T02 review)
-    "PERF_CONFIG PERF_EXEC_PATH "
-    # a library, an agent or code any program of its kind loads (spec gate-f63-f65, story 4, F-65):
-    # the dynamic loader's, OpenSSL's engine config, every JVM's, .NET's, Lua's, Perl's debugger,
-    # Erlang's flags (-eval); the LD_, DYLD_ and profiler names by their prefix, START_PREFIXES
-    "GCONV_PATH OPENSSL_CONF JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS DOTNET_STARTUP_HOOKS "
-    "LUA_INIT PERL5DB ERL_AFLAGS ERL_FLAGS ERL_ZFLAGS "
-    # T03 review: the module folders GIO, GTK, Qt, GStreamer, Vulkan, Mesa, gdk-pixbuf, OpenSSL and
-    # .NET load every library from, into every program of their kind
-    "GIO_EXTRA_MODULES GIO_MODULE_DIR GTK_MODULES GTK_PATH QT_PLUGIN_PATH GST_PLUGIN_PATH "
-    "GST_PLUGIN_SYSTEM_PATH VK_LAYER_PATH VK_ICD_FILENAMES LIBGL_DRIVERS_PATH GDK_PIXBUF_MODULE_FILE "
-    "OPENSSL_MODULES OPENSSL_ENGINES DOTNET_ADDITIONAL_DEPS "
-    # the Python decoders sigrok-cli loads (spec cobot-reverse, T07)
-    "SIGROKDECODE_DIR "
+    # the interpreter, loader and module-folder names (NODE_OPTIONS, LD_PRELOAD, PYTHONPATH, …) are
+    # not read: they load a program the session runs, unread in any spelling (ADR-0010 point 3,
+    # spec gate-reductions B2, owner's answer 2026-12-02 reversing gate-f57 Q5 and gate-f63-f65 Q3)
     # a command git or less runs, or a config or command folder git reads instead of its own (spec
     # gate-f63-f65, story 6, F-70); GIT_CONFIG_KEY_<n> and _VALUE_<n> by their prefix. The pagers
     # are left out: none runs without a terminal (Q5)
@@ -7468,23 +7235,14 @@ COMPUTED_EXPORT_RE = re.compile(
 )
 
 
-START_PREFIXES = (
-    *("CLAUDE_CODE_", "LD_", "DYLD_", "CORECLR_PROFILER", "COR_PROFILER", "LUA_INIT_"),
-    *("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"),
-    # qemu-user's loader prefix, environment and gdb stub; Wireshark's plugin and data folders;
-    # rizin's plugins and config (spec cobot-reverse, T07, after F-65)
-    *("QEMU_", "WIRESHARK_", "RZ_"),
-)
-# the search paths a prefix would name are left to their value reading (search_path_reason)
-PREFIX_EXCLUDED = "|".join(sorted(SEARCH_PATHS))
+START_PREFIXES = ("CLAUDE_CODE_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
 QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 
 
 def sets_start_variable(text: str, name: str, prefix: bool = False) -> bool:
     """Assigned, handed to a setter, or made the target of a nameref (``declare -n h=BASH_ENV``);
     with ``prefix``, any name that starts with ``name``."""
-    # a prefix names every word under it but the search paths, read by value (spec gate-f63-f65)
-    word = rf"(?!(?:{PREFIX_EXCLUDED})\b){re.escape(name)}\w+" if prefix else re.escape(name)
+    word = rf"{re.escape(name)}\w+" if prefix else re.escape(name)
     # after a comma, an equals sign or a bracket too: ``((a=1,NAME=1))``, ``let x=NAME=1``,
     # ``a[NAME=1]=x`` assign it (spec gate-f58, T03 review)
     return bool(
@@ -8196,9 +7954,10 @@ def gate_within(stdin: str) -> str | None:
 
 # ---------------------------------------------------------------- a repeated ask names its allow line
 
-# rows whose ask guards local, undoable work: never an outward, install, credential, agent-scoped or
-# owner-written row (an offer of ``allow Bash(*)`` would silence an agent's whole read list)
-OFFERED_ROWS = frozenset({"ask Bash(git commit*)", "ask Bash(git rebase*)"})
+# rows whose ask guards local, undoable work that no cobot agent may do (the ``never`` rows by
+# agent name keep the allow to the lead): never an outward, install, credential, agent-scoped or
+# owner-written row, and not ``git rebase``, whose allow would reach every builder
+OFFERED_ROWS = frozenset({"ask Bash(git commit*)"})
 OFFER_AFTER = 3  # the ask that names the line: two were shown before it
 ASK_STATE_DAYS = 7
 SESSION_RE = re.compile(r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\Z")  # \Z: no trailing newline
@@ -8777,8 +8536,6 @@ def gate_agy(stdin: str) -> str:
         pushes = base and name == "run_command" and verdict.decision == ASK and PUSH_RE.search(head)
         suffix = stamp_suffix(base) if pushes else ""  # no project, no stamp: the hook's folder is the plugin
         reason = verdict.reason(REASON_LIMIT - len(suffix)) + suffix
-        if name == "run_command" and verdict.decision == ASK:
-            reason = with_offer(reason, verdict, payload.get("conversationId"), rules)
     except Exception as error:  # noqa: BLE001 - any failure must end in "deny" under agy
         return agy_output(DENY, f"cobot gate could not judge the call ({type(error).__name__}: {error})")
     return json.dumps({"decision": agy_verdict_decision(verdict), "reason": reason[:REASON_LIMIT]})
@@ -8892,12 +8649,7 @@ def sync_fragment(rules: list[Rule], runtime: str) -> tuple[dict[str, dict[str, 
     if runtime != "agy":
         return {"permissions": {"deny": deny, "allow": allow}}, skipped
     ask = sorted(
-        {
-            p
-            for r in rules
-            if not r.agent and (is_local_dev_rule(r) or (r.decision == "ask" and r.layer != "default"))
-            for p in render(r)
-        }
+        {p for r in rules if not r.agent and r.decision == "ask" and r.layer != "default" for p in render(r)}
     )
     return {"permissions": {"deny": deny, "ask": ask, "allow": allow}}, skipped
 

@@ -227,10 +227,11 @@ bucket. Not on the read-only agents' list: `container clusters get-credentials`.
 
 ## gcloud: session grants (main thread only)
 
-A lab or a demo on one sandbox project can run without a prompt per write. Ask the owner once,
-as the protocol says: this command only, every `gcloud` (or `gcloud-delete`) on `<project>`
-this session, or no. On the second answer run `cobot-rules grant gcloud --target <project>`;
-the owner's prompt on it is the grant, and `cobot-rules grant --list` shows it. A grant covers
+A lab or a demo on one sandbox project can run without a prompt per write. As the protocol
+says: one write runs at its own prompt; before several on one project, run
+`cobot-rules grant gcloud --target <project>` (or `gcloud-delete`) with no question first: the
+owner's prompt on it is the choice, an approval is the grant, and `cobot-rules grant --list`
+shows it. A grant covers
 `create`, `update` and `deploy` (`gcloud`) or `delete` (`gcloud-delete`) under `compute`
 (instances, disks, networks, subnets, firewall-rules, addresses, routers, instance-templates),
 `run` (services, jobs), `pubsub` (topics, subscriptions), `functions`, `artifacts repositories`,

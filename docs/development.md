@@ -21,6 +21,15 @@ and [`.agent/specs/agy-agnostic.md`](../.agent/specs/agy-agnostic.md).
 uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest --cov=plugins/cobot/bin --cov-fail-under=85
 ```
 
+The gate asks about that command: `--with` fetches packages named on the command line, as
+`uvx` does. To stop the prompt, add this line to your owner rules (`~/.config/cobot/cobot.rules`
+or `~/.claude/cobot.rules`). It answers the part that fetches the packages; the command after
+it is still judged:
+
+```text
+allow Bash(uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest*)
+```
+
 ```bash
 uvx ruff@0.17.6 check . && uvx ruff@0.17.6 format --check .
 ```

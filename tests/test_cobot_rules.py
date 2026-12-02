@@ -464,7 +464,7 @@ def test_gate_agentScope_consultantBashAsks(rules):
     assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
     out = json.loads(rules.gate(payload("echo hi", agent_type="consultant")))
     assert out["hookSpecificOutput"]["permissionDecision"] == "ask"
-    assert "@consultant" in out["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "@reader" in out["hookSpecificOutput"]["permissionDecisionReason"]  # the shared read list
     assert rules.gate(payload("echo hi", agent_type="builder")) is None
 
 
@@ -1080,7 +1080,8 @@ def node_repo(tmp_path):
         ("pnpm install --frozen-lockfile", None),
         ("pnpm add left-pad", "ask"),
         ("uv run pytest -q", None),
-        ("uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest -q", None),
+        # a package named on the command line is fetched for the run, as ``uvx`` fetches one
+        ("uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest -q", "ask"),
         ("uv run -m pytest", None),
         ("uv run script.py --flag", None),
         ("uv run --script tool.py", None),
@@ -1302,10 +1303,22 @@ def test_runner_afterAbsoluteCd_knownAgain(rules, cd_repo):
     assert judge_in(rules, unknown_then_absolute, cd_repo)[0].decision is None
 
 
-def test_runner_afterCdTilde_staysOpaque(rules, cd_repo, monkeypatch):
+def test_runner_afterCdTilde_readsTheRecipeThere(rules, cd_repo, monkeypatch):
+    """The walk follows ``cd ~`` (spec gate-reductions, story 3; 80e9313: ask, opaque)."""
     monkeypatch.setenv("HOME", str(cd_repo / "sub"))
-    assert judge_in(rules, "cd ~ && make test", cd_repo)[0].decision == "ask"
-    assert judge_in(rules, "cd ~/ && make test", cd_repo)[0].decision == "ask"
+    assert judge_in(rules, "cd ~ && make test", cd_repo)[0].decision is None
+    assert judge_in(rules, "cd ~/ && make test", cd_repo)[0].decision is None
+    assert judge_in(rules, "cd ~ && make deploy", cd_repo)[0].decision == "ask"
+
+
+@pytest.mark.parametrize("script", ["HOME=/tmp; cd ~", "export HOME=/tmp; cd $HOME", "read HOME; cd ~/x"])
+def test_cdWalk_homeAssigned_leavesATildeCdUnknown(rules, cd_repo, monkeypatch, script):
+    monkeypatch.setenv("HOME", str(cd_repo / "sub"))
+    state = rules.shell_state(script)
+    assert not state.home_known
+    walk = rules.DirectoryWalk(frozenset({cd_repo}), state)
+    walk.change(["cd", "~"], False, True)
+    assert walk.dirs is None
 
 
 def test_runner_makeDirectoryThroughSymlink_resolvedPhysically(rules, cd_repo):
@@ -1823,7 +1836,7 @@ def test_gate_fourAsksWithPush_endsMoreAndKeepsTheStamp(rules, tmp_path, monkeyp
 
 def test_gate_agentScopedAsk_comesFirst(rules, tmp_path):
     reason = reason_of(rules, "git push; curl x", cwd=str(tmp_path), agent_type="cobot:consultant")[1]
-    assert reason.startswith("cobot rule: ask Bash(*) @consultant (default layer)")
+    assert reason.startswith("cobot rule: ask Bash(*) @reader (default layer)")
     assert "also asks: ask Bash(git push*)" in reason
 
 
@@ -4986,8 +4999,10 @@ def test_cdOperand_ordinaryVariables_staySilent(rules, fake_home, command):
     "command",
     ['cd "$d" && tee settings.json', 'cd "$d" && date > hooks.json', "cd $(x) && cp a Settings.local.json"],
 )
-def test_cdUnknown_wordNamingAProtectedFile_asks(rules, workspace, command):
-    assert judge_in(rules, command, workspace)[0].decision == "ask", command
+def test_cdUnknown_wordNamingAProtectedFile_isSilentOutsideTheModel(rules, workspace, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a relative word after a cd the
+    walk cannot follow is not read by its name. Each was an ask on 80e9313."""
+    assert judge_in(rules, command, workspace)[0].decision is None, command
 
 
 # ---------------------------------------------------------------- residuals: parents and F-32
@@ -5056,8 +5071,10 @@ def linked(workspace):
         "cp x do?r/",
     ],
 )
-def test_linkGlob_reachingAProtectedFolder_asks(rules, linked, command):
-    assert judge_in(rules, command, linked)[0].decision == "ask", command
+def test_linkGlob_reachingAProtectedFolder_isSilentOutsideTheModel(rules, linked, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a glob whose literal part names
+    no protected folder is not listed on disk, links included. Each was an ask on 80e9313."""
+    assert judge_in(rules, command, linked)[0].decision is None, command
 
 
 @pytest.mark.parametrize("command", ["cat docs/*.md", "ls docs/*", "cat *.toml"])
@@ -5065,10 +5082,11 @@ def test_linkGlob_plainFiles_staySilent(rules, linked, command):
     assert judge_in(rules, command, linked)[0].decision is None, command
 
 
-def test_linkGlob_homeGlobThroughALink_asks(rules, fake_home):
+def test_linkGlob_homeGlobThroughALink_isSilentOutsideTheModel(rules, fake_home):
+    """Outside the model (ADR-0010): 80e9313 listed ``~`` and asked."""
     _, home = fake_home
     (home / "cfg").symlink_to(home / ".gemini" / "config")
-    assert judge_in(rules, "tee ~/cf*/x", home / "ws")[0].decision == "ask"
+    assert judge_in(rules, "tee ~/cf*/x", home / "ws")[0].decision is None
 
 
 def test_linkGlob_deepGlob_neverOutrunsTheHook(rules, workspace):
@@ -5077,20 +5095,12 @@ def test_linkGlob_deepGlob_neverOutrunsTheHook(rules, workspace):
     began = time.monotonic()
     verdict = judge_in(rules, "cat /*/*/*/*/*/*/*/*/*/*.zzz; git push --force origin main", workspace)[0]
     assert verdict.decision == "deny"
-    assert time.monotonic() - began < rules.GLOB_DEADLINE + 1.0
+    assert time.monotonic() - began < 2.0
 
 
-def test_linkGlob_pastTheEntryCap_asks(rules, workspace, monkeypatch):
-    monkeypatch.setattr(rules, "GLOB_ENTRIES_MAX", 3)
-    for i in range(5):
-        (workspace / "docs" / f"f{i}.md").write_text("x")
-    assert judge_in(rules, "cat docs/*.md", workspace)[0].decision == "ask"
-
-
-def test_linkGlob_slowScanInsideTheEntryCap_staysSilent(rules, workspace, monkeypatch):
-    """A busy machine is no reason to ask (ADR-0010): 400 entries at a millisecond each are judged."""
-    ticks = iter(range(10**6))
-    monkeypatch.setattr(rules.time, "monotonic", lambda: next(ticks) / 1000)
+def test_linkGlob_manyEntries_isSilentWithoutAScan(rules, workspace):
+    """No folder is listed, so no entry cap or deadline applies (80e9313: past 4096 entries or
+    a second of scanning, an ask)."""
     for i in range(400):
         (workspace / "docs" / f"f{i}.md").write_text("x")
     assert judge_in(rules, "cat docs/*.md", workspace)[0].decision is None
@@ -5150,12 +5160,24 @@ def test_bypassFold_globNamingTheProtectedFolder_asks(rules, claude_dir, command
         "cd ~/.gemini && tee ~+/config/x",
         "cd ~/.gemini; cd /; tee ~-/config/x",
         "pushd ~/.gemini; pushd /; tee ~1/config/x",
+    ],
+)
+def test_bypassFold_cdForms_reachTheProtectedFolder(rules, claude_dir, command):
+    assert judge_in(rules, command, claude_dir / "ws")[0].decision == "ask", command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
         "CDPATH=~/.gemini cd config && tee x",
         "CDPATH=~/.gemini; cd config; tee x",
         "CDPATH=$HOME/.gemini; cd config; date > x",
     ],
 )
-def test_bypassFold_cdForms_reachTheProtectedFolder(rules, claude_dir, command):
+def test_bypassFold_cdThroughALiteralCdpath_asks(rules, claude_dir, command):
+    """A ``CDPATH`` written literally in the command is a plain form (ADR-0010 4b; code review of
+    spec gate-reductions B1): the textual cd walk lands a relative cd under each root. An ask on
+    80e9313 (``home_cd_targets``), silent in the first B1 build, an ask again."""
     assert judge_in(rules, command, claude_dir / "ws")[0].decision == "ask", command
 
 
@@ -5207,8 +5229,11 @@ def deep_links(claude_dir):
         'cd "$d"; date > settings.js[o]n',
     ],
 )
-def test_bypassFold_globsThroughLinksDotsAndCase_ask(rules, deep_links, command):
-    assert judge_in(rules, command, deep_links)[0].decision == "ask", command
+def test_bypassFold_globsThroughLinksDotsAndCase_isSilentOutsideTheModel(rules, deep_links, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): globs are read by their literal
+    part, never listed on disk, and a relative word after a lost cd is not read by its name.
+    Each was an ask on 80e9313."""
+    assert judge_in(rules, command, deep_links)[0].decision is None, command
 
 
 def test_bypassFold_protectedCwdReason_putsTheRuleFirst(rules, claude_dir):
@@ -5705,5 +5730,5 @@ def test_sync_runtimeAgy_rendersAgyPermissionsWithoutWriting(rules, capsys, tmp_
     assert "command(git push --force)" in perms["deny"]
     assert {"mcp(vault/*)", "mcp(x/get_secret)"} <= set(perms["deny"])
     assert any(entry.startswith("write_file(") for entry in perms["deny"])
-    assert "command(git commit)" in perms["ask"]
+    assert perms["ask"] == []  # no default row is rendered: only an owner or project ask is
     assert cli(rules, ["sync", "--runtime", "bogus"], capsys)[0] == 2

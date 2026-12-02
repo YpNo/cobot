@@ -68,21 +68,13 @@ def test_story1_valueInTheCommand_isPutInAndRefused(rules, command):
         "gh repo $V o/r",
         "set -- ~/.claude/cobot.rul; cp x ${1}es",
         "ls ~/.claude/cobot.rul; cp x ${_}es",
-        'A=(~/.claude/cobot.rules); cp x "${A[0]}"',
         "R=D; D=~/.claude/cobot.rules; cp x ${!R}",
-        "declare -n N=D; cp x $N",
         "f(){ cp x $D; }; D=~/.claude/cobot.rules; f",
         "read D; cp x ~/.claude/$D",
         "D='e/a ~/.claude.json'; tee $D",
         "D=e/a; D=~/.claude/cobot.rules; cp x $D",
         "true && D=~/.claude/cobot.rules; cp x $D",
-        "D=~/.claude/cobot.rules bash -c 'cp x $D'",
-        "env D=~/.claude/cobot.rules sh -c 'cp x \"$D\"'",
-        "bash -c 'cp x \"$1\"' _ ~/.claude/cobot.rules",
-        "sh -c 'cp x $0' ~/.claude/cobot.rules",
-        "IFS=/; D='a ~/.claude/cobot.rules'; cp x $D",
         "printf -v D %s ~/.claude/cobot.rules; cp x $D",
-        "cp x ${D%.bak}",
         # T01 bypass review: an assigned PWD, a run-time HOME, indirect assigners
         'PWD=~/.claude; cp x "$PWD/cobot.rules"',
         "export PWD=~/.claude; cp x ${PWD}/cobot.rules",
@@ -95,6 +87,26 @@ def test_story1_valueInTheCommand_isPutInAndRefused(rules, command):
 )
 def test_story1_hiddenValue_isNeverSilent(rules, command):
     assert decide(rules, command) in ("ask", "deny")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'A=(~/.claude/cobot.rules); cp x "${A[0]}"',
+        "declare -n N=D; cp x $N",
+        "D=~/.claude/cobot.rules bash -c 'cp x $D'",
+        "env D=~/.claude/cobot.rules sh -c 'cp x \"$D\"'",
+        "bash -c 'cp x \"$1\"' _ ~/.claude/cobot.rules",
+        "sh -c 'cp x $0' ~/.claude/cobot.rules",
+        "IFS=/; D='a ~/.claude/cobot.rules'; cp x $D",
+        "cp x ${D%.bak}",
+    ],
+)
+def test_story1_hiddenValueAsAWholeWord_isSilentOutsideTheModel(rules, command):
+    """Outside the model (ADR-0010; spec gate-reductions, story 3): a whole variable whose value
+    the command computes is not read as a path in the per-word loop. Each was an ask on
+    80e9313 (a full hole, read as any path)."""
+    assert decide(rules, command) is None
 
 
 @pytest.mark.parametrize(
@@ -135,12 +147,14 @@ def test_story1_runTimeDataAsWholeWord_isTheAcceptedResidual(rules):
     assert decide(rules, "cp x $(cat e/p)") is None
 
 
-def test_story1_runnerBodyVariable_isAFullHole(rules, tmp_path):
-    """A package.json script is classed by text the gate did not read here: a full hole."""
+def test_story1_runnerBodyVariable_isSilentOutsideTheModel(rules, tmp_path):
+    """A package.json script is classed by text the gate did not read here: a full hole, which
+    the per-word loop no longer reads as a path (ADR-0010; spec gate-reductions, story 3).
+    80e9313: ask."""
     script = "E=$HOME/.claude; G=/cobot.rules; F=$E$G; cp x $F"
     (tmp_path / "package.json").write_text(json.dumps({"scripts": {"g": script}}))
     loaded, _, _ = rules.load_rules(None)
-    assert rules.judge_bash("npm run g", loaded, None, str(tmp_path))[0].decision in ("ask", "deny")
+    assert rules.judge_bash("npm run g", loaded, None, str(tmp_path))[0].decision is None
 
 
 @pytest.mark.parametrize("piece", ["((a ", "export a b c ", "read x x x ", "a=$b; "])

@@ -155,12 +155,16 @@ gate_mode_check() {
     | python3 -I "$gate_bin" gate --runtime agy | sed -n 's/.*"decision": *"\([^"]*\)".*/\1/p')
   [ "$got" = "$want_dec" ]
 }
-if gate_mode_check run_command '{"CommandLine":"git commit -m smoke"}' ask \
+if gate_mode_check run_command '{"CommandLine":"make lint"}' ask \
+  && gate_mode_check run_command '{"CommandLine":"git rebase main"}' force_ask \
+  && gate_mode_check run_command '{"CommandLine":"git commit -m smoke"}' force_ask \
+  && gate_mode_check run_command '{"CommandLine":"npx --yes cowsay hi"}' force_ask \
+  && gate_mode_check run_command '{"CommandLine":"docker run --rm alpine true"}' force_ask \
   && gate_mode_check run_command '{"CommandLine":"git push origin main"}' force_ask \
   && gate_mode_check run_command '{"CommandLine":"git push --force origin main"}' deny \
   && gate_mode_check swarm '{"action":"add","name":"worker","model":"gemini-4-hydrogen-high","brief":"x"}' force_ask \
   && gate_mode_check list_resources '{"ServerName":"dak_bigquery"}' allow; then
-  report d1 ok "mode alignment & 1.5.11 tools: ask(commit), force_ask(push/swarm add), deny(force push), allow(list_resources)"
+  report d1 ok "mode alignment & 1.5.11 tools: ask(make), force_ask(rebase/commit/npx/docker run/push/swarm add), deny(force push), allow(list_resources)"
 else
   report d1 fails "mode alignment or 1.5.11 tool gate check failed"
 fi

@@ -306,9 +306,11 @@ def test_install_refresh_removesOldMarketplaceWhenNoneRemain(home, old_state):
 # ---------------------------------------------------------------- --agy (spec antigravity, story 6)
 
 FAKE_AGY = """#!/bin/sh
-echo "$*" >> "$HOME/agy-argv"
+[ "$1" = --version ] || echo "$*" >> "$HOME/agy-argv"
 case "$1 $2" in
-  "--version ") echo "1.5.9" ;;
+  "--version ")
+    if [ -r "$HOME/agy-version" ]; then read -r version < "$HOME/agy-version"; else version=1.5.9; fi
+    echo "$version" ;;
   "plugin validate")
     [ -e "$HOME/agy-fail-validate" ] && { echo "invalid manifest" >&2; exit 1; }
     echo "ok" ;;
@@ -474,3 +476,44 @@ def test_install_agy_stagedCopyIsPureAntigravityBundle(home):
     assert not (installed / ".claude-plugin").exists()
     assert not (installed / "claude-agents").exists()
     assert not (installed / "rules").exists()
+
+
+# ---------------------------------------------------------------- the agy version (docs/harnesses.md)
+
+
+def test_install_agy_olderThanTheMinimum_warnsAndStillInstalls(home):
+    result = run_install(["--agy"], with_agy(home, fake_claude=False))  # the fake answers 1.5.9
+    assert result.returncode == 0, result.stderr
+    assert "agy 1.5.9 is older than 1.5.11" in result.stderr and "docs/harnesses.md" in result.stderr
+    staged_pair(home)
+
+
+@pytest.mark.parametrize("version", ["1.5.11", "1.5.20", "1.6.0", "2.0.1", "agy 1.5.20 (build 7)"])
+def test_install_agy_atOrAboveTheMinimum_saysNothing(home, version):
+    with_agy(home, fake_claude=False)
+    (home / "agy-version").write_text(version + "\n")
+    result = run_install(["--agy"], home)
+    assert result.returncode == 0, result.stderr
+    assert "older than" not in result.stderr and "version unknown" not in result.stderr
+
+
+def test_install_agy_unreadableVersion_saysSoAndStillInstalls(home):
+    with_agy(home, fake_claude=False)
+    (home / "agy-version").write_text("nightly\n")
+    result = run_install(["--agy"], home)
+    assert result.returncode == 0, result.stderr
+    assert "agy version unknown" in result.stderr and "1.5.11" in result.stderr
+
+
+def test_install_check_reportsAnAgyOlderThanTheMinimum(home):
+    with_agy(home)
+    result = run_install(["--check"], home)
+    assert "older than 1.5.11" in result.stdout + result.stderr
+
+
+def test_install_check_withoutSed_stillReports(home):
+    with_agy(home)
+    (home / "bin" / "sed").unlink()
+    result = run_install(["--check"], home)
+    assert result.returncode == 0, result.stderr
+    assert "== Antigravity" in result.stdout and "agy version unknown" in result.stdout

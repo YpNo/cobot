@@ -24,7 +24,8 @@ from _cobot_common import reverse_backup_root, reverse_capture_root
 
 NEVER, ASK = "never", "ask"
 DEVICE_NOTE = (
-    "a device step (cobot-reverse layer 4): declare it and back the device up first; no grant covers it"
+    "a device step (cobot-reverse layer 4): declare it first, back the device up before a write; "
+    "no grant covers it"
 )
 IRREVERSIBLE_NOTE = (
     "an irreversible device operation: print it with its declaration for the owner's own terminal"
@@ -431,9 +432,29 @@ def mount_source(value: str) -> str:
 
 
 def wide_mount(value: str) -> bool:
-    """A mount of ``/``, the home folder or a socket."""
-    source, home = mount_source(value), str(Path.home())
-    return source in ("/", "~", "$HOME", home) or source.endswith(".sock") or "/run/" in source
+    """A mount of ``/``, the home folder, a folder above it (``/home``) or a socket."""
+    source, home = mount_source(value), Path.home()
+    above = source.startswith("/") and home.is_relative_to(source)
+    return above or source in ("~", "$HOME", "${HOME}") or source.endswith(".sock") or "/run/" in source
+
+
+def mount_sources(argv: list[str]) -> list[str]:
+    """The host side of each ``-v`` or ``--mount`` of a podman or docker run: a folder the
+    container reads and writes (the gate's ``mount_hit`` judges it). A wide mount is left to
+    ``sandbox_flags``, whose ask it keeps; a named volume (``data:/var/lib``) is no host folder."""
+    if not argv or basename(argv[0]) not in ("podman", "docker"):
+        return []
+    words = argv[1:]
+    if next((w for w in words if w in SANDBOX_VERBS), "") not in SANDBOX_RUNS:
+        return []
+    mounts = [value for name, value in option_values(words) if name in MOUNT_OPTIONS]
+    return [source for source in map(mount_source, mounts) if host_path(source) and not wide_mount(source)]
+
+
+def host_path(source: str) -> bool:
+    return "/" in source or source.startswith(
+        ("~", "$", ".")
+    )  # a volume's name starts with a letter or digit
 
 
 def probe_fetch(argv: list[str], agent: str | None) -> tuple[str, str] | None:

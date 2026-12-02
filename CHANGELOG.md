@@ -74,6 +74,27 @@ All notable changes to this project are documented here. The format follows
   `never Bash(git commit*) @<agent>`. Your owner line `allow Bash(git commit*)` therefore
   silences the lead's commits only; before these rows it also let those agents commit with no
   prompt. An agent cobot does not ship follows the plain row and your allow line.
+- **An owner `allow` no longer opens a command to the read-only agents (decision 44).** Under
+  Claude Code, `allow Bash(git push*)` in your owner rules silenced the push for the consultant,
+  the learner, the auditor and the investigator too, although `ask Bash(*) @consultant` makes
+  them read-only. They now keep asking, and the reason says
+  `an owner allow matches but lacks @consultant`. **Migration:** for a command they should run
+  without a prompt (a debug investigator running your tests), write the line with its agent,
+  on the command that runs: `allow Bash(pytest*) @consultant` (`@learner` for the learner).
+  Where the gate reads a runner (`make test`, `npm test`), a line on the runner does not count.
+  A command with a substitution, a redirection or a variable assignment before it asks whatever
+  the line says. The lead, the builders and agents cobot does not ship are unchanged.
+- **More plain commands ask (decision 44).** `uv run --with <package> …` (and `-w`,
+  `--with-requirements`, `--with-editable`), `uv pip install` and `go install <module>@<version>`
+  ask, as `uvx`, `pip install` and `cargo install` already did. For `uv run --with`, the ask is
+  about the part that fetches the package (`uv run --with ruff`); an allow on it lifts that ask,
+  and the command after it is judged as before. `git revert`, `git cherry-pick` and `git am`
+  ask, as `git commit` does. The repository's own test command is one of them;
+  `docs/development.md` gives the allow line.
+- **`git rebase --exec` always asks, and the gate no longer offers an allow line for rebase.**
+  `git rebase --exec <command>` and `-x` keep their prompt under any allow line. After three
+  asks the gate still names `allow Bash(git commit*)`; it no longer names
+  `allow Bash(git rebase*)`, which would let every builder rebase with no prompt.
 - **`/cobot:debug` fixes where it is safe (decision 41).** It still prints every remedy with
   its inverse. When your own message asked for a fix and the target is not production, the
   lead then runs the remedy, one approval per command, and reruns the reproduction to check
@@ -90,6 +111,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **A protected folder mounted in a container is no longer silent.** With
+  `allow Bash(docker run*)` in your owner rules, `docker run -v ~/.claude:/c …` ran with no
+  prompt, and so did a mount of `~/.kube`, `~/.config/cobot` or `~/.gemini`. The host side of
+  `-v` and `--mount` of `docker run` and `podman run` is now judged as a folder the command
+  writes in: refused when it is, or holds, cobot's owner files; an ask when it is, or holds,
+  another protected path (`~/.kube`, `~/.config`, `~/.ssh` because of `~/.ssh/rc`,
+  `.mcp.json`). `-v ${HOME}:/h` and `-v /home:/h` ask as `-v $HOME:/h` does. The gate holds no
+  list of credential folders: `~/.aws` or `~/.config/gcloud` mounted in a tooling container
+  follows your allow line. Not read: `docker compose run -v …` followed by a command.
+- **`git --attr-source <tree> <verb>` and `git --config-env <k=v> <verb>`** hid the verb from
+  the rules: `git --attr-source HEAD push --force` was silent. Both options now take their value.
+- **The device-step reason** told a read (`mosquitto_sub`, `esphome logs`) to back the device up
+  first. It now says to declare the step, and to back the device up before a write.
 - **Asks with no reason.** A runner asked only what it is or what it holds no longer asks: a
   sole `--version` or `--help` (`bash --version`, `just --version`, `npx --version`),
   `just --list`, `just --summary`, `task --list`, `task --list-all`, a bare `npm run`,

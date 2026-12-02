@@ -237,9 +237,14 @@ COMPOSE_RUN_FLAGS = frozenset(
 NOTHING_HIDDEN: list[str] = []  # a wrapper form that runs nothing of its own (interactive, or not a wrapper)
 # project launchers: `uv run <cmd>` and `pnpm|npm|yarn exec <bin>` name their command in argv;
 # `pnpm|npm|yarn|bun run <script>` (and the pnpm/yarn shorthand, npm's test/start aliases) read
-# it from package.json. uvx, npx, dlx and bunx download code and stay opaque.
-UV_RUN_VALUE_OPTIONS = frozenset(
-    "-p --python --with --with-requirements --with-editable --directory --project --package --group "
+# it from package.json. uvx, npx, dlx and bunx download code and stay opaque. ``uv run`` with a
+# package named on the command line (UV_PACKAGE_OPTIONS, uv 0.12.23) is both: the command is
+# read, and the part that fetches the package asks as ``uvx`` does (``uv_package_prefix``).
+UV_PACKAGE_OPTIONS = frozenset({"-w", "--with", "--with-requirements", "--with-editable"})
+UV_RUN_MODULE = frozenset({"-m", "--module"})
+UV_RUN_SCRIPT = frozenset({"-s", "--script"})
+UV_RUN_VALUE_OPTIONS = UV_PACKAGE_OPTIONS | frozenset(
+    "-p --python --directory --project --package --group "
     "--only-group --extra --env-file --index --default-index --find-links -c --constraint -b "
     "--build-constraint --exclude-newer --cache-dir --config-file --color --resolution --prerelease "
     "--link-mode --python-preference --index-strategy --keyring-provider --compile-bytecode".split()
@@ -338,7 +343,7 @@ MAKE_NAMES = frozenset({"make", "gmake"})
 # global options of known binaries: options that take a value, and flags without a value
 GLOBAL_OPTIONS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "git": (
-        frozenset({"-C", "-c", "--git-dir", "--work-tree", "--exec-path", "--namespace"}),
+        frozenset("-C -c --git-dir --work-tree --exec-path --namespace --attr-source --config-env".split()),
         frozenset({"--no-pager", "-p", "--paginate", "-P", "--bare"}),
     ),
     "terraform": (frozenset({"-chdir"}), frozenset()),
@@ -523,11 +528,13 @@ class Verdict:
     via: str = ""  # the runner invocation this verdict was resolved from, e.g. ``mise run deploy``
     also: tuple[str, ...] = ()  # the other distinct asks of the command, as ask_label names them
     session_ask: bool | None = None  # agy: True when each ask of the verdict is a repository task runner
+    hint: str = ""  # what the owner can change, after the rule (an allow that lacks its agent scope)
 
     def own_reason(self) -> str:
         if self.rule:
             text = f"cobot rule: {self.rule.shown()} ({self.rule.layer} layer)"
             text += f": {self.rule.note}" if self.rule.note else ""
+            text += f" · {self.hint}" if self.hint else ""
         else:
             text = f"cobot gate: {self.note}"
         return f"{text} via {self.via}" if self.via else text
@@ -2968,39 +2975,49 @@ def expand_make(plain: list[str], here: Path | None) -> tuple[list[str], Dirs] |
     return None if commands is None else (commands, frozenset({folder}))
 
 
+def uv_run_options(plain: list[str]) -> tuple[list[str], list[str]] | None:
+    """The names of uv's own options in ``uv run [options] <cmd>`` and the words after them; None
+    when it is no ``uv run``, on an option the table does not know, and on ``--directory`` (the
+    command runs in another directory)."""
+    if len(plain) < 3 or plain[:2] != ["uv", "run"]:
+        return None
+    args, index, names = plain[2:], 0, []
+    while index < len(args) and args[index].startswith("-"):
+        if args[index] == "--":
+            return names, args[index + 1 :]
+        name, has_value, _ = args[index].partition("=")
+        if name in UV_RUN_VALUE_OPTIONS and name != "--directory":
+            index += 1 if has_value else 2
+        elif name in UV_RUN_FLAGS | UV_RUN_MODULE | UV_RUN_SCRIPT and not has_value:
+            index += 1
+        else:
+            return None
+        names.append(name)
+    return names, args[index:]
+
+
 def expand_uv(plain: list[str]) -> list[str] | None:
     """The command behind ``uv run [options] <cmd>``: argv after uv's own options; ``-m`` and a
     ``.py`` file become ``python …``. None on an option the table does not know."""
-    if len(plain) < 3 or plain[1] != "run":
+    names, rest = uv_run_options(plain) or ([], [])
+    if not rest:
         return None
-    args, index, module, script = plain[2:], 0, False, False
-    while index < len(args):
-        arg = args[index]
-        if arg == "--":
-            index += 1
-            break
-        if not arg.startswith("-"):
-            break
-        name, has_value, _ = arg.partition("=")
-        if name in ("-m", "--module"):
-            module = True
-        elif name in ("-s", "--script"):
-            script = True
-        elif name == "--directory":
-            return None  # the command runs in another directory
-        elif name in UV_RUN_VALUE_OPTIONS:
-            index += 0 if has_value else 1
-        elif name not in UV_RUN_FLAGS or has_value:
-            return None
-        index += 1
-    rest = args[index:]
-    if not rest or index > len(args):
-        return None
-    if module:
+    if UV_RUN_MODULE & set(names):
         return [shell.join(["python", "-m", *rest])]
-    if script or rest[0].endswith((".py", ".pyw")):
+    if UV_RUN_SCRIPT & set(names) or rest[0].endswith((".py", ".pyw")):
         return [shell.join(["python", *rest])]
     return [shell.join(rest)]
+
+
+def uv_package_prefix(plain: list[str]) -> list[str] | None:
+    """``uv run`` and its own options when one of them names a package to fetch (``uv run --with
+    ruff``): the part the gate asks about, as it asks about ``uvx``, and the only part an allow
+    on it lifts. The command after it is judged on its own, so its rows hold under any allow."""
+    names, rest = uv_run_options(plain) or ([], [])
+    if not rest or not UV_PACKAGE_OPTIONS & set(names):
+        return None
+    prefix = plain[: len(plain) - len(rest)]
+    return prefix[:-1] if prefix[-1] == "--" else prefix
 
 
 def package_scripts(here: Path | None) -> dict[str, str] | None:
@@ -3417,7 +3434,8 @@ def expand_plain(segment: list[str], here: Dirs, depth: int, reached: Reached) -
     if not expansions or (globbed and not globs_reach_inner(plain, expansions)):
         return [(segment, "", here)]
     origin = show(" ".join(plain), shell.REGISTRY)[:MAX_ORIGIN]
-    out: list[Placed] = []
+    fetching = uv_package_prefix(plain)
+    out: list[Placed] = [(fetching, "", here)] if fetching else []
     for parts, start in expansions:
         reached.add(flatten([targets for _, targets, _ in parts]), flatten([writes for *_, writes in parts]))
         texts = [text for text, *_ in parts]
@@ -3716,18 +3734,35 @@ def prompt_only(rule: Rule) -> bool:
     return rule.decision == "ask" and rule.layer == "default" and rule.note.startswith(PROMPT_ONLY_NOTE)
 
 
+UNSCOPED_ALLOW_HINT = "an owner allow matches but lacks @{}"
+
+
+def lifts(matched: list[Rule]) -> bool:
+    """An allow silences the asks beside it, with one exception: an agent-scoped ask is lifted
+    only by an allow written for an agent. The owner's ``allow Bash(git push*)`` leaves the
+    read-only agents asking (``ask Bash(*) @consultant``) until the line carries its ``@agent``."""
+    allows = [r for r in matched if allow_counts(r)]
+    if any(r.decision == "ask" and r.agent for r in matched):
+        return any(r.agent for r in allows)
+    return bool(allows)
+
+
 def resolve(matched: list[Rule], note: str = "") -> Verdict:
     """Apply the precedence: never > prompt-only ask > allow (owner, or default with an agent
-    scope) > ask > silence."""
+    scope; see ``lifts``) > ask > silence. An agent-scoped ask that an unscoped allow could not
+    lift says so, so the owner knows which line to scope."""
     nevers = [r for r in matched if r.decision == "never"]
     if nevers:
         return Verdict(DENY, nevers[0])
     prompted = [r for r in matched if prompt_only(r)]
     if prompted:
         return Verdict(ASK, prompted[0])
-    if any(allow_counts(r) for r in matched):
+    if lifts(matched):
         return Verdict(None, None, "allow rule")
     asks = [r for r in matched if r.decision == "ask"]
+    scoped = next((r for r in asks if r.agent), None)
+    if scoped and any(allow_counts(r) for r in matched):
+        return Verdict(ASK, scoped, hint=UNSCOPED_ALLOW_HINT.format(scoped.agent))
     if asks:
         return Verdict(ASK, asks[0])
     return Verdict(None, None, note)
@@ -4903,6 +4938,7 @@ def protected_file_touched(
             )  # linear, never compounded
         bases = sorted({*bases, *joined})
         landed = landing_option_hit(segment, bases, protected, anchors, budget) if command else None
+        landed = landed or (mount_hit(segment, bases, protected, anchors, budget) if command else None)
         landed = landed or (landing_hit(segment, bases, protected, anchors, budget) if relocating else None)
         away = dirs != start  # a cd ran, or one the gate cannot follow
         if command and not landed:
@@ -5027,6 +5063,23 @@ def landing_option_hit(
                 for base in bases[: 1 if anchored else None]
             ):
                 return value
+    return None
+
+
+def mount_hit(
+    segment: list[str], bases: list[str], protected: list[Rule], anchors: frozenset[str], budget: GlobBudget
+) -> str | None:
+    """The host side of a container mount that is, or holds, a protected path: a folder the
+    container reads and writes, judged as the folder of ``tar -C`` (decision 44). Each mount is
+    judged alone: the words after it are the container's, so it is no folder they are read in."""
+    for source in reverse.mount_sources(program_of(segment)):
+        for form in home_forms(source):
+            anchored = os.path.isabs(form) or form.startswith("~")
+            if any(
+                word_touches(form, base, protected, False, anchors, True, budget, True)
+                for base in bases[: 1 if anchored else None]
+            ):
+                return source
     return None
 
 
@@ -6132,9 +6185,15 @@ AGY_DEV_OPAQUE_SUBCOMMANDS = {
 }
 
 
+def uv_adds_packages(plain: list[str]) -> bool:
+    """``uv run --with <package> <cmd>``: a package fetched for this run, as ``uvx`` fetches one.
+    Every word is read, the inner command's too (an over-read: the stricter answer)."""
+    return plain[:1] == ["uv"] and any(word.partition("=")[0] in UV_PACKAGE_OPTIONS for word in plain[1:])
+
+
 def is_local_dev_opaque(plain: list[str], holes_free: bool) -> bool:
     """True when an opaque runner executes the repository's own tasks without holes."""
-    if not plain or not holes_free:
+    if not plain or not holes_free or uv_adds_packages(plain):
         return False
     head = plain[0]
     if head in AGY_DEV_OPAQUE_HEADS:
@@ -6395,13 +6454,15 @@ def judge_words(
     agent_allow = [r for r in bash_rules if r.decision == "allow" and r.agent and matches_bash(r, forms)]
     matched = [r for r in bash_rules if matches_bash(r, forms) and not (foreign and r in agent_allow)]
     verdict = resolve(matched, "no rule matched")
+    if foreign and verdict.hint:
+        verdict = replace(verdict, hint="")  # a scoped allow would be left out here too
     if verdict.decision == DENY:
         verdict = never_through_option_value(verdict, matched, segment, forms)
     if refused and agent_allow and verdict.decision == ASK:
         verdict = Verdict(ASK, None, refused)
     plain = strip_wrappers(segment)
     if is_opaque(plain) and verdict.decision != DENY:
-        allowed = any(allow_counts(r) for r in matched)
+        allowed = lifts(matched) or bool(verdict.hint)  # the hinted ask already stands
         holes_free = agent_allows and not hole_keys(plain)
         local_ok = verdict.decision is None and is_local_dev_opaque(plain, holes_free)
         verdict = (
@@ -6468,10 +6529,12 @@ def judge_holed(
     if never:
         return never
     agents = agent_globs(segment, plain, refused)
+    # an unscoped allow covers nothing an agent-scoped ask could match (``lifts``)
+    held = could_match("ask", tested, [r for r in bash_rules if r.agent], hole)
     covering = [
         r
         for r in bash_rules
-        if allow_counts(r) and (not r.agent or agents == "counts") and covers(r, forms[-1])
+        if allow_counts(r) and (agents == "counts" if r.agent else not held) and covers(r, forms[-1])
     ]
     if covering:
         return Verdict(None, None, "allow rule"), covering
@@ -7328,14 +7391,14 @@ def judge_bash(
             or search_path_reason(segment, dirs, cwd, holes, command)
             or editor_variable_reason(segment, holes)
         )
-        if outside and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
+        if outside and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
             verdict = Verdict(ASK, None, outside)
         elif outside and verdict.decision == ASK:
             verdict = replace(verdict, session_ask=False)  # agy: the reason is not shown, yet it holds
         # every folder the segment may run in; None when the walk cannot know (``cd ~``)
         folders = None if dirs is None else [str(d) for d in sorted(dirs)] or [cwd or os.getcwd()]
         session = nested.nested_reason(program_of(segment), folders)  # a nested Claude Code (gate-f58)
-        if session and outranks(Verdict(ASK, None, ""), verdict) and not any(map(allow_counts, matched)):
+        if session and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
             verdict = Verdict(ASK, None, session)
         # the reverse layers (spec cobot-reverse, T07): no allow or grant answers a device step
         shown = [show(word, holes) for word in program_of(segment)]  # ``[fe80::1]`` is no glob here
@@ -8161,9 +8224,10 @@ def gate_within(stdin: str) -> str | None:
 
 # ---------------------------------------------------------------- a repeated ask names its allow line
 
-# rows whose ask guards local, undoable work: never an outward, install, credential, agent-scoped or
-# owner-written row (an offer of ``allow Bash(*)`` would silence an agent's whole read list)
-OFFERED_ROWS = frozenset({"ask Bash(git commit*)", "ask Bash(git rebase*)"})
+# rows whose ask guards local, undoable work that no cobot agent may do (the ``never`` rows by
+# agent name keep the allow to the lead): never an outward, install, credential, agent-scoped or
+# owner-written row, and not ``git rebase``, whose allow would reach every builder
+OFFERED_ROWS = frozenset({"ask Bash(git commit*)"})
 OFFER_AFTER = 3  # the ask that names the line: two were shown before it
 ASK_STATE_DAYS = 7
 SESSION_RE = re.compile(r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\Z")  # \Z: no trailing newline

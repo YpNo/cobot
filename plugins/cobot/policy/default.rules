@@ -703,6 +703,7 @@ ask Bash(istioctl create-remote-secret*)
 # adding a dependency is a decision (decision 22); bare installs from a lockfile stay silent
 ask Bash(cargo add*)
 ask Bash(cargo install*)
+ask Bash(go install *@*) # a module fetched by version, as cargo install
 ask Bash(npm install *)
 ask Bash(npm i *)
 ask Bash(npm add*)
@@ -712,6 +713,7 @@ ask Bash(bun add*)
 ask Bash(go get*)
 ask Bash(uv add*)
 ask Bash(pip install*)
+ask Bash(uv pip install*)
 ask Bash(pip3 install*)
 ask Bash(poetry add*)
 ask Bash(nix flake update*)
@@ -745,7 +747,16 @@ ask Bash(rm -fr*)
 ask Bash(git reset --hard*)
 ask Bash(git clean*)
 ask Bash(git rebase*)
+# --exec runs the command it is given after each commit: no allow line answers it, the owner's
+# `allow Bash(git rebase*)` included (the body is not read: ADR-0010)
+ask Bash(git rebase* --exec*) # prompt only: it runs the command it is given
+ask Bash(git rebase* -x*) # prompt only: it runs the command it is given
 ask Bash(git commit*)
+# the other verbs that make a commit (git merge and git pull stay silent: syncing a branch)
+ask Bash(git revert*) # it makes a commit: the lead's step
+ask Bash(git cherry-pick*) # it makes a commit: the lead's step
+ask Bash(git am) # it makes a commit: the lead's step
+ask Bash(git am *) # it makes a commit: the lead's step
 # a new project: git init only on the owner's yes (a folder inside another repository, or ~)
 ask Bash(git init*)
 ask Bash(docker run*)

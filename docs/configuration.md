@@ -65,11 +65,12 @@ then `+N more`. Another ask is named by its row (a project row by its place) and
 by the first 40 characters of the gate's note. The reason stays within the prompt's 200
 characters, and a `git push` stamp keeps its room. A deny shows only the deny.
 
-From the third time `ask Bash(git commit*)` or `ask Bash(git rebase*)` asks in one Claude Code
-session, the reason ends once with the line that would stop it:
+From the third time `ask Bash(git commit*)` asks in one Claude Code session, the reason ends
+once with the line that would stop it:
 `· to stop asking: allow Bash(git commit*) in ~/.claude/cobot.rules`. cobot never writes the line;
-you add it to your owner layer if you want. Only these two rows of local, undoable work are ever
-offered, never an outward, install, credential, agent-scoped or owner-written row. The gate counts
+you add it to your owner layer if you want. Only this row is ever offered, never an outward,
+install, credential, agent-scoped or owner-written row, and not `git rebase`: its allow would
+let every builder rebase with no prompt. The gate counts
 asks per session in `~/.local/share/cobot/asks/` (rule texts and counts, no command text; files
 older than a week are removed). It is never offered under agy: its payload names no agent, so
 an owner `allow` there reaches every subagent.
@@ -80,6 +81,12 @@ refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six b
 over any allow, so a builder still reports its change and the lead commits it. An agent cobot
 does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
 Under Antigravity the payload names no agent, and these rows do not apply there.
+
+The other verbs that make a commit ask for everyone, the lead included: `git revert`,
+`git cherry-pick` and `git am`. The commit allow line does not cover them. `git merge` and
+`git pull` stay silent. `git rebase --exec <command>` (and `-x`) runs the command it is given
+after each commit, so it asks whatever allow line you hold, `allow Bash(git rebase*)` included;
+the gate does not read that command.
 
 A `never` Edit or Write row for a whole folder (`~/.gemini/config/*`) makes shell access to a
 path inside it ask too. With a command substitution in the path, it asks only where the path
@@ -493,9 +500,17 @@ that point a program at a file:
   with a shell.
 
 Precedence: `never` in any layer wins; a prompt-only ask (`terraform`, `tofu` and `terragrunt`
-`apply` and `destroy`) asks whatever else matches; an `allow` from the owner layer (or an
-agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise the host's
-own permissions decide. For MCP tools, an owner or project `ask` also outranks a read and the
+`apply` and `destroy`, `git rebase --exec`) asks whatever else matches; an `allow` from the owner
+layer (or an agent-scoped one from the default layer) silences the gate; `ask` prompts; otherwise
+the host's own permissions decide. One exception keeps the read-only agents read-only: an
+agent-scoped ask (`ask Bash(*) @consultant`) is lifted only by an allow that names an agent. Your
+`allow Bash(git push*)` silences the lead and the builders, and the consultant, the learner, the
+auditor and the investigator still ask; the reason then says
+`an owner allow matches but lacks @consultant`. Write `allow Bash(pytest*) @consultant` to open
+a command to them (`@learner` for the learner). Name the command that runs: where the gate
+reads a runner (`make test` with a Makefile, `npm test`, `uv run pytest`), the line must match
+what the runner runs, not the runner. A command of theirs that holds a substitution, a
+redirection or a variable assignment before it asks whatever the line says. For MCP tools, an owner or project `ask` also outranks a read and the
 host's UI tools, which are otherwise silent. Under Claude Code the gate emits `allow` only for a
 command a session grant covers (below); under agy it answers `allow` meaning no opinion, `ask`
 (session-cacheable via *Always Allow*, prefix-keyed and inherited by subagents) only for
@@ -653,7 +668,8 @@ after a prefix such as `mqtt_` or inside JSON quotes, HTTP Basic, cookies, Wi-Fi
 The security sweep's `cobot:auditor` and the debug path's `cobot:investigator` read with the
 consultant's list: every `@consultant` row applies to them, and to no other agent name (an agent
 of your own called `auditor` or `investigator` keeps no scope). The investigator alone also gets
-the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them.
+the `@investigator` inspect rows (*Reverse engineering*). A session grant never reaches them,
+and neither does an owner `allow` without an agent scope (*Precedence*, above).
 
 For the read-only agents (consultant, learner, auditor, investigator), `gcloud … list|describe`,
 `kubectl get|describe|logs|diff`, `helm template|lint`, `kustomize build`, `kubeconform` and

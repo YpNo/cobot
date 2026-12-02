@@ -1080,7 +1080,8 @@ def node_repo(tmp_path):
         ("pnpm install --frozen-lockfile", None),
         ("pnpm add left-pad", "ask"),
         ("uv run pytest -q", None),
-        ("uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest -q", None),
+        # a package named on the command line is fetched for the run, as ``uvx`` fetches one
+        ("uv run --no-project --python 3.13 --with pytest==9.2.0 --with pytest-cov==7.1.0 pytest -q", "ask"),
         ("uv run -m pytest", None),
         ("uv run script.py --flag", None),
         ("uv run --script tool.py", None),

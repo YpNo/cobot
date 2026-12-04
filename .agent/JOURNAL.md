@@ -124,3 +124,11 @@ Proof: challenger SOUND WITH CHANGES, eight points folded (two MAJOR: a substitu
 Open: F-71 (agy gives commands a terminal; the pager half is the owner's choice under ADR-0010); residual false asks (a wrapper before the reader, a pipe into sed or awk, a variable in the command, a glob through a link); g1 and h3 unclear in one smoke run each (the model declined before the hook); F-50, F-51, F-72, F-74, F-75 untouched; agy validate notes cobot has no logo.
 Next: the owner decides on the push and the pull request.
 verified: tree ce11f7d173713f26c679d0602d63c32b2fc8a8e4 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents, smoke-agy.sh and /onboard on agy 1.5.22 (live)
+
+## 2026-12-04 — a Home Assistant token set through an option is refused (F-51); F-50 narrowed
+Changed: plugins/cobot/bin/cobot-rules (option_assigned, called by sets_variable: --env=, --build-arg=, --from-literal=, --setenv= with a non-empty NAME=value, and -e, -e= or a cluster ending in e for docker, podman and nerdctl, are settings); tests/test_hass_cli_gate.py (refused, still-ask and silent forms); spec hass-token-forms (revision 2); CHANGELOG (Unreleased); F-51 closed, F-50 narrowed, F-80 added.
+Why: the owner asked to work on an open finding after pushing fix/agy-installed-folder-reads; docker run --env=HASS_TOKEN=x img only asked while -e HASS_TOKEN=x was refused (ADR-0010 point 4).
+Proof: challenger SOUND WITH CHANGES, three points folded (MAJOR: revision 1 refused searches such as git log --grep=HASS_TOKEN=, now silent by test); hass-cli 1.0.0 read through gh api: no __main__ and no main guard in cli.py, so revision 1's python -m homeassistant_cli story was withdrawn; tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents clean.
+Open: F-50 (pipx run and uvx --from hass-cli --token ask as opaque where the never row would refuse; the owner decides); F-80 (grep HASS_TOKEN= .env is refused, a pre-existing false refusal); F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree 1ec9e6c438eb91a2f8e0cdf4a864eae078b42130 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

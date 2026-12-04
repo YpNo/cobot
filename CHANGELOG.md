@@ -22,6 +22,11 @@ All notable changes to this project are documented here. The format follows
 - **A `for` loop whose list holds a quoted `; do` is judged like any other (F-78).** The gate
   raised on it and the hook asked whatever the command was; the loop variable is now read as
   unknown.
+- **A Home Assistant token set through an option is refused like any other setting (F-51).**
+  `docker run --env=HASS_TOKEN=… img` and `docker run -eHASS_TOKEN=… img` only asked as
+  `docker run`, while `docker run -e HASS_TOKEN=… img` was refused. The `--env=`,
+  `--build-arg=`, `--from-literal=` and `--setenv=` forms, and `-e` for docker, podman and
+  nerdctl, now are too. A search for the name (`git log --grep=HASS_TOKEN=`) is not a setting.
 
 ## [0.5.0] - 2026-12-02
 

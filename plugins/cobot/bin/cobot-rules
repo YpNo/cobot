@@ -6713,6 +6713,11 @@ SECRET_VARIABLES = frozenset(
     }
 )
 SERVER_VARIABLES = frozenset({"HASS_SERVER", "HOMEASSISTANT_SERVER"})
+# options that set a variable from an attached ``NAME=value`` (docker, podman and nerdctl run
+# and build, kubectl create secret and run, systemd-run); ``-e`` sets one for a container runner
+# only, since it is grep's and sed's pattern option elsewhere (spec hass-token-forms, story 2)
+ENV_OPTION_RE = re.compile(r"(?:--(?:env|build-arg|from-literal|setenv)=|(?P<short>-[a-z]*e=?))(?=[A-Z_])")
+CONTAINER_RUNNERS = frozenset({"docker", "podman", "nerdctl"})
 SECRET_EXPANSION_RE = re.compile(r"\$\{?!?(?:" + "|".join(sorted(SECRET_VARIABLES)) + r")\b")
 # commands that set a variable named as a word (`read -r X`, `printf -v X`, `for X in`)
 SETTERS = frozenset("read printf export declare typeset local readonly for mapfile readarray getopts".split())
@@ -6733,11 +6738,27 @@ def read_only_agent(agent: str | None) -> bool:
 
 
 def sets_variable(segment: list[str], names: frozenset[str]) -> bool:
-    """Whether the segment assigns one of the names (``X=``, ``X+=``, after ``env`` or ``export``)
-    or hands it to a setter (``read X``, ``printf -v X``, ``for X in``), whatever the value."""
+    """Whether the segment assigns one of the names (``X=``, ``X+=``, after ``env`` or ``export``),
+    hands it to a setter (``read X``, ``printf -v X``, ``for X in``), whatever the value, or sets it
+    through an option with a value attached (``--env=X=v``, ``docker run -eX=v``; F-51)."""
     if segment and segment[0] in SETTERS and any(word in names for word in segment[1:]):
         return True
-    return any(word.partition("=")[1] and word.partition("=")[0].rstrip("+") in names for word in segment)
+    if any(word.partition("=")[1] and word.partition("=")[0].rstrip("+") in names for word in segment):
+        return True
+    plain = strip_wrappers(segment)
+    short = bool(plain) and plain[0] in CONTAINER_RUNNERS
+    return any(option_assigned(word, short) in names for word in plain[1:])
+
+
+def option_assigned(word: str, short: bool) -> str | None:
+    """The variable an option word sets with a non-empty value attached: ``--env=X=v`` (and
+    ``--build-arg``, ``--from-literal``, ``--setenv``), and for a container runner ``-eX=v``,
+    ``-e=X=v`` or ``-ieX=v``. A search pattern (``git log --grep=X=``, ``grep -eX=v``) sets none."""
+    match = ENV_OPTION_RE.match(word)
+    if match is None or (match.group("short") and not short):
+        return None
+    name, _, value = word[match.end() :].partition("=")
+    return name if value else None
 
 
 def secret_assignment(segment: list[str]) -> bool:

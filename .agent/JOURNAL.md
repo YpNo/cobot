@@ -132,3 +132,11 @@ Proof: challenger SOUND WITH CHANGES, three points folded (MAJOR: revision 1 ref
 Open: F-50 (pipx run and uvx --from hass-cli --token ask as opaque where the never row would refuse; the owner decides); F-80 (grep HASS_TOKEN= .env is refused, a pre-existing false refusal); F-71, F-72, F-74, F-75 as before.
 Next: the owner decides on the push.
 verified: tree 1ec9e6c438eb91a2f8e0cdf4a864eae078b42130 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-05 — a search for a Home Assistant token's name is not a setting (F-80)
+Changed: plugins/cobot/bin/cobot-rules (assigns and setting_words, called by sets_variable: a search program's operands — grep family, ugrep, rg, ag, ack, git grep, log, diff, rev-list — are not settings unless -O, --open-files-in-pager or --pager runs a command line; NAME= with an empty value sets nothing); tests/test_hass_cli_gate.py (silent searches, still-refused settings); spec hass-token-searches (revision 2); CHANGELOG (Unreleased); F-80 closed.
+Why: the owner asked to work on F-80 after pushing c6b85a6; grep HASS_TOKEN= .env was refused as a setting (ADR-0010 point 6).
+Proof: challenger SOUND WITH CHANGES, three MINOR points folded (pager options run a command line; more search programs; the words before the program from strip_wrappers' suffix); tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: find -exec grep and xargs grep with a token name stay refused (out of scope); ag --pager='NAME=v cmd' silent before and after (outside the model); F-50, F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree efd5a550c1d554963c548b61a1fb3ebcd1688b65 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2

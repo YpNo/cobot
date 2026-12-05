@@ -246,3 +246,52 @@ def test_searchPatternOrNonRunningModule_staysSilent(rules, command):
     """A search for the name sets nothing; hass-cli 1.0.0 has no ``__main__``, so the module
     form runs no hass-cli (spec hass-token-forms, challenger 1 and the source read)."""
     assert decide(rules, command) is None
+
+
+# spec hass-token-searches (F-80): a search for the name, or an empty value, sets nothing
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep HASS_TOKEN= .env",
+        "git grep -e HASS_TOKEN=",
+        "rg HASS_TOKEN= .",
+        'grep -n "HASS_TOKEN=" .env',
+        'grep "HASS_TOKEN=.*" .env',
+        "timeout 5 grep HASS_TOKEN= .env",
+        "grep -c HASS_TOKEN= .env | wc -l",
+        "git log --grep HASS_TOKEN=x",
+        "grep HASS_SERVER= .env",
+        "echo HASS_TOKEN=",
+        "ugrep HASS_TOKEN= .env",
+        "xzgrep HASS_TOKEN= .env.xz",
+        "git diff -G HASS_TOKEN=",
+        "git rev-list --all --grep HASS_TOKEN=",
+        "git -C repo grep -e HASS_TOKEN=",
+    ],
+)
+def test_tokenNameSearchOrEmptyValue_staysSilent(rules, command):
+    assert decide(rules, command) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "HASS_TOKEN=x grep foo .env",
+        "sudo HASS_TOKEN=x grep foo .env",
+        "env HASS_TOKEN=x hass-cli state list",
+        "env -i HASS_TOKEN=x hass-cli state list",
+        "make HASS_TOKEN=x",
+        "kubectl set env deploy/x HASS_TOKEN=x",
+        "echo HASS_TOKEN=abc",
+        "git commit -m HASS_TOKEN=abc",
+        'printf "HASS_TOKEN=%s\\n" x',
+        "export HASS_TOKEN",
+        "read HASS_TOKEN",
+        "sudo -E HASS_TOKEN=x grep foo .env",
+        "nice -n5 env HASS_TOKEN=x grep foo .env",
+        "git grep -O 'HASS_TOKEN=abc vim' foo",
+        "ack --pager 'HASS_TOKEN=abc less' foo",
+    ],
+)
+def test_tokenSettingBesideOrBeforeASearch_isStillRefused(rules, command):
+    assert decide(rules, command) == "deny"

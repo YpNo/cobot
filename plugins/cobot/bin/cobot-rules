@@ -6718,6 +6718,10 @@ SERVER_VARIABLES = frozenset({"HASS_SERVER", "HOMEASSISTANT_SERVER"})
 # only, since it is grep's and sed's pattern option elsewhere (spec hass-token-forms, story 2)
 ENV_OPTION_RE = re.compile(r"(?:--(?:env|build-arg|from-literal|setenv)=|(?P<short>-[a-z]*e=?))(?=[A-Z_])")
 CONTAINER_RUNNERS = frozenset({"docker", "podman", "nerdctl"})
+# programs whose operands are search patterns and files, never settings (spec hass-token-searches)
+SEARCH_PROGRAMS = frozenset("grep egrep fgrep zgrep xzgrep bzgrep ugrep rg ag ack".split())
+GIT_SEARCHES = (["grep"], ["log"], ["diff"], ["rev-list"])
+PAGER_OPTIONS = ("-O", "--open-files-in-pager", "--pager")  # they run a command line
 SECRET_EXPANSION_RE = re.compile(r"\$\{?!?(?:" + "|".join(sorted(SECRET_VARIABLES)) + r")\b")
 # commands that set a variable named as a word (`read -r X`, `printf -v X`, `for X in`)
 SETTERS = frozenset("read printf export declare typeset local readonly for mapfile readarray getopts".split())
@@ -6743,11 +6747,29 @@ def sets_variable(segment: list[str], names: frozenset[str]) -> bool:
     through an option with a value attached (``--env=X=v``, ``docker run -eX=v``; F-51)."""
     if segment and segment[0] in SETTERS and any(word in names for word in segment[1:]):
         return True
-    if any(word.partition("=")[1] and word.partition("=")[0].rstrip("+") in names for word in segment):
+    if any(assigns(word, names) for word in setting_words(segment)):
         return True
     plain = strip_wrappers(segment)
     short = bool(plain) and plain[0] in CONTAINER_RUNNERS
     return any(option_assigned(word, short) in names for word in plain[1:])
+
+
+def assigns(word: str, names: frozenset[str]) -> bool:
+    """``X=v`` or ``X+=v`` for one of the names, with a value: ``X=`` writes no secret (F-80)."""
+    name, equals, value = word.partition("=")
+    return bool(equals and value) and name.rstrip("+") in names
+
+
+def setting_words(segment: list[str]) -> list[str]:
+    """The words that may set a variable. A search program's operands are patterns and files
+    (``grep HASS_TOKEN= .env``; F-80), so only the words before it count, unless a pager option
+    runs a command line (``git grep -O``, ``ack --pager``)."""
+    plain = strip_wrappers(segment)
+    verb = strip_global_options(plain)
+    search = bool(verb) and (verb[0] in SEARCH_PROGRAMS or (verb[0] == "git" and verb[1:2] in GIT_SEARCHES))
+    if not search or any(word.startswith(PAGER_OPTIONS) for word in plain[1:]):
+        return segment
+    return segment[: len(segment) - len(plain) + 1]
 
 
 def option_assigned(word: str, short: bool) -> str | None:

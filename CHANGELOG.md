@@ -27,6 +27,10 @@ All notable changes to this project are documented here. The format follows
   `docker run`, while `docker run -e HASS_TOKEN=… img` was refused. The `--env=`,
   `--build-arg=`, `--from-literal=` and `--setenv=` forms, and `-e` for docker, podman and
   nerdctl, now are too. A search for the name (`git log --grep=HASS_TOKEN=`) is not a setting.
+- **A search for a Home Assistant token's name is no longer refused (F-80).** `grep HASS_TOKEN=
+  .env`, `rg HASS_TOKEN= .` and `git grep -e HASS_TOKEN=` were refused as if they set the token.
+  A search program's patterns are not settings, and `NAME=` with nothing after it sets no
+  secret. `HASS_TOKEN=x grep …`, `make HASS_TOKEN=x` and the other real settings stay refused.
 
 ## [0.5.0] - 2026-12-02
 

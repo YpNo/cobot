@@ -3710,6 +3710,50 @@ def git_command_line_exec(plain: list[str]) -> bool:
     return False
 
 
+# git clone's options that take their value as the next word (git 2.5x git-clone(1)); --template
+# is judged on its own (spec git-clone-config)
+GIT_CLONE_VALUES = frozenset(
+    "-b --branch -o --origin -u --upload-pack --reference --reference-if-able --depth -j --jobs "
+    "--filter --server-option --separate-git-dir --shallow-since --shallow-exclude --bundle-uri "
+    "--ref-format".split()
+)
+GIT_CLONE_CONFIG_NOTE = "sets a git key whose value git runs later, in the cloned repository"
+GIT_CLONE_TEMPLATE_NOTE = "a template folder copies hooks that run during the clone"
+
+
+def clone_config_reason(segment: list[str]) -> str | None:
+    """``git clone -c|--config <key>=<value>`` (and after ``--`` in ``gh repo clone``) with a key
+    whose value git runs, or ``--template``: the clone writes it into the new repository as ``git
+    config`` would, so it is judged as such writes are, with no pager or editor exemption (spec
+    git-clone-config, F-72)."""
+    plain = strip_global_options(strip_wrappers(segment))
+    if plain[:2] == ["git", "clone"]:
+        args = plain[2:]
+    elif plain[:3] == ["gh", "repo", "clone"] and "--" in plain:
+        args = plain[plain.index("--") + 1 :]
+    else:
+        return None
+    index = 0
+    while index < len(args) and args[index] != "--":
+        word = args[index]
+        name, attached, value = word.partition("=")
+        if name == "--template":
+            return GIT_CLONE_TEMPLATE_NOTE
+        if word in ("-c", "--config"):
+            setting, index = (args[index + 1] if index + 1 < len(args) else ""), index + 2
+        elif name == "--config" and attached:
+            setting, index = value, index + 1
+        elif word.startswith("-c"):
+            setting, index = word[2:], index + 1
+        else:
+            index += 2 if word in GIT_CLONE_VALUES else 1
+            continue
+        key = setting.partition("=")[0]
+        if key and git_exec_key(key):
+            return GIT_CLONE_CONFIG_NOTE
+    return None
+
+
 def candidates(tokens: list[str]) -> list[str]:
     """The forms rules match: as written, each reading past the options before the verb, and last
     the canonical form, the only one an allow matches."""
@@ -7329,6 +7373,9 @@ def judge_bash(
             verdict = hass
         if config_reader(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "a downloader reads options the gate does not see (a config file)")
+        cloned = clone_config_reason(segment)
+        if cloned and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
+            verdict = Verdict(ASK, None, cloned)
         if extraction_unplaced(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "absolute or rewritten member names: it may land anywhere")
         outside = outside_script(program_of(segment), dirs, cwd, holes) or editor_variable_reason(

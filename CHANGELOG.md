@@ -36,6 +36,11 @@ All notable changes to this project are documented here. The format follows
   `hass-cli --token x` is refused. The launcher still asks as before, and an allow on it still
   lifts that ask, but the started command's own rows now apply, as under `uv run --with`. An
   `allow Bash(uvx*)` therefore no longer silences, for example, `uvx ansible-playbook site.yml`.
+- **A key whose value git runs, set through `git clone -c`, asks (F-72).** `git -c
+  core.sshCommand=x clone …` asked, while `git clone -c core.sshCommand=x …` and `--config` were
+  silent. The clone writes the key into the new repository as `git config` would, so it asks as
+  `git config` writes do, pager and editor keys included; `git clone --template=…` asks too. The
+  rest of F-72 (`git clone -u`, `--upload-pack`, `rsync -e`) is closed as outside the gate's model.
 
 ## [0.5.0] - 2026-12-02
 

@@ -148,3 +148,11 @@ Proof: uv 0.12.23 uvx --help and pipx 1.19.2 src/pipx/main.py read for the optio
 Open: an owner allow on uvx* no longer silences the started command's asks (stated in the CHANGELOG); uv -q tool run stays one opaque ask; local uv is 0.12.23, upstream 0.13.13; F-71, F-72, F-74, F-75 as before.
 Next: the owner decides on the push.
 verified: tree 3a32bceace3e03230685c2cc3b6e194c91cb60b1 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-06 — git clone -c asks like git config (F-72); five owner findings closed
+Changed: plugins/cobot/bin/cobot-rules (clone_config_reason in judge_bash's segment loop: git clone -c|--config, and after -- in gh repo clone, with a key git_exec_key flags, and --template, ask with git config's note; GIT_CLONE_VALUES for the walk); tests/test_git_clone_config.py (new); spec git-clone-config (revision 2); CHANGELOG (Unreleased); F-72 closed (git half fixed, the rest outside the model); F-59, F-67, F-68, F-71, F-74 closed as outside the model (ADR-0010).
+Why: the owner accepted the proposal of 2026-12-06: close five findings with no code, fix F-72's git clone half (git -c core.sshCommand=x clone asked, git clone -c core.sshCommand=x was silent; ADR-0010 point 4(a)).
+Proof: claude mcp serve --help (2.1.326) read for F-74; challenger SOUND WITH CHANGES, four points folded (MAJOR: no pager or editor exemption, since the clone writes the key for good as git config does); tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: git clone -c credential.helper=store and url.*.insteadOf now ask, as git config does; F-75 is the only open finding (its own session card).
+Next: the owner decides on the push and the pull request.
+verified: tree 220b8679672cd047bf259d8b58b9856c17f2a1f7 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2

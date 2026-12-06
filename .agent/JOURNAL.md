@@ -156,3 +156,11 @@ Proof: claude mcp serve --help (2.1.326) read for F-74; challenger SOUND WITH CH
 Open: git clone -c credential.helper=store and url.*.insteadOf now ask, as git config does; F-75 is the only open finding (its own session card).
 Next: the owner decides on the push and the pull request.
 verified: tree 220b8679672cd047bf259d8b58b9856c17f2a1f7 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-06 — release 0.5.1
+Changed: versions in the three manifests (0.5.1); CHANGELOG section [0.5.1] - 2026-12-06 cut from Unreleased with its summary; README's clone line (v0.5.1).
+Why: the owner asked to prepare 0.5.1 after YpNo/cobot#103 merged (F-79, F-78, F-51, F-80, F-50, F-72 and the disabled-plugin warning).
+Proof: markdownlint 0.24.2 on CHANGELOG and README, check-plugin, sync-agents clean; the manifests parse; pytest -k "version or manifest or changelog or release or plugin" passes; the code is that of main f82852e, whose full suite passed on the branch (98.38%).
+Open: the tag v0.5.1 is pushed by the owner after the merge; release.yml then publishes the two host bundles; F-75 is the only open finding.
+Next: the owner merges the release pull request and pushes the tag.
+verified: tree 5562caad1169ce2b8098f08edf575c0bd6ffa734 · markdownlint 0.24.2, check-plugin, sync-agents, pytest (version and manifest tests)

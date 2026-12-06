@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
+Fixes after the 0.5.0 live run on the Antigravity CLI 1.5.22. Under agy, `/onboard` no longer
+stops when it reads cobot's own installed folder, and `install.sh` tells you when cobot is
+installed but disabled, so no gate runs. The gate answers more Home Assistant token forms
+correctly: a token set through `docker run --env=…` is refused, and a search for the token's
+name is not. The command `uvx` or `pipx run` starts is now judged too, and `git clone -c` with
+a key git runs asks, as `git config` does. Six older findings are closed as outside the gate's
+model (ADR-0010).
+
 ### Fixed
 
 - **Reading cobot's own installed folder under Antigravity, or your skills folder, no longer

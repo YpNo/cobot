@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from conftest import PLUGIN
 
 SKILL = PLUGIN / "skills" / "security-sweep" / "SKILL.md"
@@ -75,3 +76,73 @@ def test_sweep_underAgy_repoWideUnitNotRun():
     text = SKILL.read_text(encoding="utf-8").split("## Under Antigravity", 1)[1]
     assert "invoke_subagent" in text
     assert "history and scanners: not run (agy, no command tools)" in text
+
+
+# spec sweep-ax-checks (F-75): a narrow pack for Google AX
+AX_PACK = PLUGIN / "skills" / "security-sweep" / "references" / "ax.md"
+
+
+def ax_section(rule: str) -> str:
+    text = " ".join(AX_PACK.read_text(encoding="utf-8").split())
+    return text.split(f"**{rule}**", 1)[1].split("**AX-", 1)[0]
+
+
+def test_axPack_taskDebug_ratedByHowItIsApplied():
+    task = ax_section("AX-TASK-01")
+    for word in ("spec.debug: true", "ax.io/", "MEDIUM", "HIGH", "CRITICAL", "AX-API-02"):
+        assert word in task, word
+
+
+def test_axPack_apiExposure_namesEveryForm():
+    api = ax_section("AX-API-01")
+    forms = (
+        "app.kubernetes.io/name: ax-server",
+        "LoadBalancer",
+        "NodePort",
+        "externalIPs",
+        "Ingress",
+        "HTTPRoute",
+        "VirtualService",
+        "tcp-services",
+        "hostNetwork",
+        "port-forward --address",
+        "CRITICAL",
+        "ClusterIP",
+    )
+    for word in forms:
+        assert word in api, word
+    assert "ate-target-actor" in ax_section("AX-API-02")
+
+
+def ax_pattern() -> str:
+    inventory = SKILL.read_text(encoding="utf-8").split("## Inventory", 1)[1].split("\n## ", 1)[0]
+    return re.search(r"printf 'ax %s\\n' \"\$\(git grep -lE '([^']+)' -- \. \| wc -l\)\"", inventory).group(1)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "apiVersion: ax.io/v1alpha1",
+        '"apiVersion": "ax.io/v1alpha1",',
+        'name: "ax-server"',
+        "target: {kind: Service, name: ax-server}",
+        "      service: {name: ax-server, port: {number: 8080}}",
+        '"8080": "ax-system/ax-server:8080"',
+        "kubectl -n ate-system port-forward --address 0.0.0.0 svc/atenet-router 8001:80",
+    ],
+)
+def test_sweepInventory_axPattern_findsOverlaysAndJson(line):
+    assert re.search(ax_pattern(), line)
+
+
+def test_sweepInventory_namesThePack_andItsPaths():
+    text = SKILL.read_text(encoding="utf-8")
+    inventory = text.split("## Inventory", 1)[1].split("\n## ", 1)[0]
+    assert "`ax.md`" in inventory and "unlabelled count is shell scripts" in inventory
+    prompt = text.split("## Fan out", 1)[1]
+    assert "for ax.md, the files the inventory's ax git grep" in " ".join(prompt.split())
+
+
+def test_procedure_mapsAxFilesToThePack():
+    packs = PROCEDURE.read_text(encoding="utf-8").split("## Packs", 1)[1].split("\n## ", 1)[0]
+    assert "| `ax.md` |" in packs

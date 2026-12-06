@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`/cobot:security-sweep` checks Google AX deployments (F-75).** A new `ax.md` rule pack loads
+  when a file names `ax.io/`, `ax-server` or `atenet-router`. It flags the unauthenticated
+  `ax-server` API or the `atenet-router` reachable from outside the cluster (a LoadBalancer or
+  NodePort Service, an Ingress or mesh route, `hostNetwork`, a port-forward on a public
+  address), and a committed Task with `spec.debug: true`, rated by how it is applied.
+
 ## [0.5.1] - 2026-12-06
 
 Fixes after the 0.5.0 live run on the Antigravity CLI 1.5.22. Under agy, `/onboard` no longer

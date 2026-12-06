@@ -52,6 +52,7 @@ Read `references/core.md` always, then the packs your prompt names:
 | `Dockerfile`, `Containerfile` | `dockerfile.md` |
 | `*.tf`, `*.hcl` | `terraform.md` |
 | `.github/workflows/*.yml` | `github-actions.md` |
+| any file naming `ax.io/`, `ax-server` or `atenet-router` (`git grep -lE`) | `ax.md` |
 
 The shape never narrows the list: an `infra` repository with one bootstrap script reads
 `shell.md` too. For a language without a pack, derive its idiom for the core categories from the

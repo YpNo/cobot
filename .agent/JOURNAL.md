@@ -164,3 +164,11 @@ Proof: markdownlint 0.24.2 on CHANGELOG and README, check-plugin, sync-agents cl
 Open: the tag v0.5.1 is pushed by the owner after the merge; release.yml then publishes the two host bundles; F-75 is the only open finding.
 Next: the owner merges the release pull request and pushes the tag.
 verified: tree 5562caad1169ce2b8098f08edf575c0bd6ffa734 · markdownlint 0.24.2, check-plugin, sync-agents, pytest (version and manifest tests)
+
+## 2026-12-06 — security-sweep checks for Google AX deployments (F-75)
+Changed: plugins/cobot/skills/security-sweep/references/ax.md (new pack: AX-API-01 ax-server reachable from outside the cluster, AX-API-02 atenet-router reachable from outside, AX-TASK-01 a committed Task with spec.debug: true, rated MEDIUM, HIGH or CRITICAL by how it is applied); SKILL.md (a labelled ax count over all files in the inventory, the pack in the list, the AX unit's Paths are the files that count lists); procedure.md (pack table row); tests/test_security_sweep_skill.py; spec sweep-ax-checks (revision 2); CHANGELOG (Unreleased, Added); F-75 closed, no finding open.
+Why: the owner asked on 2026-11-28 for these two checks as their own spec and pull request, and on 2026-12-06 to work on F-75.
+Proof: AX facts re-read on v0.4.0-rc.3 (latest, 2026-12-04) through gh api: SECURITY.md, docs/sandbox.md, docs/networking.md, docs/manifests.md, deploy/ax-server.yaml, README.md; challenger SOUND WITH CHANGES, five points folded (three MAJOR: overlay-only repositories, debug's severity set by atenet-router's exposure, missing exposure forms); tests written first and seen failing, the inventory pattern read from SKILL.md and matched against seven real forms; the inventory command run here (ax 9); full suite exit 0; ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents clean.
+Open: the bundled NetworkPolicy being dropped is not checked (another rule if the owner wants it); no eval exercises the pack.
+Next: the owner decides on the push and the pull request.
+verified: tree d6e60a063dfeb04574e0d35a5f569c9273399706 · pytest full suite with coverage, ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

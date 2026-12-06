@@ -255,6 +255,27 @@ UV_RUN_FLAGS = frozenset(
     "--managed-python --no-managed-python --no-progress --all-groups --no-default-groups --no-config "
     "--active --no-active --no-build --no-binary --gui-script --no-env-file".split()
 )
+# uvx (uv 0.12.23 ``uvx --help``) and pipx run (pipx 1.19.2 src/pipx/main.py): the options read
+# before the command they start (spec fetched-tool-commands). --directory, --project, --env-file,
+# --config-file and pipx's --path stay outside, so those commands keep one opaque ask
+UVX_VALUE_OPTIONS = frozenset(
+    "--from -w --with --with-editable --with-requirements -c --constraints -b --build-constraints "
+    "--overrides --python-platform --torch-backend --index --default-index -i --index-url "
+    "--extra-index-url -f --find-links --index-strategy --keyring-provider -P --upgrade-package "
+    "--resolution --prerelease --exclude-newer --link-mode -p --python --cache-dir --color".split()
+)
+UVX_FLAGS = frozenset(
+    "-q --quiet -v --verbose --isolated --offline -U --upgrade -n --no-cache --refresh --reinstall "
+    "--no-progress --no-index --no-sources --no-build --no-binary --compile-bytecode --managed-python "
+    "--no-managed-python --no-python-downloads --system-certs --no-config --no-env-file --lfs".split()
+)
+PIPX_RUN_VALUE_OPTIONS = frozenset(
+    "--spec --with --python --python-args -i --index-url --pip-args --backend".split()
+)
+PIPX_RUN_FLAGS = frozenset(
+    "--no-cache --refresh --no-path-check --pypackages -q --quiet -v --verbose --system-site-packages".split()
+)
+REQUIREMENT_CUT_RE = re.compile(r"[@=<>~!\[;\s]")  # a PEP 508 requirement's name ends at the first of these
 SCRIPT_RUN_FLAGS = frozenset("-s --silent -q --quiet --if-present --ignore-scripts --no-bail --bail".split())
 SCRIPT_SELECT_FLAGS = frozenset(
     "-r --recursive --filter -F --parallel --stream --sequential -w --workspace --workspaces "
@@ -3020,6 +3041,46 @@ def uv_package_prefix(plain: list[str]) -> list[str] | None:
     return prefix[:-1] if prefix[-1] == "--" else prefix
 
 
+def fetched_argv(plain: list[str]) -> list[str] | None:
+    """The command ``uvx``, ``uv tool run`` or ``pipx run`` starts, its name cut from a version or
+    extra (``hass-cli@1.0.0``, ``black>=24``); None on an option outside the tables or a command
+    word that is a path or URL."""
+    if plain[:1] == ["uvx"] or plain[:3] == ["uv", "tool", "run"]:
+        args, values, flags = plain[1 if plain[0] == "uvx" else 3 :], UVX_VALUE_OPTIONS, UVX_FLAGS
+    elif plain[:2] == ["pipx", "run"]:
+        args, values, flags = plain[2:], PIPX_RUN_VALUE_OPTIONS, PIPX_RUN_FLAGS
+    else:
+        return None
+    started = operands_after(args, values, flags)
+    name = REQUIREMENT_CUT_RE.split(started[0], maxsplit=1)[0] if started else ""
+    if not name or "/" in name or ":" in name:
+        return None
+    return [name, *started[1:]]
+
+
+def operands_after(args: list[str], values: frozenset[str], flags: frozenset[str]) -> list[str] | None:
+    """The words after a launcher's own options; None on an option the tables do not know."""
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        if args[index] == "--":
+            return args[index + 1 :]
+        name, has_value, _ = args[index].partition("=")
+        if name in values:
+            index += 1 if has_value else 2
+        elif name in flags and not has_value:
+            index += 1
+        else:
+            return None
+    return args[index:]
+
+
+def expand_fetched(plain: list[str]) -> list[str] | None:
+    """``uvx … <cmd> args`` as the command it starts; the whole segment stays beside it and asks
+    (``expand_plain``), so the started command's rows hold under any allow on the launcher."""
+    started = fetched_argv(plain)
+    return [shell.join(started)] if started else None
+
+
 def package_scripts(here: Path | None) -> dict[str, str] | None:
     if here is None:
         return None
@@ -3088,7 +3149,9 @@ def expand_runner(plain: list[str], here: Path | None) -> tuple[list[str], Dirs]
     if head in MAKE_NAMES:
         return expand_make(plain, here)
     if head == "uv":
-        commands = expand_uv(plain)
+        commands = expand_uv(plain) if plain[1:2] == ["run"] else expand_fetched(plain)
+    elif head in ("uvx", "pipx"):
+        commands = expand_fetched(plain)
     elif head in ("npm", "pnpm", "yarn", "bun"):
         commands = expand_node(plain, here)
     elif head in SHELLS:
@@ -3125,7 +3188,9 @@ def argv_runner(plain: list[str]) -> bool:
     (``toolbox``) are not."""
     head = plain[0]
     if head == "uv":
-        return plain[1:2] == ["run"]
+        return plain[1:2] == ["run"] or plain[1:3] == ["tool", "run"]
+    if head in ("uvx", "pipx"):  # their own options come only before the command they start
+        return head == "uvx" or plain[1:2] == ["run"]
     if head == "mise":
         return plain[1:2] in (["exec"], ["x"])
     return head in GLOB_ARGV_RUNNERS
@@ -3454,7 +3519,7 @@ def expand_plain(segment: list[str], here: Dirs, depth: int, reached: Reached) -
     if not expansions or (globbed and not globs_reach_inner(plain, expansions)):
         return [(segment, "", here)]
     origin = show(" ".join(plain), shell.REGISTRY)[:MAX_ORIGIN]
-    fetching = uv_package_prefix(plain)
+    fetching = uv_package_prefix(plain) or (segment if fetched_argv(plain) else None)
     out: list[Placed] = [(fetching, "", here)] if fetching else []
     for parts, start in expansions:
         reached.add(flatten([targets for _, targets, _ in parts]), flatten([writes for *_, writes in parts]))

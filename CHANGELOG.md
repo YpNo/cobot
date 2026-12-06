@@ -31,6 +31,11 @@ All notable changes to this project are documented here. The format follows
   .env`, `rg HASS_TOKEN= .` and `git grep -e HASS_TOKEN=` were refused as if they set the token.
   A search program's patterns are not settings, and `NAME=` with nothing after it sets no
   secret. `HASS_TOKEN=x grep …`, `make HASS_TOKEN=x` and the other real settings stay refused.
+- **The command `uvx`, `uv tool run` and `pipx run` start is judged too (F-50).** `uvx --from
+  homeassistant-cli hass-cli --token x` and `pipx run hass-cli --token x` only asked, where
+  `hass-cli --token x` is refused. The launcher still asks as before, and an allow on it still
+  lifts that ask, but the started command's own rows now apply, as under `uv run --with`. An
+  `allow Bash(uvx*)` therefore no longer silences, for example, `uvx ansible-playbook site.yml`.
 
 ## [0.5.0] - 2026-12-02
 

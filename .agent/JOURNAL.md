@@ -140,3 +140,11 @@ Proof: challenger SOUND WITH CHANGES, three MINOR points folded (pager options r
 Open: find -exec grep and xargs grep with a token name stay refused (out of scope); ag --pager='NAME=v cmd' silent before and after (outside the model); F-50, F-71, F-72, F-74, F-75 as before.
 Next: the owner decides on the push.
 verified: tree efd5a550c1d554963c548b61a1fb3ebcd1688b65 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-06 — the command uvx and pipx run start is judged too (F-50)
+Changed: plugins/cobot/bin/cobot-rules (fetched_argv, operands_after, expand_fetched: uvx, uv tool run and pipx run, with options in UVX_VALUE_OPTIONS, UVX_FLAGS, PIPX_RUN_VALUE_OPTIONS and PIPX_RUN_FLAGS, expand to the command they start, its name cut from a PEP 508 requirement; expand_plain keeps the whole segment beside it so its ask and any owner allow on it hold; argv_runner covers them); tests/test_fetched_tool_commands.py (new); spec fetched-tool-commands (revision 2); CHANGELOG (Unreleased); F-50 closed.
+Why: the owner asked to work on F-50 after pushing 33f9ec8; uvx --from homeassistant-cli hass-cli --token x only asked, and with allow Bash(uvx*) was silent, where hass-cli --token x is refused (ADR-0010 point 4).
+Proof: uv 0.12.23 uvx --help and pipx 1.19.2 src/pipx/main.py read for the option tables; challenger SOUND WITH CHANGES, four MINOR points folded (PEP 508 names, flags, globs, the owner-allow change stated); tests written first and seen failing; before-and-after answers compared on 21 uvx and pipx commands: one change, uvx bash -c 'rm -rf /' now refused; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: an owner allow on uvx* no longer silences the started command's asks (stated in the CHANGELOG); uv -q tool run stays one opaque ask; local uv is 0.12.23, upstream 0.13.13; F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree 3a32bceace3e03230685c2cc3b6e194c91cb60b1 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2

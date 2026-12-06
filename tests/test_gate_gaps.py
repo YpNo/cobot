@@ -367,3 +367,21 @@ def test_gitConfigEnv_separateValue_doesNotHideTheVerb(rules):
     prefix = "git --config-env http.extraheader=TOKEN_VAR"
     assert decision_of(rules, f"{prefix} push --force origin main") == "deny"
     assert decision_of(rules, f"{prefix} commit -m x") == "ask"
+
+
+# ---------------------------------------------------------------- F-78: a loop list cut in a quote
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ('for f in "x; do y" z; do cat ~/.claude/$f; done', "ask"),  # $f may name a protected file
+        ('for f in "x; do y" z; do echo $f; done', None),
+    ],
+)
+def test_loopList_cutInsideAQuotedSeparator_isJudgedNotCrashed(rules, command, expected):
+    """The loop pattern stops at the first ``; do``, quoted or not; the cut list has an open quote
+    and the second lexer raised (the hook then asked whatever the command). The variable is now
+    read as unknown."""
+    loaded, _, _ = rules.load_rules(None)
+    assert rules.judge_bash(command, loaded, None, None)[0].decision == expected

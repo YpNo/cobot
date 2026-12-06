@@ -22,6 +22,10 @@ timeout=${PROBE_TIMEOUT:-240s}
 command -v agy >/dev/null 2>&1 || { echo "probe: agy not found on PATH" >&2; exit 1; }
 python=$(command -v python3) || { echo "probe: python3 not found on PATH" >&2; exit 1; }
 agy plugin list 2>/dev/null | grep -q cobot || { echo "probe: cobot is not installed in agy: run ./install.sh --agy" >&2; exit 1; }
+if agy plugin list 2>/dev/null | grep -q '^- cobot (disabled'; then
+  echo "probe: cobot is disabled in agy, so no gate runs: agy plugin enable cobot" >&2
+  exit 1
+fi
 echo "agy $(agy --version) · scratch $scratch"
 
 mkdir -p "$scratch"

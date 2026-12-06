@@ -255,6 +255,27 @@ UV_RUN_FLAGS = frozenset(
     "--managed-python --no-managed-python --no-progress --all-groups --no-default-groups --no-config "
     "--active --no-active --no-build --no-binary --gui-script --no-env-file".split()
 )
+# uvx (uv 0.12.23 ``uvx --help``) and pipx run (pipx 1.19.2 src/pipx/main.py): the options read
+# before the command they start (spec fetched-tool-commands). --directory, --project, --env-file,
+# --config-file and pipx's --path stay outside, so those commands keep one opaque ask
+UVX_VALUE_OPTIONS = frozenset(
+    "--from -w --with --with-editable --with-requirements -c --constraints -b --build-constraints "
+    "--overrides --python-platform --torch-backend --index --default-index -i --index-url "
+    "--extra-index-url -f --find-links --index-strategy --keyring-provider -P --upgrade-package "
+    "--resolution --prerelease --exclude-newer --link-mode -p --python --cache-dir --color".split()
+)
+UVX_FLAGS = frozenset(
+    "-q --quiet -v --verbose --isolated --offline -U --upgrade -n --no-cache --refresh --reinstall "
+    "--no-progress --no-index --no-sources --no-build --no-binary --compile-bytecode --managed-python "
+    "--no-managed-python --no-python-downloads --system-certs --no-config --no-env-file --lfs".split()
+)
+PIPX_RUN_VALUE_OPTIONS = frozenset(
+    "--spec --with --python --python-args -i --index-url --pip-args --backend".split()
+)
+PIPX_RUN_FLAGS = frozenset(
+    "--no-cache --refresh --no-path-check --pypackages -q --quiet -v --verbose --system-site-packages".split()
+)
+REQUIREMENT_CUT_RE = re.compile(r"[@=<>~!\[;\s]")  # a PEP 508 requirement's name ends at the first of these
 SCRIPT_RUN_FLAGS = frozenset("-s --silent -q --quiet --if-present --ignore-scripts --no-bail --bail".split())
 SCRIPT_SELECT_FLAGS = frozenset(
     "-r --recursive --filter -F --parallel --stream --sequential -w --workspace --workspaces "
@@ -3020,6 +3041,46 @@ def uv_package_prefix(plain: list[str]) -> list[str] | None:
     return prefix[:-1] if prefix[-1] == "--" else prefix
 
 
+def fetched_argv(plain: list[str]) -> list[str] | None:
+    """The command ``uvx``, ``uv tool run`` or ``pipx run`` starts, its name cut from a version or
+    extra (``hass-cli@1.0.0``, ``black>=24``); None on an option outside the tables or a command
+    word that is a path or URL."""
+    if plain[:1] == ["uvx"] or plain[:3] == ["uv", "tool", "run"]:
+        args, values, flags = plain[1 if plain[0] == "uvx" else 3 :], UVX_VALUE_OPTIONS, UVX_FLAGS
+    elif plain[:2] == ["pipx", "run"]:
+        args, values, flags = plain[2:], PIPX_RUN_VALUE_OPTIONS, PIPX_RUN_FLAGS
+    else:
+        return None
+    started = operands_after(args, values, flags)
+    name = REQUIREMENT_CUT_RE.split(started[0], maxsplit=1)[0] if started else ""
+    if not name or "/" in name or ":" in name:
+        return None
+    return [name, *started[1:]]
+
+
+def operands_after(args: list[str], values: frozenset[str], flags: frozenset[str]) -> list[str] | None:
+    """The words after a launcher's own options; None on an option the tables do not know."""
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        if args[index] == "--":
+            return args[index + 1 :]
+        name, has_value, _ = args[index].partition("=")
+        if name in values:
+            index += 1 if has_value else 2
+        elif name in flags and not has_value:
+            index += 1
+        else:
+            return None
+    return args[index:]
+
+
+def expand_fetched(plain: list[str]) -> list[str] | None:
+    """``uvx … <cmd> args`` as the command it starts; the whole segment stays beside it and asks
+    (``expand_plain``), so the started command's rows hold under any allow on the launcher."""
+    started = fetched_argv(plain)
+    return [shell.join(started)] if started else None
+
+
 def package_scripts(here: Path | None) -> dict[str, str] | None:
     if here is None:
         return None
@@ -3088,7 +3149,9 @@ def expand_runner(plain: list[str], here: Path | None) -> tuple[list[str], Dirs]
     if head in MAKE_NAMES:
         return expand_make(plain, here)
     if head == "uv":
-        commands = expand_uv(plain)
+        commands = expand_uv(plain) if plain[1:2] == ["run"] else expand_fetched(plain)
+    elif head in ("uvx", "pipx"):
+        commands = expand_fetched(plain)
     elif head in ("npm", "pnpm", "yarn", "bun"):
         commands = expand_node(plain, here)
     elif head in SHELLS:
@@ -3125,7 +3188,9 @@ def argv_runner(plain: list[str]) -> bool:
     (``toolbox``) are not."""
     head = plain[0]
     if head == "uv":
-        return plain[1:2] == ["run"]
+        return plain[1:2] == ["run"] or plain[1:3] == ["tool", "run"]
+    if head in ("uvx", "pipx"):  # their own options come only before the command they start
+        return head == "uvx" or plain[1:2] == ["run"]
     if head == "mise":
         return plain[1:2] in (["exec"], ["x"])
     return head in GLOB_ARGV_RUNNERS
@@ -3454,7 +3519,7 @@ def expand_plain(segment: list[str], here: Dirs, depth: int, reached: Reached) -
     if not expansions or (globbed and not globs_reach_inner(plain, expansions)):
         return [(segment, "", here)]
     origin = show(" ".join(plain), shell.REGISTRY)[:MAX_ORIGIN]
-    fetching = uv_package_prefix(plain)
+    fetching = uv_package_prefix(plain) or (segment if fetched_argv(plain) else None)
     out: list[Placed] = [(fetching, "", here)] if fetching else []
     for parts, start in expansions:
         reached.add(flatten([targets for _, targets, _ in parts]), flatten([writes for *_, writes in parts]))
@@ -3643,6 +3708,50 @@ def git_command_line_exec(plain: list[str]) -> bool:
             return True
         index += 2 if arg in GIT_GLOBAL_VALUES else 1
     return False
+
+
+# git clone's options that take their value as the next word (git 2.5x git-clone(1)); --template
+# is judged on its own (spec git-clone-config)
+GIT_CLONE_VALUES = frozenset(
+    "-b --branch -o --origin -u --upload-pack --reference --reference-if-able --depth -j --jobs "
+    "--filter --server-option --separate-git-dir --shallow-since --shallow-exclude --bundle-uri "
+    "--ref-format".split()
+)
+GIT_CLONE_CONFIG_NOTE = "sets a git key whose value git runs later, in the cloned repository"
+GIT_CLONE_TEMPLATE_NOTE = "a template folder copies hooks that run during the clone"
+
+
+def clone_config_reason(segment: list[str]) -> str | None:
+    """``git clone -c|--config <key>=<value>`` (and after ``--`` in ``gh repo clone``) with a key
+    whose value git runs, or ``--template``: the clone writes it into the new repository as ``git
+    config`` would, so it is judged as such writes are, with no pager or editor exemption (spec
+    git-clone-config, F-72)."""
+    plain = strip_global_options(strip_wrappers(segment))
+    if plain[:2] == ["git", "clone"]:
+        args = plain[2:]
+    elif plain[:3] == ["gh", "repo", "clone"] and "--" in plain:
+        args = plain[plain.index("--") + 1 :]
+    else:
+        return None
+    index = 0
+    while index < len(args) and args[index] != "--":
+        word = args[index]
+        name, attached, value = word.partition("=")
+        if name == "--template":
+            return GIT_CLONE_TEMPLATE_NOTE
+        if word in ("-c", "--config"):
+            setting, index = (args[index + 1] if index + 1 < len(args) else ""), index + 2
+        elif name == "--config" and attached:
+            setting, index = value, index + 1
+        elif word.startswith("-c"):
+            setting, index = word[2:], index + 1
+        else:
+            index += 2 if word in GIT_CLONE_VALUES else 1
+            continue
+        key = setting.partition("=")[0]
+        if key and git_exec_key(key):
+            return GIT_CLONE_CONFIG_NOTE
+    return None
 
 
 def candidates(tokens: list[str]) -> list[str]:
@@ -5640,7 +5749,10 @@ def classify_literally(name: str, ctx: Variables) -> tuple[str, list[str]]:
         rf"(?:^|[;\n&|]|\bdo|\bthen)\s*(?:for|select)\s+{name}\s+in\s+([^;\n]*?)\s*[;\n]\s*do\b", ctx.outer
     )
     if loop and not runtime.search(ctx.command):
-        words = flatten(split_segments(loop.group(1)))
+        try:
+            words = flatten(split_segments(loop.group(1)))
+        except ValueError:  # the pattern cut the list inside a quoted ``; do`` (F-78)
+            return FULL, []
         kinds = {shell.kind_of(k) for w in words for k in shell.sentinels(w)}
         if kinds & {"variable", FULL}:
             return FULL, []
@@ -5885,6 +5997,82 @@ def own_tool_run(segment: list[str]) -> int | None:
         return None
     folder = os.path.realpath(plugin_root() / "bin")
     return index if os.path.dirname(os.path.realpath(os.path.expanduser(word))) == folder else None
+
+
+INSTALLED_READERS = frozenset("ls cat head tail wc stat file grep egrep fgrep rg find test [".split())
+INSTALLED_PASSIVE = frozenset({"cd", "echo", "pwd", "true", "sort"})  # allowed beside a reader
+COMPUTED_TEXT_RE = re.compile(r"[$`]|[<>]\(")  # a variable, a substitution, a process substitution
+HOME_WORD_RE = re.compile(r"(^|\s)\$(?:HOME|\{HOME\})(?=/)")  # a word that starts with $HOME/
+SPARED_WORD = "/dev/null"  # stands for a word the protected-file check does not read
+
+
+def spare_installed_reads(
+    placed: list[tuple[list[str], Dirs]], command: str, rules: list[Rule], cwd: str | None, as_written: bool
+) -> list[tuple[list[str], Dirs]]:
+    """The segments, with the words a plain read of cobot's installed folder names left out of the
+    protected-file check. Under agy the plugin lives in ``~/.gemini/config/plugins/cobot``, a
+    protected folder, and the model lists and greps its own skills there; that ask was false (F-79,
+    ADR-0010 point 6) and ``read_file`` reads the same files. Spared only when nothing in the
+    command could write there or act on what the read prints: every segment is the command as
+    written (no runner's string), its text holds no variable and no substitution beyond a leading
+    ``$HOME/``, and each segment is a ``plain_read``. Redirection targets are judged apart."""
+    if not as_written or COMPUTED_TEXT_RE.search(HOME_WORD_RE.sub(r"\1~", command)):
+        return placed
+    if not all(plain_read(segment) for segment, _ in placed):
+        return placed
+    roots = readable_roots(rules, cwd)
+    return [
+        (
+            [
+                SPARED_WORD
+                if i and segment[0] in INSTALLED_READERS and inside_installed(word, roots)
+                else word
+                for i, word in enumerate(segment)
+            ],
+            dirs,
+        )
+        for segment, dirs in placed
+    ]
+
+
+def readable_roots(rules: list[Rule], cwd: str | None) -> list[str]:
+    """The protected folders a plain read may list: cobot's installed folder, and the owner's own
+    skills (``~/.agents/skills``), which an agy session lists beside the plugin's to find a skill
+    (live, agy 1.5.22). Only where a row protects the folder itself: in a checkout or Claude Code's
+    cache nothing is spared, so a file there that a row names (``.mcp.json``) keeps its ask."""
+    folders = (plugin_root(), Path.home() / ".agents" / "skills")
+    return [
+        os.path.realpath(folder)
+        for folder in folders
+        if protected_file_touched([(["ls", str(folder)], None)], cwd, rules)
+    ]
+
+
+def plain_read(segment: list[str]) -> bool:
+    """A segment that can only read: a reader or a passive word named plainly as its first word,
+    no option the read list treats as a write or a run (``READ_GUARDS``), and no glob outside an
+    absolute path, which the shell may expand to such an option (``find x -delet?`` beside a file
+    named ``-delete``)."""
+    if not segment or segment[0] not in INSTALLED_READERS | INSTALLED_PASSIVE or guarded(segment):
+        return False
+    return not any(
+        shell.has_sentinel(word) and not home_forms(word)[-1].startswith(("/", "~/")) for word in segment[1:]
+    )
+
+
+def inside_installed(word: str, roots: list[str]) -> bool:
+    """Whether an operand is an absolute path inside one of the readable folders: no ``..``, and
+    for a glob, the folders written before it (``<plugin>*`` reaches the folder's siblings)."""
+    keys = shell.sentinels(word)
+    if word.startswith("-") or any(shell.kind_of(key) != "glob" for key in keys):
+        return False
+    form = os.path.expanduser(home_forms(word)[-1])
+    if not os.path.isabs(form) or ".." in form.split("/"):
+        return False
+    if keys:
+        form = form[: min(form.index(key) for key in keys)].rpartition("/")[0]
+    real = os.path.realpath(form)
+    return any(real == root or real.startswith(root + os.sep) for root in roots)
 
 
 def globstar(token: str) -> bool:
@@ -6634,6 +6822,15 @@ SECRET_VARIABLES = frozenset(
     }
 )
 SERVER_VARIABLES = frozenset({"HASS_SERVER", "HOMEASSISTANT_SERVER"})
+# options that set a variable from an attached ``NAME=value`` (docker, podman and nerdctl run
+# and build, kubectl create secret and run, systemd-run); ``-e`` sets one for a container runner
+# only, since it is grep's and sed's pattern option elsewhere (spec hass-token-forms, story 2)
+ENV_OPTION_RE = re.compile(r"(?:--(?:env|build-arg|from-literal|setenv)=|(?P<short>-[a-z]*e=?))(?=[A-Z_])")
+CONTAINER_RUNNERS = frozenset({"docker", "podman", "nerdctl"})
+# programs whose operands are search patterns and files, never settings (spec hass-token-searches)
+SEARCH_PROGRAMS = frozenset("grep egrep fgrep zgrep xzgrep bzgrep ugrep rg ag ack".split())
+GIT_SEARCHES = (["grep"], ["log"], ["diff"], ["rev-list"])
+PAGER_OPTIONS = ("-O", "--open-files-in-pager", "--pager")  # they run a command line
 SECRET_EXPANSION_RE = re.compile(r"\$\{?!?(?:" + "|".join(sorted(SECRET_VARIABLES)) + r")\b")
 # commands that set a variable named as a word (`read -r X`, `printf -v X`, `for X in`)
 SETTERS = frozenset("read printf export declare typeset local readonly for mapfile readarray getopts".split())
@@ -6654,11 +6851,45 @@ def read_only_agent(agent: str | None) -> bool:
 
 
 def sets_variable(segment: list[str], names: frozenset[str]) -> bool:
-    """Whether the segment assigns one of the names (``X=``, ``X+=``, after ``env`` or ``export``)
-    or hands it to a setter (``read X``, ``printf -v X``, ``for X in``), whatever the value."""
+    """Whether the segment assigns one of the names (``X=``, ``X+=``, after ``env`` or ``export``),
+    hands it to a setter (``read X``, ``printf -v X``, ``for X in``), whatever the value, or sets it
+    through an option with a value attached (``--env=X=v``, ``docker run -eX=v``; F-51)."""
     if segment and segment[0] in SETTERS and any(word in names for word in segment[1:]):
         return True
-    return any(word.partition("=")[1] and word.partition("=")[0].rstrip("+") in names for word in segment)
+    if any(assigns(word, names) for word in setting_words(segment)):
+        return True
+    plain = strip_wrappers(segment)
+    short = bool(plain) and plain[0] in CONTAINER_RUNNERS
+    return any(option_assigned(word, short) in names for word in plain[1:])
+
+
+def assigns(word: str, names: frozenset[str]) -> bool:
+    """``X=v`` or ``X+=v`` for one of the names, with a value: ``X=`` writes no secret (F-80)."""
+    name, equals, value = word.partition("=")
+    return bool(equals and value) and name.rstrip("+") in names
+
+
+def setting_words(segment: list[str]) -> list[str]:
+    """The words that may set a variable. A search program's operands are patterns and files
+    (``grep HASS_TOKEN= .env``; F-80), so only the words before it count, unless a pager option
+    runs a command line (``git grep -O``, ``ack --pager``)."""
+    plain = strip_wrappers(segment)
+    verb = strip_global_options(plain)
+    search = bool(verb) and (verb[0] in SEARCH_PROGRAMS or (verb[0] == "git" and verb[1:2] in GIT_SEARCHES))
+    if not search or any(word.startswith(PAGER_OPTIONS) for word in plain[1:]):
+        return segment
+    return segment[: len(segment) - len(plain) + 1]
+
+
+def option_assigned(word: str, short: bool) -> str | None:
+    """The variable an option word sets with a non-empty value attached: ``--env=X=v`` (and
+    ``--build-arg``, ``--from-literal``, ``--setenv``), and for a container runner ``-eX=v``,
+    ``-e=X=v`` or ``-ieX=v``. A search pattern (``git log --grep=X=``, ``grep -eX=v``) sets none."""
+    match = ENV_OPTION_RE.match(word)
+    if match is None or (match.group("short") and not short):
+        return None
+    name, _, value = word[match.end() :].partition("=")
+    return name if value else None
 
 
 def secret_assignment(segment: list[str]) -> bool:
@@ -7113,7 +7344,9 @@ def judge_bash(
     homed = {Path(folder) for reach in home_cd_reach([segment for segment, _ in placed]) for folder in reach}
     directories = sorted({d for _, dirs in placed for d in (dirs or ())} | set(start or ()) | homed)
     reached.paths.extend(program_writes([segment for segment, _ in placed], holes))
-    touched = protected_file_touched(placed, cwd, rules, reached.paths, reached.visited)
+    as_written = not any(origin for _, origin, _, _ in entries)
+    spared = spare_installed_reads(placed, command, rules, cwd, as_written)
+    touched = protected_file_touched(spared, cwd, rules, reached.paths, reached.visited)
     in_protected = protected_cwd(directories, rules)
     if touched:
         best = protected_verdict(touched, holes, placed, cwd, rules, reached)
@@ -7140,6 +7373,9 @@ def judge_bash(
             verdict = hass
         if config_reader(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "a downloader reads options the gate does not see (a config file)")
+        cloned = clone_config_reason(segment)
+        if cloned and outranks(Verdict(ASK, None, ""), verdict) and not lifts(matched):
+            verdict = Verdict(ASK, None, cloned)
         if extraction_unplaced(program_of(segment)) and outranks(Verdict(ASK, None, ""), verdict):
             verdict = Verdict(ASK, None, "absolute or rewritten member names: it may land anywhere")
         outside = outside_script(program_of(segment), dirs, cwd, holes) or editor_variable_reason(

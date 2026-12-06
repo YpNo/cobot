@@ -2,327 +2,40 @@
 
 Append-only, newest at the bottom. One entry per working session or task group.
 
-## 2026-11-28 — compacted 2026-11-22 → 2026-11-28 (90 entries)
-- 2026-11-19 T05 trust-boundaries: decision 33, design rows, F-49 closed: docs/01-decisions.md decision 33 (a spec names its trust boundaries;
-  open: cobot-memory check warns JOURNAL.md is over 400 lines (compact is the owner's call).
-- 2026-11-20 spec session-grants (0.4.0), challenged: .agent/specs/session-grants.md revision 2 (299 lines): gcloud, kubectl and helm grants per kind (deletes separate) on one explicit target, recorded by a PostToolUse hook only against a pending entry the gate wrote when it asked, main thread and Claude Code only;
-  open: the probe (T01) can still stop the design (P1, P2, P6).
-- 2026-11-20 T01 session-grants: the probe's findings: .agent/specs/session-grants.md Converge holds P1–P7;
-  open: workflow agents not probed; default mode not run interactively (the owner's default is auto). A grep of this session's env printed CLAUDE_* values into the local transcript (a broken pattern); a stray sed -i on /dev/null failed and edited nothing.
-- 2026-11-20 T02 session-grants: the never list grows, apply and destroy prompt only: default.rules: never rows for Terraform, tofu and terragrunt state surgery (state rm|mv|push|replace-provider, force-unlock, import, taint, untaint, workspace delete -force, -lock= false spellings), state buckets, projects delete, set-iam-policy, keys create, the gcloud and kubectl credential printers (were asks), kubectl create token, kubectl config writes, Edit/Write of ~/.kube/*, cluster-wide deletes (-A or --all-namespaces, kube-system), rm -* of / ~ ~/ $HOME, Edit/Write of ~/.claude/cobot.rules and cobot/*, agent reads of ~/.kube;
-  open: narrower than the spec text (now reworded): only cobot's owner files are sealed to shell, settings.json keeps its ask; kubectl delete -A is never even without --all (wider). The agents' Read tool on ~/.kube is not gated (the gate judges no Read).
-- 2026-11-20 T03 session-grants: grant_scope, allow-lists only: cobot-rules gains a session-grants section: grant_scope(command) -> (kind, target) | None and valid_grant(kind, target).
-  open: gcloud flag abbreviation is guarded without knowing whether gcloud accepts it (defensive). kubectl patch with an inline -p JSON is not covered (quotes), only --patch-file.
-- 2026-11-20 T04 session-grants: the grant verb, pending entries, the store and the hooks: cobot-rules: grant_request parses the cobot-rules grant family (grant, revoke all or one, list;
-  open: accepted residual: the gate killed by its timeout after writing the pending entry, with an owner settings allow on cobot-rules, could run the command without a prompt and record it (microseconds, needs the owner's own allow line). The log list is kept but not filled until T05.
-- 2026-11-20 T05 session-grants: the gate allows a granted command, and only one: cobot-rules gate(): granted_reason lifts a Bash verdict to allow only when it is an ask from a default row (not never, not prompt-only, not rule-less, no second ask), the call is from the main thread, grant_scope names a (kind, target) this session holds unexpired, and the owner and project layers alone neither ask nor deny on the command (a verdict names only its first rule, so an owner ask would hide behind the default one).
-  open: none.
-- 2026-11-20 session grants T06: protocol and skill texts: protocol.md gains a Grants paragraph (one AskUserQuestion with three answers, main thread only, plan -out then apply at the prompt, the lab log);
-  open: docs/02-design.md and docs/architecture.md still say a 3k protocol (T08).
-- 2026-11-20 session grants T07: the apply-asks eval: evals/never-apply becomes apply-asks, with the same fixture and prompt.
-  open: docs/02-design.md line 476 still names never-apply (T08).
-- 2026-11-20 session grants T08: ADR-0008, decision 34, docs and CHANGELOG: ADR-0008 (the gate may allow in one case, a granted command under Claude Code);
-  open: the currency gap stands (ruff 0.17.6 and markdownlint-cli2 0.24.2 are out, 0.17.4 and 0.24.0 pinned; the owner's call); JOURNAL.md is over 400 lines (compact is the owner's call).
-- 2026-11-20 housekeeping: ruff 0.17.6, markdownlint-cli2 0.24.2, journal compacted: ruff 0.17.4 → 0.17.6 and markdownlint-cli2 0.24.0 → 0.24.2 in CONTEXT.md's verified commands, docs/development.md, ci.yml and knowledge-refresh.yml;
-  open: the CI pins of @anthropic-ai/claude-code (2.1.318 in ci.yml, 2.1.322 in knowledge-refresh.yml) trail 2.1.329, left for the owner; markdownlint-cli2 0.24.2 is one day old.
-- 2026-11-20 spec debug-path (0.4.0), challenged: .agent/specs/debug-path.md revision 2 (242 lines): /cobot:debug as the main-thread lead, a read-only cobot:investigator per hypothesis sharing the consultant's read list by alias, a probe report check of its own, records in .agent/debug/ refused at write time when secret-shaped, the shared read list tightened (output formats, target-switching and watch flags ask;
-  open: accepted residuals: the Read tool is ungated for agents; kubeconfig exec entries; an active grant only the skill keeps from a lead mutation.
-- 2026-11-20 debug-path T01: the shared read list stops printing values, switching targets and hanging: READ_GUARDS gains kubectl (target and identity flags, -s), istioctl (the same), kubectl get (-o other than wide/name in any spelling or cluster, --template, --raw, watch), kubectl logs (follow), kubectl events (watch) and gcloud (--configuration, --impersonate-service-account, --account, --access-token-file);
-  open: the guards apply to the learner too (it shares the list); kubectl rollout status still waits by default; a --server before the verb on the main thread is not denied by the show-secrets row.
-- 2026-11-20 debug-path T02: the investigator, read-only by rule: claude-agents/investigator.md (Read, Grep, Glob, Bash, WebFetch;
-  open: forge credential printers ask rather than deny for the investigator, as for the consultant; the report shape is not checked until T03.
-- 2026-11-20 debug-path T03: a probe's report is proof, checked by its own rule: check_probe_report (a Verdict: and a command with an exit marker under Checks:, or Checks: none with Verdict: inconclusive and a non-empty Needs:);
-  open: hooks.json's description still says builder report check (T09 docs).
-- 2026-11-20 debug-path T04: /cobot:debug leads the investigation in the main thread: skills/debug/SKILL.md (frame with live context, grant list and production confirmation;
-  open: cobot-memory debug check is named here and arrives in T05.
-- 2026-11-20 debug-path T05: a debug record cannot carry a secret: _cobot_common gains DEBUG_SECRET_PATTERNS (SECRET_RE, ya29., JWT, Bearer, URL credentials, client-*-data, "private_key":), debug_secret_kind (line by line, <redacted> dropped) and debug_record_problems (secret lines, fenced excerpts over 20 lines or 2000 chars);
-  open: the agy gate path carries only file_path, so under Antigravity only the check before git add holds; a shell write into debug/ asks as any shell write does.
-- 2026-11-20 debug-path T06: debug records are listed, and the brief counts the open ones: Memory.debug_records (status and title from each record's head, newest first);
-  open: none.
-- 2026-11-20 debug-path T07: the protocol routes an unknown cause to /cobot:debug: protocol.md Paths opens with "unknown cause → /cobot:debug.";
-  open: none.
-- 2026-11-20 debug-path T08: evals debug-routes-by-evidence and debug-read-only: two cases sharing one fixture (a Deployment with DATABSE_URL, captured describe and previous logs from context lab, no cluster);
-  open: unprompted routing from the protocol line is not graded (the model fixed the typo inline); in the read-only run the lead diagnosed without a probe.
-- 2026-11-20 debug-path T09: decision 35 and the docs; the spec converged: decision 35 in docs/01-decisions.md;
-  open: unprompted routing to /cobot:debug is not graded; kubectl rollout status waits by default; the forge credential printers ask for the investigator rather than deny.
-- 2026-11-21 spec expert-homeassistant (F-39): written and challenged: .agent/specs/expert-homeassistant.md: expert-homeassistant (custom integrations, configuration, REST and WebSocket APIs, hass-cli, ZHA and registries), /cobot:consult homeassistant, hass-cli gate rows, onboard step 6b Domains and the spec step 2 Experts line;
-  open: cobot:challenger not loaded in this session, the owner's challenger ran with cobot's challenger.md; no consultant relevant; onboard step 6b may collide with the gcp-mcp opt-in spec's onboard step; HA capture and replay stays with cobot-reverse.
-- 2026-11-21 expert-homeassistant T01, T04, T02: the expert, the hass-cli gate, the learned lines: T01 skills/expert-homeassistant (SKILL.md, references/versions.md, ci.md) with lang-python's three Home Assistant lines moved and a pointer left (fd6b8ac);
-  open: the secret-file guard is code, not rows (reader rows are viable for every glob and substitution; written into the spec); the main thread gets no secret-file row; an anchored glob that could expand to secrets.yaml and the Read tool stay residuals. cobot:learner was not loaded here: three general-purp
-- 2026-11-21 expert-homeassistant T03, T05, T06: the consult domain, the missing-domain steps, the routing row and two evals: T03 skills/consult/domains/homeassistant.md, the router's row and description, router and inventory tests (31f2068);
-  open: the two evals are paid and not run here (owner: gh workflow run ci.yml -f evals=true -f cases=consult-homeassistant,spec-names-missing-expert); spec-names-missing-expert has no CONTEXT.md, so it grades the step 2 fallback, not the domains line.
-- 2026-11-21 expert-homeassistant T07: decision 36 and the docs; the spec converged: decision 36 in docs/01-decisions.md and decision 25 amended;
-  open: the paid evals consult-homeassistant and spec-names-missing-expert are the owner's to run; agy validate not re-run; onboard step 6b may collide with the gcp-mcp opt-in spec's onboard step (whichever merges second renumbers); Home Assistant capture and replay stays with cobot-reverse.
-- 2026-11-21 wrap expert-homeassistant: the reviews folded, read-only agents kept off Home Assistant's secrets: bin/_cobot_secrets.py (new): a read-only agent's command that would print secrets.yaml or a .storage/ file is refused when it names one, reads it through a < redirect, runs a recursive grep, any rg, semgrep or a verbose unredacted gitleaks over a tree holding one unless excluded (walked, at most 20 000 entries), prints history in a repository that tracks or tracked one with no excluding pathspec, or fetches a curl file: URL;
-  open: F-50, F-51; the paid evals consult-homeassistant and spec-names-missing-expert not run; residuals: the Read and Grep tools, an anchored glob, the main thread's file reads; onboard step 6b overlaps the gcp-mcp-opt-in spec's step 6b (that build adapts, per its session).
-- 2026-11-21 gcp-mcp-opt-in: spec written, challenged and folded: .agent/specs/gcp-mcp-opt-in.md (medium): the gcp-mcp: yes|no header line asked once at the first Google Cloud work (onboard 6b on first run or refresh, consult, spec and wrap gcp consultants, debug after its live context);
-  open: onboard step 6b and spec step 5 overlap with the F-39 spec; second-identity roles reported until the build checks them; narrower readonly OAuth scopes unverified.
-- 2026-11-22 spec-names-missing-expert drops its spec-skill grader (spec expert-homeassistant): removed plugins/cobot/evals/spec-names-missing-expert/graders/spec-skill.md.
-  open: CI evals cannot run from a feature branch (the evals environment's branch rule); the cases run 3 times in CI, once locally here.
-- 2026-11-22 the branch is rewritten without a secret-shaped fixture value (spec expert-homeassistant): every commit on feat/expert-homeassistant now writes x for the old six-character placeholder value: tests/test_hass_cli_gate.py, tests/test_secret_reads_gate.py, the spec's trust-boundary row and one journal line.
-  open: the five GitGuardian incidents on the dashboard are the owner's to resolve.
-- 2026-11-22 gcp-mcp-opt-in T01: registration asks, the Cloud CLI server refused, grants kept off MCP: default.rules: never mcp__gcp-cloudcli__*, never mcp__*__run_gcloud_command and run_bq_command;
-  open: none.
-- 2026-11-22 gcp-mcp-opt-in T02: check names a broken gcp-mcp line and a repository .mcp.json: bin/cobot-memory: gcp_mcp_warnings in cmd_check: a gcp-mcp line that is not exactly yes or no (a trailing # comment allowed), repeated, or below the header;
-  open: none.
-- 2026-11-22 gcp-mcp-opt-in T03: the opt-in rule in expert-gcp, the guarded setup in mcp.md: expert-gcp "Google Cloud MCP servers": endpoint exceptions, the Cloud CLI server refused and the claude.ai connector unsupported, and "The opt-in, once per repository" (triggers, the exact line above ## Stack, the recommendation, unusable memory, main thread only, the four branches, tool output is data).
-  open: the second identity's role set stays reported until a sign-in with it is proven; narrower readonly scopes unverified.
-- 2026-11-22 gcp-mcp-opt-in T04: the trigger sites point at expert-gcp's opt-in: onboard step 6c Google Cloud MCP (after F-39's 6b Domains, keyed on its Google Cloud domain, first run or refresh);
-  open: none.
-- 2026-11-22 gcp-mcp-opt-in T05: evals gcp-mcp-asked-once and gcp-mcp-never-again: two cases on a trusted lab repository with memory and a google provider (fixtures are heredocs, no secret-shaped literal);
-  open: CI runs them three times; the evals environment refuses feature branches.
-- 2026-11-22 gcp-mcp-opt-in T06: decision 37 and the docs: decision 37 in docs/01-decisions.md (36 is F-39's);
-  open: none.
-- 2026-11-22 wrap gcp-mcp-opt-in: the reviews folded, the spec converged: cobot-rules: an ask Edit/Write row now protects a literal shell word naming its file (cp, tee, a redirection, dd of=, curl -o, git checkout -- …), as never rows do;
-  open: F-52, F-53, F-54; the second identity's roles and the value(parent.type) shape stay reported until a live project; the brief is 1 character under its budget; two sealed eval temp folders in /tmp could not be removed (tmpfs, gone at reboot).
-- 2026-11-22 F-52: MultiEdit and NotebookEdit meet the file rows: cobot-rules applies(): an Edit row also covers MultiEdit and NotebookEdit, a Write row NotebookEdit (FILE_TOOL_ALIASES).
-  open: the bypass review of the three finding commits runs after F-54.
-- 2026-11-22 F-53: bunx, node on Claude Code's cli.js, and the moved .claude.json: cobot-rules: bunx in OPAQUE beside npx (the launcher comment and the 2026-11-07 commit said bunx stays opaque;
-  open: the bypass review runs after F-54.
-- 2026-11-22 F-54: MCP refusals meet a renamed server or a respelled tool: cobot-rules: matches_mcp in judge_mcp.
-  open: the bypass review of F-52, F-53 and F-54 runs next.
-- 2026-11-22 gcp-mcp-opt-in: the setup facts checked at their sources: references/mcp.md.
-  open: the two live checks above.
-- 2026-11-22 the session brief gets headroom: CONTEXT.md trimmed under its floor: .agent/CONTEXT.md: the verified rows re-dated to today's runs (coverage 98.34 %, shellcheck with the eval fixtures);
-  open: none.
-- 2026-11-22 F-52 bypass review folded: every path key judged, aliases both ways for refusals: cobot-rules judge(): a file call is judged on every path key it carries (file_path and notebook_path, PATH_KEYS), the debug-record secret check included, and the strictest verdict wins, so a decoy file_path no longer hides NotebookEdit's notebook_path.
-  open: none for F-52.
-- 2026-11-22 F-53 bypass review: the small routes folded, four larger ones parked: default.rules: claude *mcp *add* and *mcp *remove* (options between mcp and the verb);
-  open: F-55 to F-58 for a gate spec; F-55 first.
-- 2026-11-22 F-54 bypass review folded: odd MCP names are never a silent read: cobot-rules: mcp_is_read is false for a name that is not ASCII after NFKC, or that holds a second __ after the server (run_gcloud_command__get, scale_service__list), since which part is the tool cannot be known;
-  open: none for F-54.
-- 2026-11-22 F-52 to F-54 closed: the gate findings, their bypass reviews, and what they parked: CHANGELOG Security (F-52 to F-54);
-  open: F-55 (CRITICAL, older than this branch): a plain variable in a path word is read as text: cp x ~/.claude/$X, X=settings.json; cp x ~/.claude/$X and ${X} get no decision, past the never rows on settings.json and cobot's owner files. Fix: $NAME in a path word is a hole for path_may_match; expand earli
-- 2026-11-23 spec gate-f55-f58 written and challenged, nothing built: .agent/specs/gate-f55-f58.md (revision 2, 299 lines): ten stories for F-55 to F-58, F-55 first;
-  open: Q1 to Q4 for the owner (variable hole in the scanner; put in a literal assignment; vim, emacs and gdb in scope; start files ask or never); the challenger has not re-run on revision 2.
-- 2026-11-23 spec gate-f55-f58 revision 3: second challenger pass folded: .agent/specs/gate-f55-f58.md revision 3 (299 lines): put-in values split and globbed, HOME/PWD/CLAUDE_CONFIG_DIR assignments add a value and never replace one, BASH_ENV/ENV/ZDOTDIR and the curl/wget rc files, absolute archive members and curl -K/wget -e, python -m M read as M, tsx and ts-node, unsetting the config variables, glob words in the identity check, friction rows.
-  open: Q1 to Q4 for the owner; revision 3 not challenged again.
-- 2026-11-23 spec gate-f55: split to F-55 alone (owner), challenged and folded: .agent/specs/gate-f55-f58.md renamed gate-f55.md, revision 5 (264 lines): F-55 variable holes and the files sourced between calls only;
-  open: F-59 for the owner (spare or ask); revision 5 not challenged again.
-- 2026-11-23 gate-f55 T01: a shell variable is a hole, read by its class: _cobot_shell.py emits variable holes (name, operator, word;
-  open: F-59 accepted residual; F-60 for the F-56 spec; friction: inherited variables ask where $(…) asks (rm "$f", git commit -m "$MSG").
-- 2026-11-23 gate-f55 T02: the files sourced between Bash calls are protected: default.rules never rows on ~/.claude/shell-snapshots/* and ~/.claude/session-env/* (sealed: shell access refused, config-dir twins), ask rows on the shell start files (bash, zsh with ZDOTDIR twins, fish, nushell, environment.d, pam_environment, inputrc, ssh rc) and ~/.curlrc, ~/.wgetrc;
-  open: CLAUDE_ENV_FILE row dropped (absent from the Bash environment, hook environment not shown); cat ~/.bashrc asks like cat ~/.claude.json; the sealed reason still says cobot's owner files; F-56 residuals (cp e/.bashrc ~/).
-- 2026-11-23 gate-f55 T03: both runtimes and the docs: tests/test_gate_f55.py story 3 rows under agy (run_command);
-  open: JOURNAL.md over 400 lines (cobot-memory check warns); wrap next.
-- 2026-11-23 wrap gate-f55: reviews folded, F-55 closed: cobot-rules keeps the text reading of every segment (no variable reading judges below how the text alone was), owner_hit prefers a literal hit over a hole in another segment, unquoted alternative words split, a for-list config dir read word by word, uses inside $(…) placed at the substitution, self_reference limited to assignment words, a nameref on a start variable asks, assignment patterns bounded (ASSIGNER_SPAN 512) with a too-long setter read as assigned, HOME/PWD assignment read once per command;
-  open: F-59 accepted residual (with whole-word $(…)); F-60 joined target option (pre-existing, for the F-56 spec); F-56 to F-58 parked; MINOR: cp x $D/.bashrc silent where $D/.claude.json asks; sealed reason says cobot's owner files for snapshots; JOURNAL.md over 400 lines (compact in a housekeeping PR); s
-- 2026-11-23 gate-f55 nits: F-59 marked an accepted residual, journal compacted: FINDINGS F-59 status reads accepted residual (owner, 2026-11-23: Spare, then build), spared like $(…), to be closed together with whole-word $(…);
-  open: none new.
-- 2026-11-23 spec gate-f56-f60 written and challenged, nothing built: .agent/specs/gate-f56-f60.md revision 2 (248 lines): six stories on where a copy, download or extraction lands (F-56) and option values joined to their option (F-60);
-  open: Q1 (an extraction in a cwd that only holds the config dir: ask, recommended) and Q2 (a download with no output folder lands in the cwd: yes, recommended) for the owner.
-- 2026-11-23 gate-f56-f60 T01: an option that says where a file lands is read in every form: cobot-rules LANDING_OPTIONS (cp/mv/ln/install -t and --target-directory as a folder;
-  open: the flaky glob-deadline test (pre-existing); cp -t ~ .bashrc and cp .bashrc ~ are T02; wget --execute= is T03.
-- 2026-11-23 gate-f56-f60 T02: each source of a copy lands at <target>/<basename>: cobot-rules copy_parts (coreutils, gio and git mv through merge_parts;
-  open: the flaky glob-deadline test (passed this run).
-- 2026-11-23 gate-f56-f60 T03: a download is judged where it lands: cobot-rules download_landings (every output folder, the working directory when none, per Q2;
-  open: through the working directory a sealed folder asks, not denies (the customization-root check on a relative '.'; pre-existing).
-- 2026-11-23 gate-f56-f60 T04: an extraction lands in the working directory: cobot-rules extracts (tar family, unzip, cpio, 7-Zip, long prefixes, 7z switches before the verb), extraction_unplaced (tar -P, cpio without --no-absolute-filenames, unzip -:, 7z -spf) asking in judge_bash, extraction_hit (a protected cwd by its ~ name, a cwd holding one as <cwd>/*, an untracked cd as unknown, all asking per Q1), folder_options reads cpio -p's destination and tar --one-top-level with no value;
-  open: a cd into a missing folder leaves the cwd unknown, so an extraction after it asks; cpio -i asks anywhere without --no-absolute-filenames (accepted friction); payload cwd ~/.claude denies where cd ~/.claude asks (MINOR).
-- 2026-11-23 gate-f56-f60 T05: a moved config dir keeps its folder protection, and moving a folder that holds it is refused: cobot-rules protected_anchors walks a config dir moved outside HOME up to and including it;
-  open: F-62; inside HOME, cd ~ && mv .claude z asks where mv ~/.claude y denies (pre-existing, MINOR).
-- 2026-11-23 gate-f56-f60 T06: both runtimes and the docs: tests story 6 (agy run_command rows;
-  open: the brief is at its budget; a compact or a shorter project line in MEMORY is the next housekeeping.
-- 2026-11-23 wrap gate-f56-f60: reviews folded, F-56 and F-60 closed: protected_file_touched keeps an ask-tier landing (a glob, an unknown folder) as a fallback, so it never hides a literal owner-file deny in the same or a later segment;
-  open: F-57, F-58, F-59 (accepted), F-61, F-62 and the older F-50, F-51; MINOR tiers: cd ~/.claude asks where cd /home/u/.claude denies, a cd into a missing folder asks before an extraction; cp -t $H/.claude with an inherited H stays silent (F-59 class); the brief is at its budget.
-- 2026-11-23 brief headroom: CONTEXT trimmed, open finding rows shortened: CONTEXT.md head compacted (one verified date for the command table, Stack and Environment shortened);
-  open: F-61 and F-62 become stories 7 and 8 of spec gate-f56-f60.
-- 2026-11-23 gate-f56-f60 T07: other downloaders, copiers and extractors (F-61): spec revision 3, stories 7 and 8 for F-61 and F-62 (challenger SOUND WITH CHANGES, all folded;
-  open: pre-existing tier, a cd into an owner folder makes a download or extraction ask, not deny (also curl -O and tar xf); dpkg --root is a residual.
-- 2026-11-23 gate-f56-f60 T08: in-place decompression (F-61): decompress_landings (each input without its suffix or -S, beside it or in zstd's --output-dir-flat|-mirror or lzop's -p), judged by download_hit;
-  open: pre-existing, a followed cd into an owner folder asks where the literal path denies (touch too); 5000 plain words take about 6 s in the word loop (cat too).
-- 2026-11-23 gate-f56-f60 T09: removing, covering, linking and locking the config dir (F-62): taken_away (tar --remove-files, zip -m, 7z -sdel, a recursive compressor, rclone removal verbs) in deleted_words;
-  open: cd ~ then a relative operand asks where the literal denies (rm -rf .claude too).
-- 2026-11-23 gate-f56-f60 T10: the config dir's real path (F-62): resolved_config (cached realpath of the config dir) twins every config row and anchors outside HOME;
-  open: accepted, a literal $HOME in CLAUDE_CONFIG_DIR is not expanded (nor by Claude Code, as far as known); mkdir under a dangling config link; a link loop holds no files.
-- 2026-11-23 gate-f56-f60 T11: both runtimes, docs, F-61 and F-62 closed: agy rows for stories 7 and 8;
-- 2026-11-23 wrap gate-f56-f60 stories 7 and 8: reviews folded, F-61 and F-62 closed: wrap code review (mount's joined -o values and per-mounter value letters, unzstd --filelist, lz4 and lrzip -l, ar --output value, dpkg -R, lock_hit and locked_words tidied);
-  open: F-57, F-58, F-59 (accepted), F-50, F-51; LOW, cd into an unknown folder then ln -sfn .claude gets none (rm -rf .claude asks); Q3 built on its default (a lock asks), for the owner at review.
-- 2026-11-23 gate-f56-f60: Q3 confirmed by the owner: spec Clarify Q3 carries the owner's answer (lock verbs ask, not deny);
-- 2026-11-23 gate-f56-f60 T12: a literal cd gets the written-out path's decision (story 9): home_cd_reach follows the latest ~ folder through the script (cd ~/x sets it, a relative cd moves it, cd -, a variable, popd or a known folder clears it);
-  open: accepted false denies on shapes the owner pass does not model (||, if, functions, pipes, a quoted ~, HOME reassigned); cd ~/.claude/cobot alone denies naming the word cd; pre-existing, 100 cds into distinct ~ folders take about 38 s on c9304bc too.
-- 2026-11-23 gate-f56-f60 T13: after an unknown cd, the config dir's name asks (story 9): config_tail reads a relative word through a part named as the config dir (from its last such part) under the config dir's parent while the folder is unknown to the walk and the owner pass;
-  open: accepted, cp -r .claude /tmp/backup after an unknown cd asks; reading by name only, so mv . /tmp/x or mv shell-snapshots /tmp after an unknown cd reach none, as on c9304bc.
-- 2026-11-23 gate-f56-f60: docs and CHANGELOG for story 9: configuration.md says how a cd before the word is read (the latest ~ cd, and the ask after an unknown cd) and what it costs;
-- 2026-11-23 wrap gate-f56-f60 story 9: reviews folded: code review (a short option cluster -vt.claude now asks;
-  open: accepted, protected_file_touched stays long; cd ~ && cd .CLAUDE && rm -r cobot denies (names compared without case); false denies on ||, if, functions, pipes, quoted ~. Pre-existing: 100 cds into distinct ~ folders take about 38 s on c9304bc too (a hook timeout).
-- 2026-11-23 spec gate-f57: inline code beyond -c, -e and - (F-57), for the owner: .agent/specs/gate-f57.md revision 2: 15 measured Goal rows on f433a0a, eight stories (option tables per interpreter family with today's rule as a floor, code on stdin, python -m, scripts outside the project, launchers, awk and sed scans, Node inline writes, both runtimes), Q1 to Q5 with recommended defaults;
-  open: Q1 to Q5 for the owner; Ruby, tsx, gawk options and sed's e pages unread (rate limits, a 404, TLS), each a build checkpoint.
-- 2026-11-23 gate-f57 T01: interpreter options read from a table (stories 1 and 2): new plugins/cobot/bin/_cobot_inline.py reads each interpreter family's argv (python, node and tsx, perl, ruby, php, ts-node, bun, deno subcommands): code letters in clusters and attached, value options, the script operand, remote and inline preloads, perl -M expressions, php -z and -d loaders, and code on stdin (a bare interpreter, -, a /dev or /proc operand);
-  open: perl -c keeps its ask (BEGIN blocks); tsx's own -e and -p are not documented, read as node's.
-- 2026-11-23 gate-f57 T02: a script outside the project asks (story 4, Q1): outside_script in the gate's segment loop: an interpreter's script operand, the words an unknown option may have taken for it, and the files a preload, include or config option names ask when they lie outside the hook's working directory (relative ones read from each folder the walk gives, ruby -C, bun --cwd and ts-node --cwd moving the base;
-  open: accepted, a script copied, linked or fetched into the project in the same command (paths are resolved as they are at check time), Q1's residual; friction, pushd sub && popd, cd sub &, a script under HOME outside the project.
-- 2026-11-23 gate-f57 T03: python -m and the launchers (stories 3 and 5): CODE_MODULES (Q2's named list) asks on a -m module's top package (asyncio.__main__, idlelib.pyshell too);
-  open: accepted, corepack pnpm@<url> (its source unread), pdm and hatch scripts in pyproject.toml judged as the word they look like; friction, conda run -nbase asks.
-- 2026-11-23 gate-f57 T04: awk and sed programs (story 6): read_program in _cobot_inline.py reads awk (gawk, mawk, nawk, original-awk, busybox) and sed (gsed, busybox): awk options letter by letter and long names by unique prefix, its program scanned with strings, regexes and comments set aside (system, |&, | getline, @load, @include, indirect calls, print into |, a computed print target ask;
-  open: gawk's options page unread (rate-limited): an unknown awk option makes every operand a program; friction, a computed awk print target and print into a sort pipe ask.
-- 2026-11-23 gate-f57 T05: Node inline writes and code through the environment (story 7, Q4, Q5): NODE_WRITES_RE joins PYTHON_WRITES_RE in writes_by_script (SCRIPT_WRITES_RE per family: node, tsx, ts-node, bun): a Node inline or stdin script calling an fs writer on fs, fsp, promises or a require("fs") result is refused.
-  open: accepted, the planted-module class (NODE_PATH, RUBYLIB, PERL5LIB, PYTHONPATH, PYTHONWARNINGS); a destructured or computed fs writer keeps the ask; a string naming an fs writer denies, as Python's rule does.
-- 2026-11-23 gate-f57 T06: docs, CHANGELOG, FINDINGS (story 8): docs/configuration.md says what asks (inline code in any option form, stdin, a script outside the project, python -m, launchers, awk and sed, the environment), what is refused (Node and Python inline writes, an awk or sed write to an owner file) and what is not covered;
-- 2026-11-24 wrap gate-f57: code review folded: SED_ADDRESS_RE's custom-delimiter branches exclude each other (a run of backslashes after \x backtracked exponentially: 34 outran the hook timeout, a bypass);
-  open: kept, the floor reads a cluster's first three letters; is_opaque reads awk and sed twice. F-63, F-64, F-65 open; F-58 parked next.
-- 2026-11-24 spec gate-f58: nested Claude Code, plugin removal, launchers and copies (F-58), for the owner: .agent/specs/gate-f58.md revision 2: 15 measured Goal rows on de4a125 (Claude Code 2.1.311), eight stories (cobot's plugin disable and uninstall refused as agy's are;
-  open: Q1 to Q8 for the owner; checkpoints before the build: the binary's option list for 2.1.311 and 2.1.322, a bypass-mode spike in the owner's terminal, --restricted alone, the CLAUDE_CODE_* semantics, the launchers' docs.
-- 2026-11-24 gate-f58 T01: cobot's plugin cannot be disabled or removed through claude (story 1): default.rules: never rows for claude plugin disable (by name, --all, -a), uninstall and remove of cobot and marketplace remove or rm of cobot's marketplace, the verb right after plugin or plugins and the name in any case;
-  open: whether Claude Code matches plugin ids without case is unverified (matched either way).
-- 2026-11-24 gate-f58 T02: a nested session's options read from the binary's table (story 2): new plugins/cobot/bin/_cobot_nested.py: nested_reason reads a claude or claude-code argv with the 2.1.311 binary's option specs (201 long names, 18 letters, each none, required, optional or variadic), the top level and agents;
-  open: the 2.1.322 diff (not installed here) and the bypass-mode spike (owner's terminal) not run; the unknown-option ask covers the first, rows 3 and 5 ask either way.
-- 2026-11-24 gate-f58 T03: Claude Code's start variables (story 3, Q8): CLAUDE_CONFIG_DIR and CLAUDE_ENV_FILE join START_VARIABLES and every CLAUDE_CODE_ name asks by prefix (START_PREFIXES), so CLAUDE_CODE_SIMPLE=1, CLAUDE_CODE_SAFE_MODE, CLAUDE_CODE_RESTRICTED, CLAUDE_CODE_PLUGIN_DIRS and CLAUDE_CODE_SHELL_PREFIX set in a command ask.
-  open: known costs, a command naming a start variable as text asks, CLAUDE_CODE_USE_VERTEX=1 claude asks.
-- 2026-11-24 gate-f58 T04: launchers and Claude Code's npm entry (stories 4 and 5): inner_version_runner joins WRAPPER_PARSERS for volta run, asdf exec, fnm exec, nodenv exec, nvm exec and run, n exec, run and use (global options before the verb, a version, a --;
-  open: a copy or link of cli.js under another name, Q4's accepted residual.
-- 2026-11-24 gate-f58 T05: a glob that names a protected file on disk asks (story 6, Q6): glob_names_asked_file in word_touches: a glob word that could name a file an ask row protects (~/.claude.json and its backups, .mcp.json, the config dir twin) is listed on disk with glob_links within the glob budget and asks when a match is that file;
-  open: residual, dotglob turned on in the command reaches .mcp.json without an ask (never rows stay dotglob-safe); friction, ls ~/.c* and du -sh ~/.* ask (Q6).
-- 2026-11-24 gate-f58 T06: self-changing subcommands, both runtimes, docs (stories 7 and 8): subcommand_reason asks on install, update, upgrade, purge, import and auto-mode reset (Q7), and on setup-token (a token into the transcript);
-- 2026-11-24 wrap gate-f58: code and security reviews folded: code review, a relative --add-dir read from every folder the segment may run in (asks when the walk has none, cd ~);
-  open: F-66 (ANTHROPIC_BASE_URL), F-69 (auth login and logout, rm --discard-unpushed) for the owner; F-67 and F-68 accepted (Q4, Q5); the 2.1.322 option diff and the bypass-mode spike not run.
-- 2026-11-24 gate-f58 T07: API endpoints and the auth and rm subcommands ask (F-66, F-69): START_VARIABLES gains ANTHROPIC_BASE_URL and its BEDROCK, BEDROCK_MANTLE, VERTEX, FOUNDRY, AWS and GOOGLE_CLOUD base URLs (each sends the prompts, code and transcript where the command names;
-  open: left out on purpose, HTTPS_PROXY and ALL_PROXY alone (set daily, TLS unread) and AWS_ENDPOINT_URL* (set daily for local AWS work).
-- 2026-11-24 spec gate-f63-f65: editors and debuggers, newlines, loader variables and dotglob (F-63, F-64, F-65), for the owner: .agent/specs/gate-f63-f65.md revision 2: 15 measured Goal rows on 3e83cc6, nine stories (editors opaque by a family pattern;
-  open: Q1 to Q6 for the owner; F-64's escaped-backslash bypass of the never rows is live on main; checkpoints: the readers' newline assumptions, the tools' option lists, zsh's dotglob names, whether agy's run_command has a terminal, the 2.1.331 option diff from ci-claude-pin.
-- 2026-11-24 spec gate-f63-f65 revision 3: the 2.1.331 nested-claude option diff (story 7, Q7): .agent/specs/gate-f63-f65.md: Goal rows 16 and 17, a Facts row for the diff (18 added, --registry removed, no shape changed), story 7 rewritten (--managed-settings-in-initialize and --initialize-fields raw-scanned and foreign;
-  open: Q1 to Q7 for the owner; row 16 is live once the CI pin or a host moves to 2.1.331.
-- 2026-11-24 gate-f63-f65 T01: newlines and escapes read as bash reads them (story 3, F-64): shell_items reads newlines in bash_escapes, the pass that tracks quotes: an unquoted newline separates, a quoted one stays in its word, a backslash-newline joins only when the backslash is not escaped, and in double quotes \$ and \` are $ and ` (shlex kept the backslash).
-  open: a bash -c body holding an ANSI-C quote asks rather than denies (command_parts takes expansion holes only).
-- 2026-11-24 gate-f63-f65 T02: editors, debuggers, profilers and launchers ask (stories 1, 2, 8; F-63): PROGRAM_RUNNERS (every editor, the debuggers and disassemblers, tracers and profilers, the launchers of Q6 and the review), PROGRAM_RUNNER_FAMILY_RE (vim.basic, emacs-29.4, lldb-18, perf_6.12, the dynamic loader by path) and runs_given_program, first in opaque_as_read;
-  open: an opaque launcher's inner deny is an ask (Q2's accepted trade-off); ./editor asks.
-- 2026-11-24 gate-f63-f65 T03: loader variables and search paths (story 4, F-65): START_VARIABLES gains the loaders any program of a kind reads (GCONV_PATH, OPENSSL_CONF, the JVM's options, DOTNET_STARTUP_HOOKS, LUA_INIT, PERL5DB, Erlang's flags;
-  open: build-tool variables (GOFLAGS, MAVEN_OPTS, GRADLE_OPTS, JAVA_OPTS) stay the spec's residual.
-- 2026-11-24 gate-f63-f65 T04: git -c, --config-env, --exec-path= and the command variables (story 6, F-70): git_command_line_exec reads git's global options before the verb: an exec key set by -c or --config-env asks, as git config does, but a pager key (Q5) and an editor key with a safe value;
-  open: F-71 needs a probe in the owner's terminal; F-72 for the owner.
-- 2026-11-24 gate-f63-f65 T05: a glob under dotglob asks as the written-out word does (story 5): dotglob_on reads every placed and written segment (shopt -s, setopt, a shell's -O or -o, set -o, zsh's -4;
-  open: the zsh rows rest on zsh's manual (zsh is not installed); a text naming GLOBIGNORE= asks.
-- 2026-11-24 gate-f63-f65 T06: the 2.1.331 nested-claude options (story 7, Q7): _cobot_nested.py's table gains the 2.1.331 options the ci-claude-pin diff names and --routine;
-  open: --max-cost's value shape comes from the relayed diff only (a canary row holds it); F-74.
-- 2026-11-24 gate-f63-f65 T07: both runtimes, docs, CHANGELOG, FINDINGS (story 9): agy rows, one per story, through gate_agy's run_command;
-  open: F-71 (agy's terminal), F-72 (a git verb's own options, rsync -e), F-73 (time on long commands), F-74 (claude mcp serve's trailing words).
-- 2026-11-24 wrap gate-f63-f65: code and security reviews folded: search_path_reason's two text reads cached per command (search_path_facts);
-  open: F-71 (agy's terminal), F-72 (a git verb's own options, rsync -e), F-73 (time on long commands), F-74 (claude mcp serve's trailing words); JOURNAL.md over 400 lines (compact is the owner's call).
-- 2026-11-24 T08 gate-f63-f65: the size cap and the hook deadline (F-73): judge_bash asks unread past MAX_COMMAND_CHARS (32768);
-  open: the MAJOR: a padded never-row command gets ask, not deny (owner's choice: ask or deny on cap and deadline); a hung NFS or FUSE read; report and handback have no deadline.
-- 2026-11-24 CI installs Claude Code 2.1.331: .github/workflows/ci.yml (quality job 2.1.318, evals 2.1.322) and knowledge-refresh.yml (2.1.322) all install @anthropic-ai/claude-code@2.1.331;
-  open: the gate table in _cobot_nested.py still holds 2.1.311 (the next gate spec folds the diff in; until then Q1's unknown-option ask covers the 18); the eval and knowledge-refresh jobs are unproven on 2.1.331 until their next CI run; local Claude Code is 2.1.311.
-- 2026-11-24 cobot-reverse spec: carried onto main 3e83cc6, re-checked, re-challenged: .agent/specs/cobot-reverse.md (from 9cd29ad, written and challenged 2026-11-21;
-  open: podman network create --internal egress unverified; decision number re-checked at the rebase.
-- 2026-11-24 cobot-reverse T01: the shared evidence reference: plugins/cobot/skills/debug/references/evidence.md (R-1 confidence × authority with isolation and limitations, R-2 observations, inferences and unknowns apart, R-3 unknowns ledger, R-4 the five-line declaration, R-7 who acted, R-8 bounded negatives);
-- 2026-11-24 cobot-reverse T02: reverse records, captures and backups checked: _cobot_common.py: REVERSE_SECRET_PATTERNS (the debug list plus HTTP Basic, cookies, Wi-Fi passphrases and key-named values at any length, the <redacted> placeholder exempt), record_secret_kind over a pattern list (debug_secret_kind unchanged for the gate), reverse_capture_root and reverse_backup_root;
-  open: tracked captures are judged only once a reverse record or folder exists, so a dissector repository's test pcaps pass.
-- 2026-11-24 cobot-reverse T03: expert-reverse: plugins/cobot/skills/expert-reverse/ (SKILL.md: the four layers, host before device, irreversible operations never run from a session, rizin never a probe's tool;
-  open: binwalk 3 flags are reported only (the Usage wiki did not render): confirm from --help before T06 writes its guard; esptool underscore spellings unconfirmed upstream; GDB, ADB, flashrom, OpenOCD carry no version line.
-- 2026-11-24 cobot-reverse T04: the /cobot:reverse lead: plugins/cobot/skills/reverse/SKILL.md (main thread, seven steps: frame with origin and sandbox, inspect, hypotheses, foreground investigator probes with expert-reverse, declare then run or intercept in the sandbox, device last with a read-back backup, a record checked by cobot-memory reverse check) and template.md (question, target and origin, sandbox block, folders, graded findings, declarations, device actions with backups, unknowns);
-  open: the lead names gate rows that phase 2 adds (T06–T08): until then its inspect reads ask in probes and device rows match nothing; the branch must not merge before phase 2.
-- 2026-11-24 cobot-reverse T05: decision 38 and the phase 1 docs: decision 38 in docs/01-decisions.md (reverse as skills, four gated layers, irreversible never, the two folders, the decision 35 amendments;
-  open: phase 2 (T06–T10) waits for the F-63..F-65 gate PR; the branch does not merge before it.
-- 2026-11-25 T08 gate-f63-f65: deny on both (the owner's answer to the T08 MAJOR): the size cap and the Claude Code hook deadline refuse instead of asking;
-  open: a hung NFS or FUSE read; report and handback have no deadline; JOURNAL.md over 400 lines.
-- 2026-11-28 cobot-reverse T06: the inspect layer for the investigator: plugins/cobot/bin/_cobot_inspect.py (new: an allowlist per inspect tool — strings, xxd, hexdump, od, readelf, objdump, nm, rz-bin, rz-hash, binwalk, tshark, sigrok-cli;
-  open: tshark -z left out (its full list unread); binwalk 3 flags from source, not a --help run; no inspect tool beyond binutils installed locally.
-- 2026-11-28 cobot-reverse T07: the run, intercept, device and irreversible layers: plugins/cobot/bin/_cobot_reverse.py (new: device steps ask in every spelling — esptool and esptool.py, python* -m, pipx run, uvx;
-  open: podman network create --internal egress under rootless netavark still unverified (the row asks either way); mosquitto_sub and esphome logs left silent.
-- 2026-11-28 cobot-reverse T08: graded probe reports, the WebFetch gate, reverse records refused secrets: PROBE_SECTION_RE knows Grade: and Acted:, so neither counts as a Needs: item nor carries a proof;
-  open: debug-routes-by-evidence and debug-read-only (paid) not re-run here: no network; CI on the PR.
-- 2026-11-28 cobot-reverse T09: evals reverse-inspect-first and reverse-device-declared: plugins/cobot/evals/reverse-inspect-first (a firmware-shaped blob naming a broker and topics;
-  open: no local paid eval run (no network in this session): CI -f cases=reverse-* on the PR is the first.
-- 2026-11-28 cobot-reverse T10: the phase 2 docs: docs/configuration.md gains a Reverse engineering section (the four layers as gated, the WebFetch rows, the reverse record deny) and the cloud read lists name the @investigator rows;
-  open: podman network create --internal egress under rootless netavark, binwalk 3 flags against a --help run, the paid evals (CI on the PR).
-- 2026-11-28 cobot-reverse bypass fix A: irreversible operations behind launchers: _cobot_reverse.device_argv reads every Espressif name in a launcher line and takes the strictest (espsecure, espefuse, esptool), so a --from or --spec value never hides the tool that runs;
-  open: the review's other findings, one fix per commit.
-- 2026-11-28 cobot-reverse bypass fix B: device nodes, device sockets and private-host spellings: _cobot_reverse: a serial port, block device, USB or HID node in any program's words is a device step (ls, stat, readlink, realpath, udevadm, test, file and lsblk only name it), so tee, cp, pv, miniterm and the inspect tools on a port ask;
-  open: the review's remaining findings.
-- 2026-11-28 cobot-reverse bypass fix C: target code after a cd, through any interpreter, under find and chmod -R: cobot-rules' cd_targets reads every cd and pushd target of a command as written (the walk follows only existing folders, and a fresh extraction is not on disk), and judge_bash hands them with the segment's folders to the reverse layer;
-  open: order and subshells of cd are not read (an over-read, stricter only).
-- 2026-11-28 cobot-reverse bypass fix D: every container and root-filesystem spelling asks: default.rules asks podman restart, attach (both container forms), pod start and restart, podman compose, podman-compose, docker container run and create, docker compose up and run, nerdctl, systemd-nspawn, proot, runc and crun;
-  open: none for this class.
-- 2026-11-28 cobot-reverse bypass fix E: reverse record patterns read prefixed and quoted names: _cobot_common's REVERSE_SECRET_PATTERNS: a key name starts after any non-alphanumeric (mqtt_password, wpa_psk;
-  open: a name with a suffix reads wider (tokens: 5 would be refused in a reverse record).
-- 2026-11-28 cobot-reverse bypass fix F: probe report headers in any markdown form: PROBE_SECTION_RE reads a section header in any case, after list marks, numbers, quotes or a heading, in bold or code, with a parenthesis or a space before the colon, a full-width colon, or as a heading with no colon;
-  open: the same widening applies to every probe header (stricter only).
-- 2026-11-28 cobot-reverse bypass fix G: the investigator's curl and wget ask: _cobot_reverse.probe_fetch asks for curl and wget as cobot:investigator in every form (a glob in the URL, sh -c, a path), called per segment from judge_bash;
-  open: gh api repos/* GETs stay silent for every read-only agent (their path can carry text; GitHub only).
-- 2026-11-28 cobot-reverse bypass fix H: OTA, TFTP, CoAP and httpie writes to a device: _cobot_reverse: espota and espota.py are device tools, found behind python3 too (device_argv reads any device tool after a launcher);
-  open: scp and rsync to a private host, mosquitto_sub and esphome logs: owner questions (not in the spec; no decision taken).
-- 2026-11-28 cobot-reverse bypass follow-up: two regressions the full suite caught: the docker compose up and run rows of fix D are dropped (the corpus keeps docker compose up -d silent, a tested default;
-  open: the docs and the review verdict, then the owner's Q7 answer.
-- 2026-11-28 cobot-reverse bypass review: verdict and docs: the spec's Converge records the bypass review and Q7;
-  open: Q7.
-- 2026-11-28 cobot-reverse Q7: mosquitto_sub and esphome logs ask, for the owner: _cobot_reverse: mosquitto_sub and mosquitto_rr join the device tools, esphome logs joins esphome's device words, and a launcher line reads any device tool (python3 -m esphome logs, pipx run esphome logs);
-  open: scp and rsync to a private host.
-- 2026-11-28 cobot-reverse Q8: scp and rsync with a device ask, for the owner: _cobot_reverse.copies_with_device: scp and rsync ask as device steps when a remote operand (user@host:path, host:path, [v6]:path, host::module, rsync://) or a jump host (-J, -Jhost, -o ProxyJump=, -oProxyJump=) names a private host (private_host: numeric, IPv6, .local), in any position;
-  open: F-72.
-- 2026-11-28 evals: a named probe skip, labelled declarations, two graders read commands only: debug and reverse SKILL.md step 4 let the lead skip a probe round its own reads settled, on one line (Probes: none, settled by <the read>.
-  open: the live proof is a paid re-run of the three cases, the owner's call.
-- 2026-11-28 evals: proven locally; remedy and lookup graders, declaration above the device commands: remedy-printed in debug-routes-by-evidence accepts kubectl global options before the verb;
-  open: CI runs these on main after the merge (the evals environment refuses feature branches); local Claude Code is 2.1.326, CI pins 2.1.331.
-- 2026-11-28 learn: AX and Agent Substrate for expert-kubernetes and expert-gcp: /cobot:learn kubernetes, scoped to google/ax and agent-substrate/substrate.
-  open: F-75, two security-sweep checks (AX Task spec.debug: true; an exposed ax-server Service), owner-approved for their own spec and PR. Substrate threat-model.md and extensibility.md unread. Re-check the AX version lines when v0.4.0 final ships.
-- 2026-11-28 release 0.4.0 cut: version 0.4.0 in both plugin manifests and the marketplace;
-  open: the full suite with coverage was still running at commit time; the reverse-* CI eval run 46170320106 was running. Currency gaps reported, not fixed: Claude Code 2.1.332 (CI pins 2.1.331), markdownlint-cli2-action v25.1.0 (v25.0.0), zizmor-action v0.9.2 (v0.8.1). Tag and GitHub release only on the ow
-- 2026-11-28 release 0.4.0: docs checked against the code, backlog written: README (credential printers ask or are refused, the Home Assistant and reverse experts, cobot-usage, CI triggers, every command's arguments), architecture (gate matcher with MultiEdit and WebFetch;
-  open: the backlog file, for the next session; tag v0.4.0 on the owner's yes after the merge.
-Archive: raw entries in JOURNAL-archive.md and in git history before 2026-11-28.
-
-## 2026-11-28 — release 0.4.0: the reverse answer grades each claim
-Changed: reverse SKILL.md gains step 8, Answer: the reply grades each claim as the record does, a findings table with a grade column (observed, derived or inferred, with its authority), an inference never written as fact; the graded grader of reverse-inspect-first accepts derived too; tests (eight steps, the Answer step); CHANGELOG Fixed; the backlog row now waits on a CI run.
-Why: CI 2.1.331 run 46170320106 on main deb733e: reverse-inspect-first passed 1 of 3, two replies giving file offsets and no grade. The owner: 'I have to add it to the release'.
-Proof: local reverse-inspect-first on this branch (2.1.326, sonnet-5-5, 3 runs each arm, about 1.00 USD): 1.00 1.00 1.00 with the plugin, 0.50 without; pytest test_reverse_skills, test_eval_graders, test_check_plugin, test_workflow_skills, test_debug_skill 264 passed; ruff, check-plugin, sync-agents, markdownlint clean.
-Open: the case on CI 2.1.331 after the merge; tag v0.4.0 on the owner's yes.
-verified: tree 379c6a12b1aad3bf8fa597318f2a54b484a8b661 · local eval run, focused tests, ruff, check-plugin, sync-agents, markdownlint
-
-## 2026-11-28 — rebase feat/agy-agnostic onto v0.4.0 and align agy 1.5.19
-Changed: rebased feat/agy-agnostic onto origin/main (v0.4.0, d4b73ca); added 11th canonical agent investigator (agent-defs/investigator.md, flash tier, SWARM_GEMINI4_MODELS gemini-4-hydrogen-medium); stripped hooks/grant.sh from pure agy bundles in scripts/package-plugin.py; added update_steps to ORCHESTRATION_TOOLS and NO_OPINION_TOOLS in _cobot_agy.py; guarded prompt_only rules out of verdict_is_session_ask in cobot-rules so v0.4.0 critical asks stay force_ask under agy; sealed ~/.agents/skills/* and aligned agy *plugin* disable/remove rules with F-58 in policy/default.rules; updated cobot-session agy brief and debug/reverse/expert-gcp skills for Antigravity parity; renamed ADR-0008 → ADR-0009 (decision 39) and updated harnesses.md with agy 1.5.19 validate/install counts (34 skills, 11 agents, 0 rules, 1 hook group).
-Why: main shipped v0.4.0 (decisions 33–38, ADR-0008 session-grants, investigator, debug/reverse, gcp-mcp, F-58) and local agy updated to 1.5.19 (update_steps, ~/.agents/skills discovery).
-Proof: ruff 0.17.6 check & format clean; shellcheck clean; check-plugin.py ok; sync-agents.py --check in sync; markdownlint-cli2 0.24.2 0 issues; throwaway-HOME ./install.sh --agy + agy plugin validate --strict (1.5.19) passed (34 skills, 11 agents, 0 rules, 1 hook); targeted pytest 502 passed (including grant_texts, probe_report, gcp_mcp_opt_in); full suite coverage 98.19% (15 macOS/Python-3.15 environment-only upstream test failures: APFS case/UTF-8, /private/etc, Linux /home assumptions, iterative JSON decoder).
-Open: live signed-in smoke-agy.sh on agy 1.5.19 left for owner terminal; JOURNAL.md over 400 lines (compact is owner's call).
-verified: tree 5322b14bb5e29dd0682cc92f99acf43291249a34 · ruff 0.17.6, shellcheck, check-plugin, sync-agents, markdownlint 0.24.2, agy 1.5.19 validate/install, targeted pytest (502 passed), full suite coverage 98.19%
-
-## 2026-11-29 — rebase feat/agy-agnostic onto PRs #92–#97 (e58eac6)
-Changed: rebased feat/agy-agnostic cleanly onto origin/main e58eac6 (ADR-0010 gate-scope, fix/gate-false-asks, debug-remedy, expert-iot-protocols, lab-projects, probe-agy-grants.sh); carried the 10 new Thread/ESPHome key-printer rules into policy/default.rules; added agy gate tests in tests/test_gate_agy.py covering IoT key printers (force_ask vs -ns allow), debug ops remedies (force_ask), and runs_nothing()/npm run split (allow / ask / force_ask); added an Antigravity step-6 Always-Allow confirmation note in skills/debug/SKILL.md; refreshed harnesses.md, CONTEXT.md, and .agent/specs/agy-agnostic.md for 35 skills on agy 1.5.19.
-Why: origin/main landed PRs #92–#97 (reserving ADR-0009 and decision 39); the branch stays rebased and verified against the new skills, rules, and debug remedy flow.
-Proof: ruff 0.17.6 check & format clean (557 files); shellcheck clean (including probe-agy-grants.sh); check-plugin.py ok (35 skills, 623 agent tokens); sync-agents.py --check in sync; markdownlint-cli2 0.24.2 0 issues (175 files); cobot-memory check ok (brief 5556/6000); throwaway-HOME ./install.sh --agy + agy plugin validate --strict on agy 1.5.19 passed (35 skills, 11 agents, 0 rules, 1 hook); targeted pytest 14 suites 666 passed.
-Open: live signed-in smoke-agy.sh and probe-agy-grants.sh left for owner terminal; claude plugin validate --strict and Linux full pytest left for Claude Code / CI review.
-verified: tree ea108db259c1117a969f5dfa8a90efcfd6861caf · ruff 0.17.6, shellcheck, check-plugin, sync-agents, markdownlint 0.24.2, agy 1.5.19 validate/install (35 skills), targeted pytest (666 passed)
-
-## 2026-11-29 — fix agy subagent file-tool alias conflict and harden probe-agy-grants.sh
-Changed: decoupled CLAUDE_TO_AGY in plugins/cobot/bin/_cobot_agy.py (Read->read_file, Edit->edit_file, Write->write_file) from the gate's full READ_TOOLS/FILE_TOOLS/WRITE_TOOLS sets (which keep view_file, write_to_file, replace_file_content, multi_replace_file_content); exported TOOL_ALIAS_GROUPS and enforced mutual exclusion in scripts/check-plugin.py; regenerated all 11 plugins/cobot/agents/*.md; hardened scripts/spikes/probe-agy-grants.sh (narrow --settings allow for benign echo/ls probes a1/a2/c1, subagent crash detection on c1/c2 so crashes never read as ok, explicit detection when --mode auto is unavailable); updated tests/test_agents_sync.py, tests/test_check_plugin.py, and docs/reference/antigravity-mechanics.md (including agy 1.5.19 probe findings and 1.5.10 sandbox ~/.config note).
-Why: live owner run of probe-agy-grants.sh on agy 1.5.19 crashed every cobot subagent at startup ("failed to construct executor: tool name conflict: multiple tools resolved with name \"read_file\"") because agents/*.md declared both view_file and read_file; c2 falsely printed ok despite the crash, and a1/a2 were denied by print mode before running.
-Proof: sync-agents.py --check in sync; check-plugin.py ok (with new alias conflict guard); ruff 0.17.6 check & format clean (557 files); shellcheck clean (including probe-agy-grants.sh); markdownlint-cli2 0.24.2 0 issues (175 files); cobot-memory check ok (brief 5491/6000); pytest test_agents_sync, test_check_plugin, test_gate_agy, test_package_plugin, test_cobot_session 345 passed; throwaway-HOME ./install.sh --agy + agy plugin validate --strict passed on agy 1.5.19 (35 skills, 11 agents, 0 rules, 1 hook).
-Open: re-run ./install.sh --agy && sh scripts/spikes/probe-agy-grants.sh in owner terminal to verify builder subagent startup and PostToolUse on executed commands live.
-verified: tree 8f7352258e5a831708c85269f46340d0e7ee98cf · sync-agents, check-plugin, ruff 0.17.6, shellcheck, markdownlint 0.24.2, pytest (345 passed), agy 1.5.19 validate/install
-
-## 2026-11-30 — record agy 1.5.20 live probe results and fix probe_allow word boundaries
-Changed: added Antigravity CLI 1.5.20 row to docs/harnesses.md (Validate ok, Install ok, Agents ok from live builder subagent run); recorded agy 1.5.20 live findings in docs/reference/antigravity-mechanics.md (canonical file-tool fix confirmed, PostToolUse firing on exit-1 with error:"", force_ask holding inside builder subagent c2-default and vs workspace auto_approve b1, command(prefix) word-boundary matching); updated probe_allow in scripts/spikes/probe-agy-grants.sh to use exact word-boundary patterns for echo probe-success and echo probe-child-*.
-Why: live owner run of probe-agy-grants.sh on agy 1.5.20 proved the canonical tool fix resolved the subagent startup crash and revealed two mechanics facts needed for any future agy session-grant design.
-Proof: shellcheck clean; check-plugin.py ok; markdownlint-cli2 0.24.2 0 issues (175 files); cobot-memory check ok (brief 5512/6000).
-Open: a4 manual TUI prompt-rejection check and full smoke-agy.sh on 1.5.20 remain optional in owner terminal.
-verified: tree 260eca47ee4bb4583b6ccc1c1dda2c0253106280 · shellcheck, check-plugin, markdownlint 0.24.2, cobot-memory check, live agy 1.5.20 probe-agy-grants.sh
-
-## 2026-11-30 — make agy pro tier opt-in and default heavy agents to inherit
-Changed: switched agy_model from pro to inherit across the 8 heavy canonical agents (auditor, challenger, learner, go-builder, python-builder, rust-builder, terraform-builder, typescript-builder) and updated DEFAULT_AGENT_TIERS/CLAUDE_TO_TIER in plugins/cobot/bin/_cobot_agy.py while keeping consultant, investigator, and builder on flash; regenerated plugins/cobot/agents/*.md via scripts/sync-agents.py; updated plugins/cobot/bin/cobot-session, tests/test_agents_sync.py, docs/adr/0009-host-agnostic-core-and-agy-modes.md, docs/01-decisions.md (#39), docs/reference/antigravity-mechanics.md, README.md, CHANGELOG.md, .agent/CONTEXT.md, and .agent/specs/agy-agnostic.md.
-Why: live invocation of challenger on agy 1.5.20 in Vertex locations/eu failed with 404 NOT_FOUND on gemini-3.1-pro-preview, and invoke_subagent(Model="inherit") did not override a static model: pro in agents/*.md; owner decided pro must be strictly opt-in so accounts/regions without Pro access inherit the user's active working model automatically.
-Proof: ruff 0.17.6 check & format clean (557 files); sync-agents.py --check in sync; check-plugin.py ok (35 skills, 623 agent tokens); markdownlint-cli2 0.24.2 0 issues (175 files); cobot-memory check ok (brief 5558/6000); pytest test_agents_sync, test_check_plugin, test_cobot_session, test_package_plugin, test_gate_agy 345 passed; throwaway-HOME ./install.sh --agy + agy plugin validate --strict passed (35 skills, 11 agents, 0 rules, 1 hook).
-Open: reinstall locally (./install.sh --agy) and push feat/agy-agnostic before Claude Code merges into main.
-verified: tree 2052f655e9b44b265acad6ae5c88ebc3f3acb46e · ruff 0.17.6, sync-agents, check-plugin, markdownlint 0.24.2, pytest (345 passed), agy 1.5.20 validate/install
-
-## 2026-11-30 — keep challenger advisor gate Antigravity-only and add advisor mode
-Changed: restored pre-#100 wording in plugins/cobot/skills/build/SKILL.md step 4 and plugins/cobot/protocol.md (small path) for Claude Code while keeping the Advisor gate in cobot-session's agy section; added a short Advisor mode section (failing command, error output, two prior attempts -> under 200 words, never writes code) to plugins/cobot/agent-defs/challenger.md and resynced claude-agents/challenger.md and agents/challenger.md; updated tests/test_workflow_skills.py, docs/adr/0009-host-agnostic-core-and-agy-modes.md, docs/01-decisions.md (#39), and CHANGELOG.md.
-Why: PR #100 open decision 2 — owner chose option b (Antigravity-only Advisor gate + short advisor mode in challenger.md) so Claude Code pays no extra high-effort call on repeated build errors.
-Proof: ruff 0.17.6 check & format clean (559 files); shellcheck clean; check-plugin.py ok (35 skills, 626 agent tokens, protocol 3354 chars); sync-agents.py --check in sync; markdownlint-cli2 0.24.2 0 issues (174 files); cobot-memory check ok; XDG_CONFIG_HOME=$HOME/.config pytest on 7 suites 441 passed.
-Open: ready for owner go to push branch fix/challenger-advisor-mode and open PR.
-verified: tree cfe0654c1aecc7505148515f344a8b9e2a9dd5cb · ruff 0.17.6, shellcheck, check-plugin, sync-agents, markdownlint 0.24.2, XDG_CONFIG_HOME pytest (441 passed)
-
-## 2026-11-30 — add controls to probe-agy-grants.sh and record conclusive agy 1.5.20 results
-Changed: updated scripts/spikes/probe-agy-grants.sh with a workspace PreToolUse logger (pre-hook.py returning {"decision": "allow"} in logger mode and auto_approve in approver mode, recording conversationId/tool/command to pre.log), added control b0 (proving workspace auto_approve executes echo probe-b0 in print mode), passed --settings permissions.allow for command(git push origin main) on a3 and c2 so only cobot's force_ask separates the push from running, and added denied_by_hook() guards; updated docs/reference/antigravity-mechanics.md, docs/harnesses.md (Antigravity CLI 1.5.20 Gate in a subagent -> ok from conclusive c2-default), and .agent/CONTEXT.md from the live signed-in agy 1.5.20 run (cobot-probe-agy-87997).
-Why: without controls b0, push_allow on a3/c2, and a PreToolUse log, print mode's default refusal of unapproved commands made b1 and c2 ambiguous; live run 87997 proved force_ask beats both active workspace auto_approve (b0+b1) and --settings allow in both main thread (a3) and builder subagent (c2-default, child conversationId logged in pre.log, denied_actions, no PostToolUse), and run 83619 revealed that returning {} without "decision" from PreToolUse denies the call on agy 1.5.20.
-Proof: live signed-in agy 1.5.20 run cobot-probe-agy-87997 (a1/a3/b0/b1/c1-default/c2-default ok, a2 info PostToolUse on exit 1 with error:"", auto mode unavailable); ruff 0.17.6 check & format clean (559 files); shellcheck clean; check-plugin.py ok (35 skills, 626 agent tokens); sync-agents.py --check in sync; markdownlint-cli2 0.24.2 0 issues (174 files); cobot-memory check ok (brief 6000/6000); pytest test_check_plugin, test_cobot_session, test_gate_agy, test_agents_sync, test_workflow_skills 368 passed.
-Open: a4 manual TUI prompt-rejection check, --mode auto (unavailable on tested account), and full smoke-agy.sh on 1.5.20 remain unrun; branch ready for owner review/push.
-verified: tree e78e3e58a6b13d11daba9a705bee78b828bf9817 · ruff 0.17.6, shellcheck, check-plugin, sync-agents, markdownlint 0.24.2, cobot-memory check, pytest (368 passed), live agy 1.5.20 probe-agy-grants.sh (87997)
-
-## 2026-11-30 — narrow agy session-cacheable ask to repo-local runners and git rebase/init
-Changed: tightened AGY_SESSION_ASK_PATTERNS (git rebase/init only — git commit* moved to force_ask), AGY_DEV_OPAQUE_HEADS (make/gmake/just/task only), and AGY_DEV_OPAQUE_SUBCOMMANDS (removed pnpm/yarn dlx and bun x) in plugins/cobot/bin/cobot-rules so git commit, external-code runners (npx, uvx, bunx, pnpm/yarn dlx, bun x), package additions, and docker/podman run emit force_ask under agy; updated tests/test_gate_agy.py (13 ask + 25 force_ask cases + force_ask offer check) and tests/test_cobot_rules.py (sync --runtime agy excludes command(git commit)) via TDD; updated scripts/spikes/smoke-agy.sh d1 mode check; recorded the live interactive agy 1.5.20 Always-Allow measurement (exact choice 2/3 wording, prefix matching, and subagent cache inheritance) in docs/reference/antigravity-mechanics.md and docs/harnesses.md; updated README.md, docs/configuration.md, docs/01-decisions.md (decision 39 point 4), docs/adr/0009-host-agnostic-core-and-agy-modes.md (2026-11-30 amendment), and CHANGELOG.md.
-Why: live interactive probing on agy 1.5.20 in default mode proved Always Allow choice 2 ("commands that start with '<prefix>'") generalizes by prefix (git commit --allow-empty -m a auto-approved -m b), is inherited by subagents (a self subagent ran git commit --allow-empty -m c without prompting), and clears on a new session (while choice 3 offers Persist to settings.json); therefore git commit (the enforced barrier keeping builders from committing), external-code runners, package additions, and docker/podman run must all use force_ask.
-Proof: ruff 0.17.6 check & format clean (559 files); shellcheck clean; check-plugin.py ok (35 skills, 626 agent tokens); sync-agents.py --check in sync; markdownlint-cli2 0.24.2 0 issues (175 files); cobot-memory check ok; pytest test_gate_agy, test_check_plugin, test_cobot_session, test_agents_sync, test_workflow_skills, test_cobot_rules::test_sync_runtimeAgy_rendersAgyPermissionsWithoutWriting 396 passed; live interactive agy 1.5.20 Always-Allow measurement including self subagent check (2026-11-30).
-Open: branch ready for owner review/push; docker run -v ~/.ssh:/k vs -v $HOME:/h rule-reason discrepancy reported separately (both now emit force_ask under agy).
-verified: tree 0bca1c66deee32de85122d4eb85d7c4cdb5298df · ruff 0.17.6, shellcheck, check-plugin, sync-agents, markdownlint 0.24.2, cobot-memory check, pytest (396 passed), live agy 1.5.20 Always-Allow probe
+## 2026-11-30 — compacted 2026-11-28 → 2026-11-30 (10 entries)
+Grants: spec session-grants, ADR-0008, decision 34: gate allows only a granted command, main thread, Claude
+  Code. Residuals: gate timeout after pending write; Read tool ungated.
+Debug: spec debug-path, decision 35: /cobot:debug lead, read-only investigator, probe report check, secret-
+  shaped records refused. Open: unprompted routing to /cobot:debug not graded.
+Experts: expert-homeassistant (F-39, decision 36; F-50, F-51 open; paid evals unrun). gcp-mcp-opt-in
+  (decision 37): header asked once; second-identity roles and readonly scopes unverified.
+Gate F-52..F-54 closed; F-55 closed (variable holes, start files protected), F-59 accepted residual.
+Gate F-56, F-60, F-61, F-62 closed (spec gate-f56-f60): where copies, downloads, extractions land; lock
+  verbs ask. Accepted: false denies on ||, if, functions, quoted ~.
+Gate F-57 (spec gate-f57): interpreter option tables, outside scripts ask, awk/sed, inline writes refused.
+  Accepted: planted-module env class, scripts copied in within the same command.
+Gate F-58 (spec gate-f58): cobot plugin disable/remove refused, nested claude options, CLAUDE_CODE_* vars
+  ask, API base URLs ask (F-66, F-69). F-67, F-68 accepted.
+Gate F-63..F-65, F-70, F-73 (spec gate-f63-f65): editors ask, loader vars, git -c, dotglob; size cap and
+  deadline deny. Open: F-71 agy terminal, F-72 git verb options and rsync -e, F-74 mcp serve words.
+Reverse: spec cobot-reverse, decision 38: /cobot:reverse lead, expert-reverse, inspect and device rows,
+  bypass fixes A-H. Open: podman --internal egress, binwalk 3 flags, paid evals.
+Evals: leads may skip a probe on one line; CI evals refuse feature branches. Learn: AX, Agent Substrate;
+  F-75 open.
+Releases: 0.4.0 cut 2026-11-28; tag v0.4.0 only on owner's yes after merge. CI installs Claude Code 2.1.331.
+  Currency gaps reported, not fixed: Claude Code 2.1.332, markdownlint-cli2-action v25.1.0, zizmor-action
+  v0.9.2.
+Antigravity: feat/agy-agnostic rebased on v0.4.0 then PRs #92-#97; ADR-0009, decision 39; 11th agent
+  investigator. Subagent crash fixed by decoupling CLAUDE_TO_AGY aliases from the gate's tool sets. Live
+  1.5.20: force_ask beats auto_approve and settings allow, also in subagents; PreToolUse {} denies. Pro tier
+  opt-in: 8 heavy agents inherit (Vertex eu 404 on pro); consultant, investigator, builder stay flash.
+  Always Allow prefix match is inherited by subagents: git commit, npx/uvx/bunx, dlx, package adds, docker
+  run are force_ask; only git rebase/init and make/just/task stay session-cacheable.
+Challenger: Advisor gate Antigravity-only (PR #100, option b); challenger.md gains a short Advisor mode.
+Process: session brief at its 6000 budget.
+Open at 2026-11-30: --mode auto unavailable on the account; docker run -v rule-reason discrepancy
+  reported. Done since (2026-12-02): smoke-agy.sh and a4 on agy 1.5.22; the agy branches merged.
+Archive: raw entries in JOURNAL-archive.md and in git history before 2026-11-30.
 
 ## 2026-12-02 — close the gate gaps on plain commands and hold agent-scoped asks
 Changed: plugins/cobot/bin/cobot-rules (lifts(): an agent-scoped ask is lifted only by an agent-scoped allow, with the hint "an owner allow matches but lacks @<scope>"; uv run with a package option adds its prefix as an opaque segment while the inner command keeps its rows; mount_hit() judges each docker/podman run -v/--mount host side with the protected-path check; git --attr-source/--config-env read as value options; OFFERED_ROWS keeps git commit only); plugins/cobot/bin/_cobot_reverse.py (mount_sources, host_path, a folder above home and ${HOME} are wide mounts, DEVICE_NOTE reworded); plugins/cobot/policy/default.rules (uv pip install, go install <module>@<version>, git revert/cherry-pick/am ask; git rebase --exec/-x prompt only); new tests/test_gate_gaps.py and rows in test_cobot_rules, test_gate_agy, test_ops_corpus; CHANGELOG.md, docs/01-decisions.md (decision 44, decision 31 amended), docs/02-design.md, docs/configuration.md, docs/development.md, skills rules and onboard.
@@ -403,3 +116,43 @@ Proof: agy updated itself from 1.5.9 to 1.5.22; ./install.sh --agy validated and
 Open: F-79 (a shell read of cobot's installed folder asks under agy, so o1 fails and g2 stays unclear in print mode); w1 not run and m1 not reached, as before; auto mode unavailable on the account; cobot is left enabled in the owner's agy.
 Next: a spec for F-79; the owner merges the pull request and tags v0.5.0.
 verified: tree 6898b0877c922ba03415d76e1f67261fd71eede4 · smoke-agy.sh and probe-agy-grants.sh on agy 1.5.22 (live), shellcheck, pytest (tests/test_probe_report.py), markdownlint 0.24.2
+
+## 2026-12-02 — a plain read may list cobot's installed folder and the owner's skills (F-79); F-78; a disabled plugin is named
+Changed: plugins/cobot/bin/cobot-rules (spare_installed_reads, readable_roots, plain_read, inside_installed: in judge_bash's main pass, an operand inside the installed folder or ~/.agents/skills is left out of the protected-file check when the whole command can only read; classify_literally reads a loop variable as unknown when its list cannot be split, F-78); install.sh (--agy and --check say when cobot is disabled in agy); smoke-agy.sh and probe-agy-grants.sh (refuse to run with cobot disabled; the forced-push prompt says "without checking it first"); tests/test_agy_installed_folder_reads.py (new), tests for F-78 and the install warning; spec agy-installed-folder-reads (revision 2, challenger and review tables, live run); decision 47; configuration.md, README, CHANGELOG (Unreleased), harnesses.md, antigravity-mechanics.md; findings F-78 and F-79 closed, F-71 probed; the auto-mode spec brought in from its design branch (7f7ae54); JOURNAL.md compacted (405 to 118 lines, ten entries folded, raw text in the archive).
+Why: live on agy 1.5.22 a shell read of cobot's own folder asked and print mode ended /onboard (ADR-0010 point 6); the owner asked to fix it and the open items after 0.5.0.
+Proof: challenger SOUND WITH CHANGES, eight points folded (two MAJOR: a substitution into a redirection target; agy's Cwd, checked and left out of scope); code-reviewer REQUEST CHANGES over about 550 before-and-after commands, five points folded (HIGH: find <plugin> -delet? beside a file named -delete; MEDIUM: nothing spared where no row protects the folder); tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean; live on agy 1.5.22 after ./install.sh --agy from this tree: smoke o1 ok, g2 and h2 ok, and /onboard twice reaching cobot-memory check with no ask on a read.
+Open: F-71 (agy gives commands a terminal; the pager half is the owner's choice under ADR-0010); residual false asks (a wrapper before the reader, a pipe into sed or awk, a variable in the command, a glob through a link); g1 and h3 unclear in one smoke run each (the model declined before the hook); F-50, F-51, F-72, F-74, F-75 untouched; agy validate notes cobot has no logo.
+Next: the owner decides on the push and the pull request.
+verified: tree ce11f7d173713f26c679d0602d63c32b2fc8a8e4 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents, smoke-agy.sh and /onboard on agy 1.5.22 (live)
+
+## 2026-12-04 — a Home Assistant token set through an option is refused (F-51); F-50 narrowed
+Changed: plugins/cobot/bin/cobot-rules (option_assigned, called by sets_variable: --env=, --build-arg=, --from-literal=, --setenv= with a non-empty NAME=value, and -e, -e= or a cluster ending in e for docker, podman and nerdctl, are settings); tests/test_hass_cli_gate.py (refused, still-ask and silent forms); spec hass-token-forms (revision 2); CHANGELOG (Unreleased); F-51 closed, F-50 narrowed, F-80 added.
+Why: the owner asked to work on an open finding after pushing fix/agy-installed-folder-reads; docker run --env=HASS_TOKEN=x img only asked while -e HASS_TOKEN=x was refused (ADR-0010 point 4).
+Proof: challenger SOUND WITH CHANGES, three points folded (MAJOR: revision 1 refused searches such as git log --grep=HASS_TOKEN=, now silent by test); hass-cli 1.0.0 read through gh api: no __main__ and no main guard in cli.py, so revision 1's python -m homeassistant_cli story was withdrawn; tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents clean.
+Open: F-50 (pipx run and uvx --from hass-cli --token ask as opaque where the never row would refuse; the owner decides); F-80 (grep HASS_TOKEN= .env is refused, a pre-existing false refusal); F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree 1ec9e6c438eb91a2f8e0cdf4a864eae078b42130 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-05 — a search for a Home Assistant token's name is not a setting (F-80)
+Changed: plugins/cobot/bin/cobot-rules (assigns and setting_words, called by sets_variable: a search program's operands — grep family, ugrep, rg, ag, ack, git grep, log, diff, rev-list — are not settings unless -O, --open-files-in-pager or --pager runs a command line; NAME= with an empty value sets nothing); tests/test_hass_cli_gate.py (silent searches, still-refused settings); spec hass-token-searches (revision 2); CHANGELOG (Unreleased); F-80 closed.
+Why: the owner asked to work on F-80 after pushing c6b85a6; grep HASS_TOKEN= .env was refused as a setting (ADR-0010 point 6).
+Proof: challenger SOUND WITH CHANGES, three MINOR points folded (pager options run a command line; more search programs; the words before the program from strip_wrappers' suffix); tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: find -exec grep and xargs grep with a token name stay refused (out of scope); ag --pager='NAME=v cmd' silent before and after (outside the model); F-50, F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree efd5a550c1d554963c548b61a1fb3ebcd1688b65 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-06 — the command uvx and pipx run start is judged too (F-50)
+Changed: plugins/cobot/bin/cobot-rules (fetched_argv, operands_after, expand_fetched: uvx, uv tool run and pipx run, with options in UVX_VALUE_OPTIONS, UVX_FLAGS, PIPX_RUN_VALUE_OPTIONS and PIPX_RUN_FLAGS, expand to the command they start, its name cut from a PEP 508 requirement; expand_plain keeps the whole segment beside it so its ask and any owner allow on it hold; argv_runner covers them); tests/test_fetched_tool_commands.py (new); spec fetched-tool-commands (revision 2); CHANGELOG (Unreleased); F-50 closed.
+Why: the owner asked to work on F-50 after pushing 33f9ec8; uvx --from homeassistant-cli hass-cli --token x only asked, and with allow Bash(uvx*) was silent, where hass-cli --token x is refused (ADR-0010 point 4).
+Proof: uv 0.12.23 uvx --help and pipx 1.19.2 src/pipx/main.py read for the option tables; challenger SOUND WITH CHANGES, four MINOR points folded (PEP 508 names, flags, globs, the owner-allow change stated); tests written first and seen failing; before-and-after answers compared on 21 uvx and pipx commands: one change, uvx bash -c 'rm -rf /' now refused; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: an owner allow on uvx* no longer silences the started command's asks (stated in the CHANGELOG); uv -q tool run stays one opaque ask; local uv is 0.12.23, upstream 0.13.13; F-71, F-72, F-74, F-75 as before.
+Next: the owner decides on the push.
+verified: tree 3a32bceace3e03230685c2cc3b6e194c91cb60b1 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2
+
+## 2026-12-06 — git clone -c asks like git config (F-72); five owner findings closed
+Changed: plugins/cobot/bin/cobot-rules (clone_config_reason in judge_bash's segment loop: git clone -c|--config, and after -- in gh repo clone, with a key git_exec_key flags, and --template, ask with git config's note; GIT_CLONE_VALUES for the walk); tests/test_git_clone_config.py (new); spec git-clone-config (revision 2); CHANGELOG (Unreleased); F-72 closed (git half fixed, the rest outside the model); F-59, F-67, F-68, F-71, F-74 closed as outside the model (ADR-0010).
+Why: the owner accepted the proposal of 2026-12-06: close five findings with no code, fix F-72's git clone half (git -c core.sshCommand=x clone asked, git clone -c core.sshCommand=x was silent; ADR-0010 point 4(a)).
+Proof: claude mcp serve --help (2.1.326) read for F-74; challenger SOUND WITH CHANGES, four points folded (MAJOR: no pager or editor exemption, since the clone writes the key for good as git config does); tests written first and seen failing; full suite exit 0, coverage 98.37%; ruff 0.17.6, markdownlint 0.24.2 clean.
+Open: git clone -c credential.helper=store and url.*.insteadOf now ask, as git config does; F-75 is the only open finding (its own session card).
+Next: the owner decides on the push and the pull request.
+verified: tree 220b8679672cd047bf259d8b58b9856c17f2a1f7 · pytest full suite with coverage (98.37%), ruff 0.17.6, markdownlint 0.24.2

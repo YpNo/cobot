@@ -88,6 +88,10 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   cobot's `force_ask` and denied by print mode (`a3`, `b1`, `c2-default`) produced no
   `PostToolUse` entry. Nor did a call the owner rejected at the interactive prompt (`a4`, 1.5.22,
   2026-12-02: `git commit --allow-empty -m probe-a4`, `PreToolUse` logged, no commit made).
+- `run_command` gives the command a terminal on stdin, stdout and stderr, in print mode too
+  (*live*, agy 1.5.22, 2026-12-02: `test -t 0`, `-t 1` and `-t 2` all true), with `TERM=dumb`,
+  `PAGER=cat` and `GIT_PAGER=cat` set by agy. A pager the command itself names would run there
+  (F-71).
 - `PreToolUse` `force_ask` beat `--settings` `permissions.allow` (`command(git push origin main)`)
   both in the main thread (`a3`, 1.5.20) and inside a running `builder` subagent (`c2-default`,
   1.5.20, 2026-11-30): `PreToolUse` logged the child's own `conversationId` for `run_command`

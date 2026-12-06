@@ -6,6 +6,42 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reading cobot's own installed folder under Antigravity, or your skills folder, no longer
+  asks (F-79, decision 47).** `ls`, `cat`, `grep -rn`, `find` and `test` on
+  `~/.gemini/config/plugins/cobot` and on `~/.agents/skills` asked as shell access to a
+  protected file, and in print mode that ask ended `/onboard` (live on agy 1.5.22). A command
+  made only of read-only programs, with no variable and no substitution, now reads those two
+  folders silently. Everything that writes there keeps its ask, and so does anything that
+  could act on what the read prints (`… | xargs rm`, a loop, a redirection into the folder).
+- **`install.sh --agy` and `--check` say when cobot is disabled in agy.** agy keeps a plugin's
+  on/off state across installs, and a disabled plugin runs no hook, so an install could look
+  done with no gate running. The live scripts (`smoke-agy.sh`, `probe-agy-grants.sh`) now refuse
+  to run in that state.
+- **A `for` loop whose list holds a quoted `; do` is judged like any other (F-78).** The gate
+  raised on it and the hook asked whatever the command was; the loop variable is now read as
+  unknown.
+- **A Home Assistant token set through an option is refused like any other setting (F-51).**
+  `docker run --env=HASS_TOKEN=… img` and `docker run -eHASS_TOKEN=… img` only asked as
+  `docker run`, while `docker run -e HASS_TOKEN=… img` was refused. The `--env=`,
+  `--build-arg=`, `--from-literal=` and `--setenv=` forms, and `-e` for docker, podman and
+  nerdctl, now are too. A search for the name (`git log --grep=HASS_TOKEN=`) is not a setting.
+- **A search for a Home Assistant token's name is no longer refused (F-80).** `grep HASS_TOKEN=
+  .env`, `rg HASS_TOKEN= .` and `git grep -e HASS_TOKEN=` were refused as if they set the token.
+  A search program's patterns are not settings, and `NAME=` with nothing after it sets no
+  secret. `HASS_TOKEN=x grep …`, `make HASS_TOKEN=x` and the other real settings stay refused.
+- **The command `uvx`, `uv tool run` and `pipx run` start is judged too (F-50).** `uvx --from
+  homeassistant-cli hass-cli --token x` and `pipx run hass-cli --token x` only asked, where
+  `hass-cli --token x` is refused. The launcher still asks as before, and an allow on it still
+  lifts that ask, but the started command's own rows now apply, as under `uv run --with`. An
+  `allow Bash(uvx*)` therefore no longer silences, for example, `uvx ansible-playbook site.yml`.
+- **A key whose value git runs, set through `git clone -c`, asks (F-72).** `git -c
+  core.sshCommand=x clone …` asked, while `git clone -c core.sshCommand=x …` and `--config` were
+  silent. The clone writes the key into the new repository as `git config` would, so it asks as
+  `git config` writes do, pager and editor keys included; `git clone --template=…` asks too. The
+  rest of F-72 (`git clone -u`, `--upload-pack`, `rsync -e`) is closed as outside the gate's model.
+
 ## [0.5.0] - 2026-12-02
 
 cobot now runs on two hosts from one checkout: Claude Code and the Antigravity CLI each install

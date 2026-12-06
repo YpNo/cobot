@@ -4632,7 +4632,8 @@ def agy_installed(rules, tmp_path, monkeypatch):
         ("python3 -c 'print(1)' {bin}/cobot-rules", "ask"),
         ("python3 -I {bin}/../hooks.json", "ask"),
         ("date > {bin}/cobot-rules", "ask"),
-        ("cat {root}/hooks.json", "ask"),
+        ("cat {root}/hooks.json", None),  # a plain read of the installed folder (F-79)
+        ("cat {root}/hooks.json | tee {root}/hooks.json", "ask"),
     ],
 )
 def test_agySelf_ownToolsUnderAgyConfig_runSilentlyButStayProtected(rules, agy_installed, command, expected):

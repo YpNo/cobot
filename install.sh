@@ -163,6 +163,13 @@ cmd_agy() { # validate strictly, then install: agy replaces an installed copy in
     echo "install: agy plugin install failed (exit $rc); agy keeps the previous copy, if one was installed" >&2
     exit 1
   fi
+  agy_disabled_note >&2
+}
+
+agy_disabled_note() { # agy keeps a plugin's on/off state across installs, and a disabled plugin runs no hook
+  if agy plugin list 2>/dev/null | grep -q "^- $PLUGIN (disabled"; then
+    echo "install: $PLUGIN is installed in agy but disabled, so its gate does not run. Enable it with: agy plugin enable $PLUGIN"
+  fi
 }
 
 report_agy() {
@@ -171,6 +178,7 @@ report_agy() {
   echo "  agy $(agy --version 2>/dev/null || echo 'version unknown')"
   note=$(agy_version_note); [ -z "$note" ] || echo "  ${note#install: }"
   agy plugin list 2>/dev/null | grep "$PLUGIN" || echo "  $PLUGIN: not installed"
+  note=$(agy_disabled_note); [ -z "$note" ] || echo "  ${note#install: }"
 }
 
 cmd_dev() {

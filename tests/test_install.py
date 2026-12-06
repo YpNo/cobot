@@ -319,7 +319,9 @@ case "$1 $2" in
     rm -rf "$HOME/agy-installed-copy" && cp -R "$3" "$HOME/agy-installed-copy"
     echo "hooks : 1 installed ($(sed -n 's/^  "\\(cobot-[0-9a-f]*\\)".*/\\1/p' "$3/hooks.json"))" ;;
   "plugin list")
-    if [ -e "$HOME/agy-installed" ]; then echo "cobot 0.3.0 enabled"; else echo "No plugins installed."; fi ;;
+    if [ -e "$HOME/agy-disabled" ]; then echo "- cobot (disabled, 0.3.0)"
+    elif [ -e "$HOME/agy-installed" ]; then echo "cobot 0.3.0 enabled"
+    else echo "No plugins installed."; fi ;;
   *) echo "fake agy: $*" ;;
 esac
 """
@@ -339,7 +341,7 @@ def agy_calls(home_dir):
 
 def staged_pair(home_dir):
     """The validate and install calls name one staged copy, never the checkout; it is gone after."""
-    calls = agy_calls(home_dir)
+    calls = [c for c in agy_calls(home_dir) if c != "plugin list"]  # the enabled check after install
     assert [c.rsplit(" ", 1)[0] for c in calls] == ["plugin validate --strict", "plugin install"], calls
     validated, installed = (c.rsplit(" ", 1)[1] for c in calls)
     assert validated == installed and installed != str(PLUGIN) and installed.endswith("/cobot")
@@ -358,6 +360,27 @@ def test_install_agy_validatesThenInstallsTheCheckout(home):
     assert result.returncode == 0, result.stderr
     staged_pair(home)
     assert "no agy session open" in result.stdout
+
+
+def test_install_agy_pluginLeftDisabled_warnsThatNoGateRuns(home):
+    with_agy(home, fake_claude=False)
+    (home / "agy-disabled").write_text("")
+    result = run_install(["--agy"], home)
+    assert result.returncode == 0, result.stderr
+    assert "disabled" in result.stderr and "agy plugin enable cobot" in result.stderr
+
+
+def test_install_agy_pluginEnabled_saysNothingAboutEnabling(home):
+    result = run_install(["--agy"], with_agy(home, fake_claude=False))
+    assert result.returncode == 0, result.stderr
+    assert "plugin enable" not in result.stderr + result.stdout
+
+
+def test_install_check_agyPluginDisabled_saysNoGateRuns(home):
+    with_agy(home)
+    (home / "agy-disabled").write_text("")
+    result = run_install(["--check"], home)
+    assert "agy plugin enable cobot" in result.stdout
 
 
 @pytest.mark.parametrize("args", [["--agy", "--project", "{t}"], ["--project", "{t}", "--agy"]])

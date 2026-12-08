@@ -35,6 +35,12 @@ def decide(rules, command, agent=None):
         "uvx --isolated hass-cli --token x",
         "uvx --from homeassistant-cli hass-cli --token x *.json",
         "uv tool run --from homeassistant-cli hass-cli --token x *.json",
+        # options uvx 0.13.13 lists that the 0.12.23 table missed
+        "uvx -C k=v hass-cli --token x",
+        "uvx --config-setting k=v --from homeassistant-cli hass-cli --token x",
+        "uvx --allow-insecure-host h --no-build-isolation hass-cli --token x",
+        "uvx --upgrade-group g --require-build-hashes hass-cli --token x",
+        "uvx --exclude-newer-package p=2026-01-01 --fork-strategy fewest hass-cli --token x",
     ],
 )
 def test_fetchedCommand_neverRowOfStartedCommand_isRefused(rules, command):

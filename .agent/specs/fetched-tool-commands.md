@@ -19,8 +19,8 @@ point 4(b): a plain form reaching a `never` target is a defect.
 |---|---|---|
 | 1 | `is_opaque` holds for `uvx`, `uv tool run` and `pipx run`/`runpip`; `expand_runner` has no case for them, so `expand_plain` keeps the segment whole | `bin/cobot-rules` |
 | 2 | `expand_plain` places `uv_package_prefix` beside the expanded command: the prefix asks as opaque, the inner command's rows hold under any allow on the prefix | same |
-| 3 | `uvx [options] <requirement> [args]`: the command word is a PEP 508 requirement (`hass-cli@1.0.0`, `hass-cli>=1.0`, `black[jupyter]`) and uvx runs its bare name; the value options and flags are in `UVX_VALUE_OPTIONS` and `UVX_FLAGS`; `--directory`, `--project`, `--env-file` and `--config-file` change what runs or where | `uvx --help`, uv 0.12.23 (upstream is 0.13.13) |
-| 4 | `pipx run [options] app [args]`: argparse with `app` as a remainder; options with a value `--spec`, `--with`, `--python`, `--python-args`, `-i/--index-url`, `--pip-args`, `--backend`; flags `--no-cache`, `--refresh`, `--no-path-check`, `--path` (the app is a local path), `--pypackages`, `-q`, `-v` | pipx 1.19.2 `src/pipx/main.py` |
+| 3 | `uvx [options] <requirement> [args]`: the command word is a PEP 508 requirement (`hass-cli@1.0.0`, `hass-cli>=1.0`, `black[jupyter]`) and uvx runs its bare name; the value options and flags are in `UVX_VALUE_OPTIONS` and `UVX_FLAGS`; `--directory`, `--project`, `--env-file` and `--config-file` change what runs or where | `uvx --help`, uv 0.12.23; re-read on 0.13.13 (2026-12-08): 18 options and 3 flags added to the tables (`-C`, `--allow-insecure-host`, the `*-package` forms, `--no-build-isolation`, …), none removed |
+| 4 | `pipx run [options] app [args]`: argparse with `app` as a remainder; options with a value `--spec`, `--with`, `--python`, `--python-args`, `-i/--index-url`, `--pip-args`, `--backend`; flags `--no-cache`, `--refresh`, `--no-path-check`, `--path` (the app is a local path), `--pypackages`, `-q`, `-v` | pipx 1.19.2 `src/pipx/main.py`; 1.19.3 (2026-12-06) changes no `run` option |
 
 ## Story — judge the started command beside today's ask
 

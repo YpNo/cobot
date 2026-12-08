@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+`/cobot:security-sweep` now audits Google AX deployments: a new pack flags the unauthenticated
+`ax-server` API or the `atenet-router` reachable from outside the cluster, AX's bundled
+NetworkPolicy deleted or widened, and a committed Task with `debug: true`. The gate also reads
+the command `uvx` starts when uv 0.13's newer options come first.
+
 ### Added
 
 - **`/cobot:security-sweep` checks Google AX deployments (F-75).** A new `ax.md` rule pack loads

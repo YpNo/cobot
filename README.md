@@ -111,7 +111,7 @@ Read further:
 Clone cobot once, at a release tag:
 
 ```bash
-git clone --branch v0.5.1 https://github.com/YpNo/cobot.git
+git clone --branch v0.6.0 https://github.com/YpNo/cobot.git
 ```
 
 **Claude Code**, in the repository you work on:

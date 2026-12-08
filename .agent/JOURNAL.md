@@ -180,3 +180,11 @@ Proof: challenger SOUND WITH CHANGES, five objections folded (spec sweep-ax-chec
 Open: the eval is unrun: local claude plugin eval is not logged in here ($0.00), and CI evals refuse feature branches; five merged agy branches on GitHub await the owner's delete (the auto-mode check refused it).
 Next: release 0.6.0 in the same pull request.
 verified: tree 641883696471875f8c66bb888a8e2792b948917c · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents
+
+## 2026-12-08 — release 0.6.0
+Changed: versions in the three manifests (0.6.0); CHANGELOG section [0.6.0] - 2026-12-08 cut from Unreleased with its summary; README's clone line (v0.6.0).
+Why: the owner asked to release once the pre-0.6.0 gaps were treated (2026-12-07).
+Proof: markdownlint 0.24.2 on CHANGELOG and README, check-plugin, sync-agents clean; the manifests parse; pytest -k "version or manifest or changelog or release or plugin" passes; the code is that of a533f4a, whose full suite passed (98.38%).
+Open: the owner pushes tag v0.6.0 after the merge, not before; sweep-ax-pack runs in CI only from main; Dependabot #106 closes once main carries zizmor-action 0.9.2.
+Next: the owner merges the release pull request and pushes the tag.
+verified: tree a1b842bc166be5746f3145562c0d632b703e2102 · markdownlint 0.24.2, check-plugin, sync-agents, pytest (version and manifest tests)

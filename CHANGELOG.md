@@ -13,6 +13,19 @@ All notable changes to this project are documented here. The format follows
   `ax-server` API or the `atenet-router` reachable from outside the cluster (a LoadBalancer or
   NodePort Service, an Ingress or mesh route, `hostNetwork`, a port-forward on a public
   address), and a committed Task with `spec.debug: true`, rated by how it is applied.
+- **The AX pack checks the NetworkPolicy that keeps task code off `ax-server` (AX-NET-01).** It
+  flags a patch that deletes or widens AX's bundled policy (`$patch: delete`, `ingress: [{}]`, a
+  JSON 6902 `add`), or an extra policy that lets the task pods, an `ipBlock` or every namespace
+  in. A new eval, `sweep-ax-pack`, runs the sweep on a kustomize overlay with all three
+  findings.
+
+### Fixed
+
+- **The gate reads the command `uvx` starts when uv 0.13's options come first.** uvx 0.13.13
+  lists options the 0.12.23 table missed (`-C`/`--config-setting`, `--allow-insecure-host`, the
+  `*-package` forms, `--no-build-isolation`, …): `uvx -C k=v hass-cli --token x` asked as one
+  opaque command where it is now refused like `hass-cli --token x`. pipx 1.19.3 adds no `run`
+  option.
 
 ## [0.5.1] - 2026-12-06
 

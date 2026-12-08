@@ -172,3 +172,11 @@ Proof: AX facts re-read on v0.4.0-rc.3 (latest, 2026-12-04) through gh api: SECU
 Open: the bundled NetworkPolicy being dropped is not checked (another rule if the owner wants it); no eval exercises the pack.
 Next: the owner decides on the push and the pull request.
 verified: tree d6e60a063dfeb04574e0d35a5f569c9273399706 · pytest full suite with coverage, ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-08 — AX NetworkPolicy rule, sweep-ax-pack eval, uvx 0.13 tables, zizmor 0.9.2
+Changed: ax.md gains AX-NET-01 (the bundled ax-server NetworkPolicy deleted or widened, judged by the result) and a sentence in AX-API-01 tying exposure to that policy; new eval sweep-ax-pack (kustomize overlay over the release's rendered ax-server.yaml, graders on numbered finding lines); UVX_VALUE_OPTIONS/UVX_FLAGS from uvx 0.13.13 (local uv upgraded from 0.12.23); zizmor-action 0.9.2 folded from Dependabot #106.
+Why: the owner asked to treat the gaps left before 0.6.0 (2026-12-07), except the agy install.
+Proof: challenger SOUND WITH CHANGES, five objections folded (spec sweep-ax-checks revision 3); new tests failed first; full suite 98.38%; ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean.
+Open: the eval is unrun: local claude plugin eval is not logged in here ($0.00), and CI evals refuse feature branches; five merged agy branches on GitHub await the owner's delete (the auto-mode check refused it).
+Next: release 0.6.0 in the same pull request.
+verified: tree 641883696471875f8c66bb888a8e2792b948917c · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents

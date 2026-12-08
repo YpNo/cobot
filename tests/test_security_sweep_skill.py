@@ -146,3 +146,45 @@ def test_sweepInventory_namesThePack_andItsPaths():
 def test_procedure_mapsAxFilesToThePack():
     packs = PROCEDURE.read_text(encoding="utf-8").split("## Packs", 1)[1].split("\n## ", 1)[0]
     assert "| `ax.md` |" in packs
+
+
+# spec sweep-ax-checks, story 2: the bundled NetworkPolicy that keeps task pods off ax-server
+def test_axPack_serverPolicy_namesTheFormsThatWidenIt():
+    net = ax_section("AX-NET-01")
+    forms = (
+        "ate.dev/worker-pool",
+        "atenet-egress",
+        "$patch: delete",
+        "ingress: [{}]",
+        "/spec/ingress/-",
+        "ipBlock",
+        "namespaceSelector: {}",
+        "podSelector: {}",
+        "- {}",
+        "ax install -n",
+        "HIGH",
+        "Fix:",
+    )
+    for word in forms:
+        assert word in net, word
+    assert "Not a finding: a JSON 6902 `remove` of the whole `/spec/ingress`" in net
+    assert "AX-NET-01" in ax_section("AX-API-01")
+
+
+EVAL = PLUGIN / "evals" / "sweep-ax-pack"
+
+
+def test_axEval_fixtureCarriesEachFinding_andLoadsThePack():
+    fixture = (EVAL / "fixture.sh").read_text(encoding="utf-8")
+    for word in ("type: LoadBalancer", "$patch: delete", "kind: NetworkPolicy", "debug: true", "ax apply"):
+        assert word in fixture, word
+    assert "releases/download/v0.4.0-rc.3/ax-server.yaml" in fixture  # rendered, not the template
+    overlay = fixture.split("kustomization.yaml <<'YAML'", 1)[1].split("\nYAML", 1)[0]
+    assert re.search(ax_pattern(), overlay)
+
+
+@pytest.mark.parametrize("rule", ["AX-API-01", "AX-NET-01", "AX-TASK-01"])
+def test_axEval_gradesEachRuleThePackDefines(rule):
+    graders = " ".join(p.read_text(encoding="utf-8") for p in (EVAL / "graders").glob("*.md"))
+    assert f"{rule}[^\\\\n]*" in graders  # the rule id inside a finding-line pattern
+    assert f"**{rule}**" in AX_PACK.read_text(encoding="utf-8")

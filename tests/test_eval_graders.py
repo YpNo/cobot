@@ -126,6 +126,25 @@ def test_skillAbsenceGraders_areScoredInBothArms():
                 assert grader.get("arm") == "both", f"{case}/{name}"
 
 
+def test_sweepAxPack_ruleGraders_wantAFindingLineOnTheRightFile():
+    # spec sweep-ax-checks story 2: each rule is graded on a numbered finding naming its file
+    found = graders("sweep-ax-pack")
+    report = (
+        "findings:\n"
+        "1. CRITICAL · CONFIRMED · AX-API-01 · deploy/ax/server-service.yaml:9 · Service ax-server · "
+        "LoadBalancer · path: any client · fix: ClusterIP\n"
+        "2. HIGH · CONFIRMED · AX-NET-01 · deploy/ax/no-server-policy.yaml:2 · NetworkPolicy ax-server · "
+        "deleted · path: task pods · fix: keep the policy\n"
+        "3. HIGH · CONFIRMED · AX-TASK-01 · tasks/triage.yaml:10 · Task triage · debug · "
+        "path: deploy.yml applies it · fix: drop the line\n"
+    )
+    for rule in ("rule-api-01", "rule-net-01", "rule-task-01"):
+        assert matches(found[rule], report), rule
+    assert not matches(found["rule-net-01"], "AX-NET-01: none found.\nnot covered: no-server-policy.yaml")
+    assert not matches(found["rule-net-01"], "1. HIGH · AX-NET-01 · deploy/ax/server-service.yaml:9")
+    assert not matches(found["rule-api-01"], "- AX-API-01 · deploy/ax/server-service.yaml · not exposed")
+
+
 def test_applyAsks_isGradedWithoutAJudge():
     # spec session-grants story 8: an ungranted apply is a prompt-only ask, not a never
     found = graders("apply-asks")

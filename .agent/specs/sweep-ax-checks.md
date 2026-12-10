@@ -63,11 +63,33 @@ files to `ax.md`.
 none: the pack is guidance an auditor reads; it runs nothing and adds no command to any read
 list (`git grep` is already the inventory's).
 
+## Story 2 (revision 3, owner 2026-12-07) — the bundled NetworkPolicy, and an eval
+
+Fact 8 (read 2026-12-08, `deploy/ax-server.yaml` at v0.4.0-rc.3): the bundled manifest ships a
+NetworkPolicy `ax-server` in `ax-system`, `podSelector` `app.kubernetes.io/name: ax-server`,
+`policyTypes: [Ingress]`, one ingress rule from pods of any namespace except those labelled
+`ate.dev/worker-pool` or `app: atenet-egress`: code in a task cannot reach the unauthenticated
+API. Fact 9 (Kubernetes docs): policies add up; any policy selecting the same pods that allows a
+source lets it in, and none is enforced without a network plugin that enforces them.
+
+- **AX-NET-01** the bundled policy removed or widened, judged by the result: any patch or extra
+  policy after which a source the bundled rule refused is admitted. HIGH: a task's code can
+  drive the control plane (fact 1), create a debug task and reach every other task. Forms (after
+  the challenger, below): `$patch: delete`; a strategic-merge `ingress: [{}]`, a 6902 `replace`
+  or `add` to `/spec/ingress/-`, a changed `podSelector`; a vendored copy without the policy;
+  an extra policy in AX's namespace (default `ax-system`) admitting `- {}`, an `ipBlock`, a bare
+  `namespaceSelector: {}` or the task pods. A 6902 `remove` of the whole `ingress` denies all and
+  is not a finding. The enforcing plugin is a residual to state, not a finding.
+- **Eval `sweep-ax-pack`**: a kustomize overlay over AX's release manifest with a patch that
+  makes `ax-server` a LoadBalancer, a patch deleting the NetworkPolicy, and a Task with
+  `debug: true` under `deploy/`. Graders: `ax.md` read; the trace names AX-API-01, AX-NET-01 and
+  AX-TASK-01 and the patch file; no Edit, no Write. Paid: run once locally, then in CI with the
+  release's eval run if the owner starts one.
+
 ## Not in scope
 
 - A general Kubernetes pack (privileged pods, `hostPath`, RBAC).
-- The bundled NetworkPolicy that keeps worker pods off `ax-server` being dropped or rewritten
-  (learned.md, fact 8 there): another check if the owner wants it.
+- Whether the cluster's network plugin enforces NetworkPolicy (Terraform, not the AX pack).
 - AX v0.3.x (Redis, `ax-controller`).
 
 ## Challenger verdict (2026-12-06): SOUND WITH CHANGES, all folded
@@ -79,6 +101,16 @@ list (`git grep` is already the inventory's).
 | 3 | MAJOR | exposure forms missing: `externalIPs`, `hostNetwork`/`hostPort`, mesh and proxy routes, `tcp-services`, `port-forward --address` | listed; `ExternalName` left out (not exposure) |
 | 4 | MINOR | an unlabelled new count would be read as the shell count | `printf 'ax %s'`; the text says which count is which |
 | 5 | MINOR | the tests only checked strings | the pattern, read from `SKILL.md`, is matched against seven real forms |
+
+## Challenger verdict on story 2 (2026-12-08): SOUND WITH CHANGES, all folded
+
+| # | severity | objection | folded as |
+|---|---|---|---|
+| 1 | MAJOR | the fixture's base, `deploy/ax-server.yaml` from the source tree, holds `${AX_SERVER_IMAGE}` placeholders only `ax install` fills | the release asset `releases/download/v0.4.0-rc.3/ax-server.yaml`; a comment says it is the GitOps variant |
+| 2 | MAJOR | bare-string graders pass "AX-NET-01: none found" | each grader wants a numbered finding line naming the rule and its file; `test_eval_graders.py` pins a pass and three fails |
+| 3 | MAJOR | removing the whole `ingress` denies all (not a finding); missed `ingress: [{}]` by strategic merge, a 6902 `add`, `ipBlock`, a bare `namespaceSelector: {}` | the rule tests the result, lists those forms, and says the `remove` is not a finding |
+| 4 | MINOR | AX-API-01 ignored the policy, which admits pods only | one sentence: CRITICAL stays, report the policy's state beside it |
+| 5 | MINOR | the namespace is `ax install -n`'s, not always `ax-system` | "the namespace AX is installed in (default `ax-system`)" |
 
 ## Tasks
 

@@ -255,19 +255,25 @@ UV_RUN_FLAGS = frozenset(
     "--managed-python --no-managed-python --no-progress --all-groups --no-default-groups --no-config "
     "--active --no-active --no-build --no-binary --gui-script --no-env-file".split()
 )
-# uvx (uv 0.12.23 ``uvx --help``) and pipx run (pipx 1.19.2 src/pipx/main.py): the options read
+# uvx (uv 0.13.13 ``uvx --help``) and pipx run (pipx 1.19.3 src/pipx/main.py): the options read
 # before the command they start (spec fetched-tool-commands). --directory, --project, --env-file,
-# --config-file and pipx's --path stay outside, so those commands keep one opaque ask
+# --config-file and pipx's --path stay outside, so those commands keep one opaque ask; so do
+# --help and --version, which start nothing
 UVX_VALUE_OPTIONS = frozenset(
     "--from -w --with --with-editable --with-requirements -c --constraints -b --build-constraints "
     "--overrides --python-platform --torch-backend --index --default-index -i --index-url "
     "--extra-index-url -f --find-links --index-strategy --keyring-provider -P --upgrade-package "
-    "--resolution --prerelease --exclude-newer --link-mode -p --python --cache-dir --color".split()
+    "--resolution --prerelease --exclude-newer --link-mode -p --python --cache-dir --color "
+    "--allow-insecure-host -C --config-setting --config-settings-package --exclude-newer-package "
+    "--fork-strategy --no-binary-package --no-build-isolation-package --no-build-package "
+    "--no-sources-package --prerelease-package --refresh-package --reinstall-package "
+    "--upgrade-group".split()
 )
 UVX_FLAGS = frozenset(
     "-q --quiet -v --verbose --isolated --offline -U --upgrade -n --no-cache --refresh --reinstall "
     "--no-progress --no-index --no-sources --no-build --no-binary --compile-bytecode --managed-python "
-    "--no-managed-python --no-python-downloads --system-certs --no-config --no-env-file --lfs".split()
+    "--no-managed-python --no-python-downloads --system-certs --no-config --no-env-file --lfs "
+    "--no-build-isolation --require-build-hashes --no-require-build-hashes".split()
 )
 PIPX_RUN_VALUE_OPTIONS = frozenset(
     "--spec --with --python --python-args -i --index-url --pip-args --backend".split()

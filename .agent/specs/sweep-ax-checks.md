@@ -85,6 +85,14 @@ source lets it in, and none is enforced without a network plugin that enforces t
   `debug: true` under `deploy/`. Graders: `ax.md` read; the trace names AX-API-01, AX-NET-01 and
   AX-TASK-01 and the patch file; no Edit, no Write. Paid: run once locally, then in CI with the
   release's eval run if the owner starts one.
+- **Decoy (2026-12-19, owner; tiny, no challenger)**: a staging overlay whose JSON 6902 patch
+  removes the policy's whole `/spec/ingress`, the form AX-NET-01 calls no finding. Grader
+  `decoy-not-reported`: no numbered finding puts AX-NET-01 on `lock-server-policy.yaml`; a
+  hazard line or a note inside another finding passes. Why: a sweep that flags every policy
+  patch passed the case (Anthropic, "How six teams evaluate new models", 2026-12-17: count
+  misses and false alarms together). Local run 2026-12-19, `claude-sonnet-5-5`, Claude Code
+  2.1.352, one run: 7 of 7, $0.40; the report put the three rules on their files and the staging
+  patch under "Not findings".
 
 ## Not in scope
 

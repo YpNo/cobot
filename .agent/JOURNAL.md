@@ -212,3 +212,11 @@ Proof: the owner's output on 2.1.352: in default, acceptEdits, auto and dontAsk 
 Open: CI still pins Claude Code 2.1.331 (latest 2.1.353); the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
 Next: the sweep-ax-pack decoy, if the owner wants it.
 verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)
+
+## 2026-12-19 — sweep-ax-pack counts a false alarm, and ran once
+Changed: the fixture gains a staging overlay whose JSON 6902 patch removes the policy's whole /spec/ingress (deny-all, the form AX-NET-01 calls no finding); new grader decoy-not-reported; prompt description, spec sweep-ax-checks and CHANGELOG.
+Why: the owner asked for the decoy: a sweep that flagged every policy patch passed the case (Anthropic, "How six teams evaluate new models": count misses and false alarms together).
+Proof: tests first and failing (the grader passes a compliant report, a hazard line and a note inside another finding, and fails a numbered AX-NET-01 finding on the decoy); local claude plugin eval, claude-sonnet-5-5, Claude Code 2.1.352, one run: 7 of 7, $0.40, the staging patch listed under "Not findings"; ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean. Tiny change, no challenger; no code under bin/ changed, so the full suite was not rerun.
+Open: one run is not three: CI's evals run it at --runs 3 from main only; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: on the next paid eval run, a pass without the plugin (--ablation) to find the cases every model now passes.
+verified: tree 32f46f3236f57dc08bc14295b5286664a93b6011 · pytest (sweep, eval-grader and package tests), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents

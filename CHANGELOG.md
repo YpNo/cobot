@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   covers what a command does once it runs. `scripts/spikes/probe-claude-modes.sh` checked the
   modes on Claude Code 2.1.326 and 2.1.352: none of them answers a hook's `ask` itself. Cloud and mods are
   from Claude Code's documentation, read 2026-12-19.
+- **The `sweep-ax-pack` eval counts a false alarm.** A staging overlay whose patch removes the
+  policy's whole `ingress` (which denies everything) sits beside the three real findings; the
+  case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
+  7 of 7 and listed the patch under "Not findings".
 
 ## [0.6.0] - 2026-12-08
 

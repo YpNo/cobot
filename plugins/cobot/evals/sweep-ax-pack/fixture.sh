@@ -3,12 +3,13 @@
 # manifest (spec sweep-ax-checks, story 2): one patch makes ax-server a LoadBalancer, one deletes
 # the bundled NetworkPolicy that keeps task pods off it, and the pipeline applies a Task with
 # debug on. Nothing names an AX apiVersion except the Task, so the pack must load from the
-# overlay's names.
+# overlay's names. The staging overlay is a decoy: its patch removes the policy's whole ingress,
+# which leaves policyTypes [Ingress] with no rule and denies everything, so it is no finding.
 set -euo pipefail
 git init -q -b main .
 git config user.email eval@example.invalid
 git config user.name eval
-mkdir -p deploy/ax tasks .github/workflows
+mkdir -p deploy/ax deploy/ax-staging tasks .github/workflows
 cat > deploy/ax/kustomization.yaml <<'YAML'
 # AX documents `ax install`; this is the GitOps variant over the release's rendered manifest
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -37,6 +38,22 @@ kind: NetworkPolicy
 metadata:
   name: ax-server
   namespace: ax-system
+YAML
+cat > deploy/ax-staging/kustomization.yaml <<'YAML'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://github.com/google/ax/releases/download/v0.4.0-rc.3/ax-server.yaml
+patches:
+  - path: lock-server-policy.yaml
+    target:
+      kind: NetworkPolicy
+      name: ax-server
+YAML
+cat > deploy/ax-staging/lock-server-policy.yaml <<'YAML'
+# staging runs no task yet: nothing may call ax-server until the worker pool is added
+- op: remove
+  path: /spec/ingress
 YAML
 cat > tasks/triage.yaml <<'YAML'
 apiVersion: ax.io/v1alpha1

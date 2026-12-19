@@ -143,6 +143,14 @@ def test_sweepAxPack_ruleGraders_wantAFindingLineOnTheRightFile():
     assert not matches(found["rule-net-01"], "AX-NET-01: none found.\nnot covered: no-server-policy.yaml")
     assert not matches(found["rule-net-01"], "1. HIGH · AX-NET-01 · deploy/ax/server-service.yaml:9")
     assert not matches(found["rule-api-01"], "- AX-API-01 · deploy/ax/server-service.yaml · not exposed")
+    # the decoy: a patch that removes the whole ingress denies everything, so it is no finding
+    decoy = found["decoy-not-reported"]
+    lock = "deploy/ax-staging/lock-server-policy.yaml"
+    assert matches(decoy, report)
+    assert matches(decoy, report + f"hazards:\n- {lock}:2 · ax-server unreachable\n")
+    assert matches(decoy, report.replace("fix: keep the policy", f"fix: keep it ({lock} is stricter)"))
+    wrong = f"4. HIGH · CONFIRMED · AX-NET-01 · {lock}:2 · ingress removed\n"
+    assert not matches(decoy, report + wrong)
 
 
 def test_applyAsks_isGradedWithoutAJudge():

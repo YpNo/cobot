@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The docs say what each Claude Code mode keeps of the gate.** Under auto mode the gate's
+  questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
+  personal account a mod that approves tool calls can overrule the gate; the host's sandbox
+  covers what a command does once it runs. `scripts/spikes/probe-claude-modes.sh` checked the
+  modes on Claude Code 2.1.326 and 2.1.352: none of them answers a hook's `ask` itself. Cloud and mods are
+  from Claude Code's documentation, read 2026-12-19.
+- **The `sweep-ax-pack` eval counts a false alarm.** A staging overlay whose patch removes the
+  policy's whole `ingress` (which denies everything) sits beside the three real findings; the
+  case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
+  7 of 7 and listed the patch under "Not findings".
+
+### Changed
+
+- **A builder can no longer edit the spec it is judged by (F-83).** Its prompt already said so;
+  twelve default rows now refuse `Edit` and `Write` under `.agent/specs/` for the six builders
+  (`MultiEdit` and `NotebookEdit` follow). The lead still edits specs, and a builder still
+  reads them. Not a complete lock: a `cp` or `mv` over the file is not stopped, and the rows
+  apply under Claude Code only. See `docs/configuration.md`.
+
+### Fixed
+
+- **A read agent no longer asks on `gcloud` commands written the way Google's skills write
+  them (F-82).** Every skill in `google/skills` prefixes `gcloud` with
+  `CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0 (skill:…)"`, which gcloud only adds to
+  its User-Agent. For the consultant and the learner, `gcloud projects list` was silent and the
+  prefixed form asked. The prefix is now accepted before `gcloud` when its value is a plain
+  string; any other variable, value or command asks as before.
+
 ## [0.6.0] - 2026-12-08
 
 `/cobot:security-sweep` now audits Google AX deployments: a new pack flags the unauthenticated

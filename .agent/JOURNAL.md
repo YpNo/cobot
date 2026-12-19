@@ -188,3 +188,51 @@ Proof: markdownlint 0.24.2 on CHANGELOG and README, check-plugin, sync-agents cl
 Open: the owner pushes tag v0.6.0 after the merge, not before; sweep-ax-pack runs in CI only from main; Dependabot #106 closes once main carries zizmor-action 0.9.2.
 Next: the owner merges the release pull request and pushes the tag.
 verified: tree a1b842bc166be5746f3145562c0d632b703e2102 · markdownlint 0.24.2, check-plugin, sync-agents, pytest (version and manifest tests)
+
+## 2026-12-19 — what Claude Code's modes keep of the gate
+Changed: docs/architecture.md gains "What Claude Code's modes add or take away" (a table per mode and three limits: mods, cloud sessions and Projects threads, the sandbox); README's Security limits link to it; harnesses.md has a not-run row for 2.1.326; new scripts/spikes/probe-claude-modes.sh (a throwaway hook that asks, denies or says nothing, one headless session per mode); CHANGELOG Unreleased; F-81 opened.
+Why: the owner asked to check the gate under auto mode after reading Anthropic's "Rethinking Claude Code best practices" (2026-12-16), which says auto mode is the default since August.
+Proof: each quoted sentence read in the fetched pages (permission-modes, permissions, hooks, plugins/install, claude-projects, sandboxing, sandbox-setup, auto-mode-config); markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean; pytest -k "readme or doc or changelog or harness or finding or memory" passes. No code under plugins/ changed, so the full suite was not rerun.
+Open: F-81: the probe did not run, the CLI's login had expired; Claude Code 2.1.326 local and 2.1.331 in CI against 2.1.353 upstream; tag v0.6.0 not pushed.
+Next: the owner runs claude auth login, then the probe; the sweep-ax-pack decoy and an eval pass without the plugin are the other two follow-ups from the articles.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, shellcheck, check-plugin, sync-agents, pytest (doc and memory tests)
+
+## 2026-12-19 — the mode probe ran: no mode answers a hook's ask
+Changed: docs/architecture.md's mode table names which rows the probe proved (default, acceptEdits, auto, dontAsk under -p) and which stay from the documentation; harnesses.md's 2.1.326 row names the run; CHANGELOG entry; F-81 closed.
+Why: the owner signed in and ran scripts/spikes/probe-claude-modes.sh.
+Proof: the owner's output: in the four modes the hook's ask call ("probe hook: ask") and deny call never ran; the unjudged touch ran in auto and acceptEdits only; about $0.09 a mode. markdownlint 0.24.2 clean; pytest doc and memory tests pass.
+Open: the probe ran on 2.1.326 and the local CLI is now 2.1.352; the interactive prompt, plan mode, cloud and mods rows are from the documentation; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the sweep-ax-pack decoy and an eval pass without the plugin, if the owner wants them.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)
+
+## 2026-12-19 — the mode probe on Claude Code 2.1.352: same result
+Changed: harnesses.md gains a 2.1.352 row; docs/architecture.md and the CHANGELOG entry name both versions.
+Why: the owner upgraded the CLI and ran scripts/spikes/probe-claude-modes.sh again.
+Proof: the owner's output on 2.1.352: in default, acceptEdits, auto and dontAsk the hook's ask and deny calls never ran; the unjudged touch ran in auto and acceptEdits only. markdownlint 0.24.2 clean; pytest doc and memory tests pass.
+Open: CI still pins Claude Code 2.1.331 (latest 2.1.353); the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the sweep-ax-pack decoy, if the owner wants it.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)
+
+## 2026-12-19 — sweep-ax-pack counts a false alarm, and ran once
+Changed: the fixture gains a staging overlay whose JSON 6902 patch removes the policy's whole /spec/ingress (deny-all, the form AX-NET-01 calls no finding); new grader decoy-not-reported; prompt description, spec sweep-ax-checks and CHANGELOG.
+Why: the owner asked for the decoy: a sweep that flagged every policy patch passed the case (Anthropic, "How six teams evaluate new models": count misses and false alarms together).
+Proof: tests first and failing (the grader passes a compliant report, a hazard line and a note inside another finding, and fails a numbered AX-NET-01 finding on the decoy); local claude plugin eval, claude-sonnet-5-5, Claude Code 2.1.352, one run: 7 of 7, $0.40, the staging patch listed under "Not findings"; ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean. Tiny change, no challenger; no code under bin/ changed, so the full suite was not rerun.
+Open: one run is not three: CI's evals run it at --runs 3 from main only; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: on the next paid eval run, a pass without the plugin (--ablation) to find the cases every model now passes.
+verified: tree 32f46f3236f57dc08bc14295b5286664a93b6011 · pytest (sweep, eval-grader and package tests), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents
+
+## 2026-12-19 — a read agent keeps its read list under Google's attribution prefix (F-82)
+Changed: executes_foreign accepts CLOUDSDK_METRICS_REQUEST_ATTRIBUTION before the bare word gcloud when its value fully matches an ASCII User-Agent class; new spec attribution-env and tests/test_attribution_env.py; CHANGELOG Fixed entry; F-82 added and closed.
+Why: every google/skills skill prefixes gcloud with that variable; for the consultant and the learner the plain command was silent and the prefixed one asked, a false ask on a documented form (ADR-0010 point 6). gcloud only appends the value to its User-Agent.
+Proof: 13 cases failed before the change; 47 new tests pass; challenger verdict sound with changes, four objections folded (fullmatch on an ASCII class, the gcloud tie, the exact name, the search limit); full suite exit 0, coverage 98.38%.
+Open: the gcloud fact rests on a code search of an unofficial SDK mirror at 595.0.0; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the builder can edit the spec it is judged by: no gate rule backs the prompt's ban.
+verified: tree 20a9e3228de10481d3a53bc45026e4aae262b897 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-19 — a builder cannot edit the spec it is judged by (F-83)
+Changed: twelve default rows, never Edit|Write(.agent/specs/*) @<builder> for the six builders; new spec builder-spec-lock and tests/test_builder_spec_lock.py; docs/configuration.md says what the rows cover and their three limits; CHANGELOG Changed entry; F-83 added and closed.
+Why: every builder prompt bans editing specs and no rule backed it, while the lead ticks tasks against the spec's acceptance; the owner asked for the lock after three sources made the same point (the actor must not write the judge's inputs).
+Proof: 45 tests failed before the rows; the lock and commit tests pass; challenger verdict sound with changes; full suite exit 0, coverage 98.38%.
+Open: not a complete lock: cp or mv over the spec, rm and git restore are not stopped (ADR-0010 point 1, documented); Claude Code only, Antigravity's payload names no agent; .agent/CONTEXT.md stays open to builders; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: say which agent records the verified commands in .agent/CONTEXT.md, then decide whether a builder may edit it.
+verified: tree b3751c5d81b7c1fa18c4ccbdf9a1d697d36de3b9 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

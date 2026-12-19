@@ -276,6 +276,10 @@ knowledge. Details: [docs/development.md](docs/development.md#cicd).
   are not gated), the record check is a pattern list and not a scanner, `git add .` is not
   gated (run `cobot-memory reverse check` first), and a hostile file can still exploit a parser
   bug in an inspect tool: inspect a target of unknown origin inside the sandbox.
+- Under Claude Code's auto mode the gate's questions still reach you, but two setups leave it
+  out: a cloud session or Projects thread runs without your installed plugins, and a mod that
+  approves tool calls can overrule the gate on a personal account. What each mode keeps:
+  [docs/architecture.md](docs/architecture.md#what-claude-codes-modes-add-or-take-away).
 - The gate matches commands and patterns: it stops honest and careless mistakes, not a
   determined attacker, and it is not a sandbox: a script or program the session runs is not
   read. Its model: [docs/architecture.md](docs/architecture.md#security-model). Where it stops,

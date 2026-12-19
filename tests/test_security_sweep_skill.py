@@ -183,6 +183,14 @@ def test_axEval_fixtureCarriesEachFinding_andLoadsThePack():
     assert re.search(ax_pattern(), overlay)
 
 
+def test_axEval_decoyIsAFormThePackCallsNoFinding():
+    fixture = (EVAL / "fixture.sh").read_text(encoding="utf-8")
+    decoy = fixture.split("lock-server-policy.yaml <<'YAML'", 1)[1].split("\nYAML", 1)[0]
+    assert "op: remove" in decoy and "path: /spec/ingress\n" in decoy + "\n"
+    assert re.search(ax_pattern(), decoy)  # the AX unit reads it
+    assert "Not a finding: a JSON 6902 `remove` of the whole `/spec/ingress`" in ax_section("AX-NET-01")
+
+
 @pytest.mark.parametrize("rule", ["AX-API-01", "AX-NET-01", "AX-TASK-01"])
 def test_axEval_gradesEachRuleThePackDefines(rule):
     graders = " ".join(p.read_text(encoding="utf-8") for p in (EVAL / "graders").glob("*.md"))

@@ -1049,6 +1049,10 @@ GCLOUD_MUTATING_VERBS = frozenset(
 GCLOUD_VERB_PREFIXES = ("add-", "remove-", "set-", "attach-", "detach-", "restore")
 # environment names a read-only agent may set without disabling its read list
 COSMETIC_ENV = frozenset({"NO_COLOR", "LANG", "LC_ALL", "TZ", "TERM", "COLUMNS"})
+# google/skills prefixes every gcloud call with this name; gcloud only appends it to its
+# User-Agent (spec attribution-env). Stricter than gcloud's own validator: no control character
+ATTRIBUTION_ENV = "CLOUDSDK_METRICS_REQUEST_ATTRIBUTION"
+ATTRIBUTION_VALUE_RE = re.compile(r"[A-Za-z0-9 ._/:()+-]+")
 # flags that make a read command run a program the repository may supply
 FOREIGN_FLAGS = frozenset(
     {
@@ -1123,12 +1127,17 @@ def executes_foreign(tokens: list[str]) -> bool:
     assignment outside the cosmetic names (a pager, an editor, ``PATH``, ``KUBECONFIG``,
     ``CLOUDSDK_PYTHON`` …), ``git -c`` or ``--exec-path``, a kubeconfig flag on ``kubectl``,
     ``helm`` or ``istioctl`` in any position, or a post-renderer, exec or plugin flag. Such a
-    segment never matches an agent-scoped ``allow``; the main thread is judged as before."""
+    segment never matches an agent-scoped ``allow``; the main thread is judged as before. Google's
+    attribution name with a plain value is accepted before a bare ``gcloud`` only."""
     rest = list(tokens)
+    tagged = False
     while rest:
         head = rest[0]
         if "=" in head and not head.startswith("-"):
-            if head.split("=", 1)[0] not in COSMETIC_ENV:
+            name, value = head.split("=", 1)
+            if name == ATTRIBUTION_ENV and ATTRIBUTION_VALUE_RE.fullmatch(value):
+                tagged = True
+            elif name not in COSMETIC_ENV:
                 return True
             rest.pop(0)
             continue
@@ -1137,7 +1146,9 @@ def executes_foreign(tokens: list[str]) -> bool:
             break
         rest = after
     if not rest:
-        return False
+        return tagged
+    if tagged and rest[0] != "gcloud":
+        return True
     cli = os.path.basename(rest[0])
     if cli == "rustup" or (cli in TOOLCHAIN_PROXIES and rest[1:2] and rest[1].startswith("+")):
         return True  # a toolchain may be a path: its bin/ comes first on PATH

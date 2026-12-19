@@ -19,6 +19,15 @@ All notable changes to this project are documented here. The format follows
   case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
   7 of 7 and listed the patch under "Not findings".
 
+### Fixed
+
+- **A read agent no longer asks on `gcloud` commands written the way Google's skills write
+  them (F-82).** Every skill in `google/skills` prefixes `gcloud` with
+  `CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0 (skill:…)"`, which gcloud only adds to
+  its User-Agent. For the consultant and the learner, `gcloud projects list` was silent and the
+  prefixed form asked. The prefix is now accepted before `gcloud` when its value is a plain
+  string; any other variable, value or command asks as before.
+
 ## [0.6.0] - 2026-12-08
 
 `/cobot:security-sweep` now audits Google AX deployments: a new pack flags the unauthenticated

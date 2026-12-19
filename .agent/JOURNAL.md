@@ -220,3 +220,11 @@ Proof: tests first and failing (the grader passes a compliant report, a hazard l
 Open: one run is not three: CI's evals run it at --runs 3 from main only; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
 Next: on the next paid eval run, a pass without the plugin (--ablation) to find the cases every model now passes.
 verified: tree 32f46f3236f57dc08bc14295b5286664a93b6011 · pytest (sweep, eval-grader and package tests), ruff 0.17.6, markdownlint 0.24.2, shellcheck, check-plugin, sync-agents
+
+## 2026-12-19 — a read agent keeps its read list under Google's attribution prefix (F-82)
+Changed: executes_foreign accepts CLOUDSDK_METRICS_REQUEST_ATTRIBUTION before the bare word gcloud when its value fully matches an ASCII User-Agent class; new spec attribution-env and tests/test_attribution_env.py; CHANGELOG Fixed entry; F-82 added and closed.
+Why: every google/skills skill prefixes gcloud with that variable; for the consultant and the learner the plain command was silent and the prefixed one asked, a false ask on a documented form (ADR-0010 point 6). gcloud only appends the value to its User-Agent.
+Proof: 13 cases failed before the change; 47 new tests pass; challenger verdict sound with changes, four objections folded (fullmatch on an ASCII class, the gcloud tie, the exact name, the search limit); full suite exit 0, coverage 98.38%.
+Open: the gcloud fact rests on a code search of an unofficial SDK mirror at 595.0.0; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the builder can edit the spec it is judged by: no gate rule backs the prompt's ban.
+verified: tree 20a9e3228de10481d3a53bc45026e4aae262b897 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

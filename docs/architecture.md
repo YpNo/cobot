@@ -197,16 +197,20 @@ would run outside the gate.
 
 ### What Claude Code's modes add or take away
 
-Read from Claude Code's documentation on 2026-12-19 (it describes up to 2.1.345; the latest is
-2.1.353), not yet from a live run: `scripts/spikes/probe-claude-modes.sh` checks it and is
-`not run` in [harnesses.md](harnesses.md).
+Two sources. The owner ran `scripts/spikes/probe-claude-modes.sh` on Claude Code 2.1.326
+(2026-12-19, headless, a throwaway hook in place of cobot's gate): in `default`, `acceptEdits`,
+`auto` and `dontAsk`, the call the hook asked about and the call it denied never ran, while the
+call it said nothing about ran in `auto` and `acceptEdits`. So no mode answers a hook's `ask`
+itself. The rest is from Claude Code's documentation, read the same day (it describes up to
+2.1.345): what a prompt looks like in an interactive session, subagents, cloud and mods.
 
 | Where the session runs | The gate's `ask` | The gate's `never` | Source |
 |---|---|---|---|
-| default (Manual) | prompts you | refused | hooks: PreToolUse decision control |
-| `acceptEdits`, plan | prompts you, by the same rule: the pages state nothing of their own for these two | refused | hooks |
-| auto mode (the classifier) | prompts you: "auto mode still shows you those prompts" | refused; the classifier runs after | permission-modes, auto-mode-config |
-| `claude -p`, `dontAsk` | refused: a call needing approval is denied under `-p`, and `dontAsk` "auto-denies every tool call that would otherwise prompt you" | refused | permission-modes |
+| default (Manual) | prompts you; refused under `-p` | refused | probe; hooks: PreToolUse decision control |
+| `acceptEdits` | prompts you; refused under `-p`, where a plain `touch` ran | refused | probe |
+| plan | prompts you, by the same rule: the pages state nothing of their own for plan | refused | hooks |
+| auto mode (the classifier) | prompts you: "auto mode still shows you those prompts"; refused under `-p`, where the classifier let a plain `touch` run | refused; the classifier runs after | probe; permission-modes, auto-mode-config |
+| `dontAsk` | refused: it "auto-denies every tool call that would otherwise prompt you" | refused | probe; permission-modes |
 | a subagent | as in its session: plugin hooks "also run inside subagents" | refused | hooks |
 | a cloud session, a Projects cloud thread | **no gate**: a plugin installed on your computer is not there | **no gate** | plugins/install, claude-projects |
 | any mode, with a mod that answers `tool.check` | the mod can answer for you | the mod can approve the call | permissions: precedence among rules, hooks, and mods |

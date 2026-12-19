@@ -11,8 +11,9 @@ All notable changes to this project are documented here. The format follows
 - **The docs say what each Claude Code mode keeps of the gate.** Under auto mode the gate's
   questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
   personal account a mod that approves tool calls can overrule the gate; the host's sandbox
-  covers what a command does once it runs. From Claude Code's documentation, read 2026-12-19;
-  `scripts/spikes/probe-claude-modes.sh` checks it live and has not run yet.
+  covers what a command does once it runs. `scripts/spikes/probe-claude-modes.sh` checked the
+  modes on Claude Code 2.1.326: none of them answers a hook's `ask` itself. Cloud and mods are
+  from Claude Code's documentation, read 2026-12-19.
 
 ## [0.6.0] - 2026-12-08
 

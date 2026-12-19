@@ -196,3 +196,11 @@ Proof: each quoted sentence read in the fetched pages (permission-modes, permiss
 Open: F-81: the probe did not run, the CLI's login had expired; Claude Code 2.1.326 local and 2.1.331 in CI against 2.1.353 upstream; tag v0.6.0 not pushed.
 Next: the owner runs claude auth login, then the probe; the sweep-ax-pack decoy and an eval pass without the plugin are the other two follow-ups from the articles.
 verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, shellcheck, check-plugin, sync-agents, pytest (doc and memory tests)
+
+## 2026-12-19 — the mode probe ran: no mode answers a hook's ask
+Changed: docs/architecture.md's mode table names which rows the probe proved (default, acceptEdits, auto, dontAsk under -p) and which stay from the documentation; harnesses.md's 2.1.326 row names the run; CHANGELOG entry; F-81 closed.
+Why: the owner signed in and ran scripts/spikes/probe-claude-modes.sh.
+Proof: the owner's output: in the four modes the hook's ask call ("probe hook: ask") and deny call never ran; the unjudged touch ran in auto and acceptEdits only; about $0.09 a mode. markdownlint 0.24.2 clean; pytest doc and memory tests pass.
+Open: the probe ran on 2.1.326 and the local CLI is now 2.1.352; the interactive prompt, plan mode, cloud and mods rows are from the documentation; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the sweep-ax-pack decoy and an eval pass without the plugin, if the owner wants them.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)

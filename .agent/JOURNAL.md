@@ -236,3 +236,11 @@ Proof: 45 tests failed before the rows; the lock and commit tests pass; challeng
 Open: not a complete lock: cp or mv over the spec, rm and git restore are not stopped (ADR-0010 point 1, documented); Claude Code only, Antigravity's payload names no agent; .agent/CONTEXT.md stays open to builders; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
 Next: say which agent records the verified commands in .agent/CONTEXT.md, then decide whether a builder may edit it.
 verified: tree b3751c5d81b7c1fa18c4ccbdf9a1d697d36de3b9 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-20 — every reference is reachable, and a long one says what it holds
+Changed: expert-gcp, expert-gha and expert-kubernetes name references/learned.md; ten references over 100 lines open with a Contents: line; scripts/check-plugin.py fails on a reference its SKILL.md does not name and on a long reference whose Contents: line does not match its sections; new spec reference-hygiene; CHANGELOG.
+Why: the owner asked for a hygiene pass after Google's skill-shipping rules. The survey found one real defect: cobot-memory learn --promote appends to learned.md and no SKILL.md named it, so an expert never read what was learned.
+Proof: five contract tests failed before the rules; the real plugin then failed on 13 files and prints ok now; full suite exit 0, coverage 98.38%.
+Open: the survey corrected three earlier claims and changed nothing there: the Claude Code agent files already set effort, descriptions already route to siblings where two compete, and references that name a sibling point to a file the skill names. No challenger (no gate code). The branch is local, on top of docs/gate-auto-mode (PR 108).
+Next: fold the Antigravity session's report (cobot-agy-brief.md, at the main checkout's root) when the owner has it; say who writes .agent/CONTEXT.md.
+verified: tree 9d271e7c992227ca2ce0e143f42041280d0a43b6 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

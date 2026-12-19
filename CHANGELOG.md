@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
   policy's whole `ingress` (which denies everything) sits beside the three real findings; the
   case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
   7 of 7 and listed the patch under "Not findings".
+- **Lines an expert learned are now read.** `cobot-memory learn --promote` appends to
+  `references/learned.md`, and no `SKILL.md` named that file in `expert-gcp`, `expert-gha` and
+  `expert-kubernetes`. They name it now, and `scripts/check-plugin.py` fails on a reference its
+  `SKILL.md` does not name. A reference over 100 lines with two sections or more also opens with
+  a `Contents:` line the check reads back; ten references gained one.
 
 ### Changed
 

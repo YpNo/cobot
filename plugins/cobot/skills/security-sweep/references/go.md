@@ -2,6 +2,10 @@
 
 Loads for `.go` files and applies `core.md` through Go idioms. Rule ids are `GO-<CAT>-<nn>`.
 
+Contents: Injection & process · TLS & crypto · HTTP server & client · Deserialization & parsing ·
+Errors, logging, secrets · Concurrency & resources · Build, config, supply chain · Verification
+commands (read-only)
+
 ## Injection & process
 
 - **GO-EXEC-01** `exec.Command("sh", "-c", ...)` or `bash -c` with an interpolated argument. The argument-slice

@@ -5,6 +5,9 @@ read-only calls answered from the main thread. cobot ships no server and no cred
 owner registers each one, as for Stitch (decision 27). Whether a repository uses them is its
 CONTEXT.md line `gcp-mcp: yes | no`, asked once (expert-gcp, "The opt-in").
 
+Contents: What is established · Per repository (on `gcp-mcp: yes`) · Setup, by the owner · How the
+cobot treats them
+
 ## What is established
 
 - [verified 2026-11-11 · src: exp: curl -X POST https://<service>.googleapis.com/mcp tools/list, no credentials] `tools/list` answers without credentials and annotates every read tool with `readOnlyHint`. `logging` (6 tools), `monitoring` and `cloudresourcemanager` expose reads only; `container` (19 reads, 8 writes), `run`, `bigquery`, `compute`, `sqladmin`, `firestore`, `pubsub` and `iam` also expose writes. No server answered at `https://storage.googleapis.com/mcp`, `secretmanager`, `artifactregistry` or `cloudbuild` that day.

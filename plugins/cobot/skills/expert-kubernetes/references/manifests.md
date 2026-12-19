@@ -2,6 +2,10 @@
 
 Dated lines live in `versions.md`. Replace the image digest from the registry, never invent one.
 
+Contents: Namespace with the restricted profile · Deployment that passes `restricted` · Default
+deny, then DNS and the one ingress · HTTPRoute on a shared Gateway (GKE) · Kustomize overlay · Helm
+release in a pipeline (Helm 4)
+
 ## Namespace with the restricted profile
 
 ```yaml

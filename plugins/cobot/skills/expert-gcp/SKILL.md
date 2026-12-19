@@ -19,7 +19,8 @@ user-invocable: false
 Versions, dates and sources: `references/versions.md`. Roles, federation snippets and the
 service-agent table: `references/iam.md`. Universes (sovereign clouds, Google Cloud Dedicated):
 `references/universe.md`. Google's remote MCP servers (setup, guard, proof):
-`references/mcp.md`. Re-verify a line the brief flags stale (versions after 30 days, idiom
+`references/mcp.md`. Lines promoted by `/cobot:learn`, not yet filed: `references/learned.md`.
+Re-verify a line the brief flags stale (versions after 30 days, idiom
 after 90). Terraform idiom and the check chain are `lang-terraform`'s; this skill is what the
 `google` provider needs on top. A Terraform apply runs only from a saved plan, at the owner's
 prompt; `gcloud` reads are silent, anything that creates, changes, deletes, deploys, enables,

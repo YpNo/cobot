@@ -22,7 +22,8 @@ user-invocable: false
 # expert-kubernetes
 
 Versions, dates and sources: `references/versions.md`. Ready manifests (restricted Deployment,
-HTTPRoute, default-deny NetworkPolicy, PDB): `references/manifests.md`. Re-verify a line the
+HTTPRoute, default-deny NetworkPolicy, PDB): `references/manifests.md`. Lines promoted by `/cobot:learn`, not yet filed: `references/learned.md`.
+Re-verify a line the
 brief flags stale (versions after 30 days, idiom after 90). Images are `expert-containers`'s,
 the cluster and its IAM `expert-gcp`'s, the mesh `expert-service-mesh`'s. Renders, lint and
 reads are silent; `apply`, `delete`, `patch`, `scale`, `rollout restart`, `exec`,

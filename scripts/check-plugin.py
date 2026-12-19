@@ -27,6 +27,11 @@ PROTOCOL_MAX_CHARS = 3400  # protocol.md is injected into every session (docs/02
 KNOWLEDGE_PREFIXES = ("lang-", "expert-", "fw-")  # the prefixes _cobot_knowledge tracks for staleness
 KNOWLEDGE_LINE = re.compile(r"- \[(verified|reported|assumed) \d{4}-\d{2}-\d{2} · src: ")
 FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n", re.S)
+# a reference read in part hides its later sections: past this size it opens with their names
+REFERENCE_CONTENTS_LINES = 100
+CONTENTS = re.compile(r"^Contents: (.+?)(?:\n\n|\Z)", re.M | re.S)
+CODE_FENCE = re.compile(r"^```.*?^```", re.M | re.S)
+SECTION = re.compile(r"^## (.+)$", re.M)
 # an Agent call that omits the flag may start in the background, and the skill reports before the
 # agent; the desktop app has no such flag, so the skill also waits (F-35, spec builder-proof-hosts)
 FOREGROUND = ("`run_in_background: false` where the host offers it", "wait for every hand-back")
@@ -272,6 +277,32 @@ def knowledge_problems(skill: Path, text: str, fields: dict[str, str]) -> list[s
     return problems
 
 
+def contents_problem(reference: Path) -> str | None:
+    """A reference over the size with two sections or more names them before the first one, in
+    order, each entry the start of its heading (``Contents: a · b``)."""
+    text = reference.read_text(encoding="utf-8")
+    sections = SECTION.findall(CODE_FENCE.sub("", text))
+    if len(text.splitlines()) <= REFERENCE_CONTENTS_LINES or len(sections) < 2:
+        return None
+    listed = CONTENTS.search(text.split("\n## ", 1)[0])
+    entries = [" ".join(e.split()) for e in re.split(r"\s+·\s+", listed.group(1))] if listed else []
+    if len(entries) == len(sections) and all(s.startswith(e) for s, e in zip(sections, entries, strict=True)):
+        return None
+    need = f"needs 'Contents: …' naming its {len(sections)} sections in order"
+    return f"{reference}: over {REFERENCE_CONTENTS_LINES} lines, {need}"
+
+
+def reference_problems(skill: Path, text: str) -> list[str]:
+    """A reference its SKILL.md does not name is never read; a long one says what it holds."""
+    problems = []
+    for reference in sorted(skill.parent.glob("references/*.md")):
+        if reference.name not in text:
+            problems.append(f"{reference}: SKILL.md does not name it")
+        if problem := contents_problem(reference):
+            problems.append(problem)
+    return problems
+
+
 def skill_problems(skill: Path) -> list[str]:
     text = skill.read_text(encoding="utf-8")
     fields = frontmatter(text)
@@ -288,7 +319,7 @@ def skill_problems(skill: Path) -> list[str]:
         problems.append(f"{skill}: description {len(fields['description'])} chars (max {DESCRIPTION_MAX})")
     if skill.parent.name.startswith(KNOWLEDGE_PREFIXES):
         problems.extend(knowledge_problems(skill, text, fields))
-    return problems
+    return problems + reference_problems(skill, text)
 
 
 def agent_problems(plugin: Path) -> tuple[list[str], int]:

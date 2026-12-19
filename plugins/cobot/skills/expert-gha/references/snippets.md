@@ -2,6 +2,10 @@
 
 SHAs from `actions.md` (2026-11-06). Replace `make …` with the project's verified commands.
 
+Contents: ci.yml — push to main and PRs · release.yml — tag, changelog gate, attestation, gh release
+· OIDC to Google Cloud (Direct Workload Identity Federation) · Composite action —
+`.github/actions/<name>/action.yml` · .github/dependabot.yml
+
 ## ci.yml — push to main and PRs
 
 ```yaml

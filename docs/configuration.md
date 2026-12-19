@@ -82,6 +82,19 @@ over any allow, so a builder still reports its change and the lead commits it. A
 does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
 Under Antigravity the payload names no agent, and these rows do not apply there.
 
+A builder cannot edit the spec it is judged by. Twelve default rows refuse the edit tools under
+`.agent/specs/` by agent name, `never Edit(.agent/specs/*) @<builder>` and the same for `Write`,
+for the six builders; `MultiEdit` and `NotebookEdit` follow them. The lead ticks the tasks, and
+a builder reports what the spec gets wrong under `Open:`. Three limits:
+
+- The pattern matches at any depth, so a builder is also refused on a fixture kept under a
+  folder named `.agent/specs/` (`tests/fixtures/.agent/specs/x.md`). A `never` has no allow
+  line: have the lead write those files.
+- It is not a complete lock. A script that writes the file is refused for everyone, but a
+  builder that copies or moves another file over the spec (`cp`, `mv`) is not stopped; the lead
+  sees it in `git status`. Deleting the spec or restoring it from git is not stopped either.
+- Claude Code only, as for the commit rows.
+
 The other verbs that make a commit ask for everyone, the lead included: `git revert`,
 `git cherry-pick` and `git am`. The commit allow line does not cover them. `git merge` and
 `git pull` stay silent. `git rebase --exec <command>` (and `-x`) runs the command it is given

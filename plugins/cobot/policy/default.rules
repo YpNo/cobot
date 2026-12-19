@@ -950,6 +950,21 @@ never Bash(git commit*) @rust-builder # the lead commits; report the change inst
 never Bash(git commit*) @terraform-builder # the lead commits; report the change instead
 never Bash(git commit*) @typescript-builder # the lead commits; report the change instead
 never Bash(git commit*) @reader # the lead commits; report the change instead
+# who edits a spec: the lead. A builder is judged against it, so its edit tools are refused there by
+# name (spec builder-spec-lock); it still reads the spec. A copy or a move over the file by a shell
+# command is composed to pass the gate, outside the model (ADR-0010). Claude Code only, as above.
+never Edit(.agent/specs/*) @builder # the lead owns the spec; report under Open instead
+never Edit(.agent/specs/*) @go-builder # the lead owns the spec; report under Open instead
+never Edit(.agent/specs/*) @python-builder # the lead owns the spec; report under Open instead
+never Edit(.agent/specs/*) @rust-builder # the lead owns the spec; report under Open instead
+never Edit(.agent/specs/*) @terraform-builder # the lead owns the spec; report under Open instead
+never Edit(.agent/specs/*) @typescript-builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @go-builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @python-builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @rust-builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @terraform-builder # the lead owns the spec; report under Open instead
+never Write(.agent/specs/*) @typescript-builder # the lead owns the spec; report under Open instead
 allow Bash(git status*) @reader
 allow Bash(git log*) @reader
 allow Bash(git show*) @reader

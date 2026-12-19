@@ -228,3 +228,11 @@ Proof: 13 cases failed before the change; 47 new tests pass; challenger verdict 
 Open: the gcloud fact rests on a code search of an unofficial SDK mirror at 595.0.0; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
 Next: the builder can edit the spec it is judged by: no gate rule backs the prompt's ban.
 verified: tree 20a9e3228de10481d3a53bc45026e4aae262b897 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents
+
+## 2026-12-19 — a builder cannot edit the spec it is judged by (F-83)
+Changed: twelve default rows, never Edit|Write(.agent/specs/*) @<builder> for the six builders; new spec builder-spec-lock and tests/test_builder_spec_lock.py; docs/configuration.md says what the rows cover and their three limits; CHANGELOG Changed entry; F-83 added and closed.
+Why: every builder prompt bans editing specs and no rule backed it, while the lead ticks tasks against the spec's acceptance; the owner asked for the lock after three sources made the same point (the actor must not write the judge's inputs).
+Proof: 45 tests failed before the rows; the lock and commit tests pass; challenger verdict sound with changes; full suite exit 0, coverage 98.38%.
+Open: not a complete lock: cp or mv over the spec, rm and git restore are not stopped (ADR-0010 point 1, documented); Claude Code only, Antigravity's payload names no agent; .agent/CONTEXT.md stays open to builders; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: say which agent records the verified commands in .agent/CONTEXT.md, then decide whether a builder may edit it.
+verified: tree b3751c5d81b7c1fa18c4ccbdf9a1d697d36de3b9 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents

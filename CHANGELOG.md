@@ -19,6 +19,14 @@ All notable changes to this project are documented here. The format follows
   case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
   7 of 7 and listed the patch under "Not findings".
 
+### Changed
+
+- **A builder can no longer edit the spec it is judged by (F-83).** Its prompt already said so;
+  twelve default rows now refuse `Edit` and `Write` under `.agent/specs/` for the six builders
+  (`MultiEdit` and `NotebookEdit` follow). The lead still edits specs, and a builder still
+  reads them. Not a complete lock: a `cp` or `mv` over the file is not stopped, and the rows
+  apply under Claude Code only. See `docs/configuration.md`.
+
 ### Fixed
 
 - **A read agent no longer asks on `gcloud` commands written the way Google's skills write

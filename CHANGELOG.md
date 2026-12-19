@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The docs say what each Claude Code mode keeps of the gate.** Under auto mode the gate's
+  questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
+  personal account a mod that approves tool calls can overrule the gate; the host's sandbox
+  covers what a command does once it runs. From Claude Code's documentation, read 2026-12-19;
+  `scripts/spikes/probe-claude-modes.sh` checks it live and has not run yet.
+
 ## [0.6.0] - 2026-12-08
 
 `/cobot:security-sweep` now audits Google AX deployments: a new pack flags the unauthenticated

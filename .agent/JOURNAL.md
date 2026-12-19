@@ -188,3 +188,11 @@ Proof: markdownlint 0.24.2 on CHANGELOG and README, check-plugin, sync-agents cl
 Open: the owner pushes tag v0.6.0 after the merge, not before; sweep-ax-pack runs in CI only from main; Dependabot #106 closes once main carries zizmor-action 0.9.2.
 Next: the owner merges the release pull request and pushes the tag.
 verified: tree a1b842bc166be5746f3145562c0d632b703e2102 · markdownlint 0.24.2, check-plugin, sync-agents, pytest (version and manifest tests)
+
+## 2026-12-19 — what Claude Code's modes keep of the gate
+Changed: docs/architecture.md gains "What Claude Code's modes add or take away" (a table per mode and three limits: mods, cloud sessions and Projects threads, the sandbox); README's Security limits link to it; harnesses.md has a not-run row for 2.1.326; new scripts/spikes/probe-claude-modes.sh (a throwaway hook that asks, denies or says nothing, one headless session per mode); CHANGELOG Unreleased; F-81 opened.
+Why: the owner asked to check the gate under auto mode after reading Anthropic's "Rethinking Claude Code best practices" (2026-12-16), which says auto mode is the default since August.
+Proof: each quoted sentence read in the fetched pages (permission-modes, permissions, hooks, plugins/install, claude-projects, sandboxing, sandbox-setup, auto-mode-config); markdownlint 0.24.2, shellcheck, check-plugin, sync-agents clean; pytest -k "readme or doc or changelog or harness or finding or memory" passes. No code under plugins/ changed, so the full suite was not rerun.
+Open: F-81: the probe did not run, the CLI's login had expired; Claude Code 2.1.326 local and 2.1.331 in CI against 2.1.353 upstream; tag v0.6.0 not pushed.
+Next: the owner runs claude auth login, then the probe; the sweep-ax-pack decoy and an eval pass without the plugin are the other two follow-ups from the articles.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, shellcheck, check-plugin, sync-agents, pytest (doc and memory tests)

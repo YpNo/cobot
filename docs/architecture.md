@@ -194,3 +194,33 @@ failed and 1.5.9 stops at one, so the shim does not rely on its exit code: its l
 always a decision line. Its settings, config, grants and every customization root's hook and
 plugin files are `never` rows in the default layer, for both runtimes: a hook written there
 would run outside the gate.
+
+### What Claude Code's modes add or take away
+
+Read from Claude Code's documentation on 2026-12-19 (it describes up to 2.1.345; the latest is
+2.1.353), not yet from a live run: `scripts/spikes/probe-claude-modes.sh` checks it and is
+`not run` in [harnesses.md](harnesses.md).
+
+| Where the session runs | The gate's `ask` | The gate's `never` | Source |
+|---|---|---|---|
+| default (Manual) | prompts you | refused | hooks: PreToolUse decision control |
+| `acceptEdits`, plan | prompts you, by the same rule: the pages state nothing of their own for these two | refused | hooks |
+| auto mode (the classifier) | prompts you: "auto mode still shows you those prompts" | refused; the classifier runs after | permission-modes, auto-mode-config |
+| `claude -p`, `dontAsk` | refused: a call needing approval is denied under `-p`, and `dontAsk` "auto-denies every tool call that would otherwise prompt you" | refused | permission-modes |
+| a subagent | as in its session: plugin hooks "also run inside subagents" | refused | hooks |
+| a cloud session, a Projects cloud thread | **no gate**: a plugin installed on your computer is not there | **no gate** | plugins/install, claude-projects |
+| any mode, with a mod that answers `tool.check` | the mod can answer for you | the mod can approve the call | permissions: precedence among rules, hooks, and mods |
+
+Three limits follow, none of them the gate's to close (ADR-0010 point 1):
+
+- **A mod outranks the gate on a personal setup.** Without managed settings, a
+  `managed-mcp.json` or a Team or Enterprise login, "the mod can approve a call that a
+  `PreToolUse` hook blocked" and skip its prompt. With one of those, a blocked call stays
+  blocked. Install a mod that approves tool calls only if you would let it overrule cobot.
+- **Cloud work runs without cobot** unless you add the plugin to your claude.ai account. The
+  gate asks before `claude --cloud`; a thread a Projects session starts never passes the gate.
+  What holds there is the repository's CI and branch protection.
+- **The gate reads the command, not what the command does.** Claude Code's sandbox covers that
+  half: `sandbox.enabled`, and `sandbox.credentials.envVars` with `{"name": "HASS_TOKEN",
+  "mode": "deny"}` removes a token from every sandboxed command, whatever its spelling. Hooks,
+  the gate included, run outside the sandbox. The sandbox "isn't a security boundary" either.

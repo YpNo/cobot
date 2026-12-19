@@ -204,3 +204,11 @@ Proof: the owner's output: in the four modes the hook's ask call ("probe hook: a
 Open: the probe ran on 2.1.326 and the local CLI is now 2.1.352; the interactive prompt, plan mode, cloud and mods rows are from the documentation; the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
 Next: the sweep-ax-pack decoy and an eval pass without the plugin, if the owner wants them.
 verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)
+
+## 2026-12-19 — the mode probe on Claude Code 2.1.352: same result
+Changed: harnesses.md gains a 2.1.352 row; docs/architecture.md and the CHANGELOG entry name both versions.
+Why: the owner upgraded the CLI and ran scripts/spikes/probe-claude-modes.sh again.
+Proof: the owner's output on 2.1.352: in default, acceptEdits, auto and dontAsk the hook's ask and deny calls never ran; the unjudged touch ran in auto and acceptEdits only. markdownlint 0.24.2 clean; pytest doc and memory tests pass.
+Open: CI still pins Claude Code 2.1.331 (latest 2.1.353); the branch is not pushed, on the owner's word; tag v0.6.0 not pushed.
+Next: the sweep-ax-pack decoy, if the owner wants it.
+verified: tree 88fcf003cdfda83d52130e4b7cd22c9dd9e42c07 · markdownlint 0.24.2, pytest (doc and memory tests)

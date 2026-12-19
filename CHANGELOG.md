@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows
   questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
   personal account a mod that approves tool calls can overrule the gate; the host's sandbox
   covers what a command does once it runs. `scripts/spikes/probe-claude-modes.sh` checked the
-  modes on Claude Code 2.1.326: none of them answers a hook's `ask` itself. Cloud and mods are
+  modes on Claude Code 2.1.326 and 2.1.352: none of them answers a hook's `ask` itself. Cloud and mods are
   from Claude Code's documentation, read 2026-12-19.
 
 ## [0.6.0] - 2026-12-08

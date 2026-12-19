@@ -197,8 +197,9 @@ would run outside the gate.
 
 ### What Claude Code's modes add or take away
 
-Two sources. The owner ran `scripts/spikes/probe-claude-modes.sh` on Claude Code 2.1.326
-(2026-12-19, headless, a throwaway hook in place of cobot's gate): in `default`, `acceptEdits`,
+Two sources. The owner ran `scripts/spikes/probe-claude-modes.sh` on Claude Code 2.1.326 and
+again on 2.1.352, with the same result (2026-12-19, headless, a throwaway hook in place of
+cobot's gate): in `default`, `acceptEdits`,
 `auto` and `dontAsk`, the call the hook asked about and the call it denied never ran, while the
 call it said nothing about ran in `auto` and `acceptEdits`. So no mode answers a hook's `ask`
 itself. The rest is from Claude Code's documentation, read the same day (it describes up to

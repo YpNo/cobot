@@ -260,3 +260,11 @@ Proof: 2.1.331 (npm pack, read as bytes, never run) holds 219 option declaration
 Open: hidden options of 2.1.352 cannot be read and ask as unknown; the script has not run in CI yet, and CI's help may differ from a signed-in machine's; how commander treats an option after accept-program was not run. F-85: claude update --help and its like ask while the docs say help stays silent.
 Next: F-85, then push when the owner says.
 verified: tree 8e0dedf125f602b6fc78d2ca61e9e25deeebd133 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents, claude-options
+
+## 2026-12-20 — help on a self-changing claude subcommand stays silent (F-85)
+Changed: nested_reason returns nothing when -h or --help is the first word after a subcommand read before any --, so claude install|update|upgrade|purge|import|setup-token|ultrareview --help are silent; new spec claude-subcommand-help and tests/test_claude_subcommand_help.py; docs/configuration.md says which help forms are silent; F-85 closed; F-86 opened and closed.
+Why: the owner asked for F-85. claude update --help is the form the help itself advertises; it asked like the command, and the docs said it stayed silent (ADR-0010 point 6).
+Proof: ten help forms failed before the change and pass; every still-asks row (a word before help, --help=x, -hx, claude --help update, claude -- update --help) and every silent-as-before row passed before and after; challenger verdict sound with changes, folded; full suite exit 0, coverage 98.38%.
+Open: claude install --force --help and claude install stable --help are help in commander and keep the ask, the price of a rule that needs no option table. F-86 (claude -- auth logout --help is silent) was closed by the owner as outside the model, after the suite began; no test reads .agent/. The commander behaviour after -- comes from a model on stock commander 11 and 14, not from the real binary.
+Next: push chore/skill-hygiene and open one PR when the owner says; fold the Antigravity report when the owner has it.
+verified: tree b3c5e2fa7e70b121ab3f8a599090b4940c247329 · full suite (98.38%), ruff 0.17.6, markdownlint 0.24.2, check-plugin, sync-agents, claude-options

@@ -288,7 +288,9 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
   ending in `@anthropic-ai/claude-code/cli.js` is read as `claude`.
 - **Claude Code changing itself.** `claude install`, `update`, `upgrade`, `purge`, `import`,
   `auto-mode reset` and `setup-token` ask, and so do `claude auth login`, `auth logout`, and `rm`
-  with `--discard-unpushed` or `--force-remove-worktree`. Their `--help` stays silent.
+  with `--discard-unpushed` or `--force-remove-worktree`. Help stays silent: `-h` or `--help` as the
+  first word after the subcommand (`claude update --help`), and anywhere after `auth`, `rm` and
+  `auto-mode`.
 - **Where Claude Code's traffic goes.** Setting an API endpoint asks:
   - `ANTHROPIC_BASE_URL`, and the Bedrock, Bedrock Mantle, Vertex, Foundry, AWS and Google Cloud
     `_BASE_URL` variants;

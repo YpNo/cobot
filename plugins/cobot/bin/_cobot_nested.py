@@ -173,7 +173,10 @@ def nested_reason(argv: list[str], folders: Folders = HERE) -> str | None:
         if subcommand is None:  # the first word that is not an option or an option's value
             subcommand = word if word in SUBCOMMANDS else ""
             if subcommand and subcommand not in SESSION_SUBCOMMANDS:
-                return subcommand_reason(subcommand, words[index + 1 :])
+                rest = words[index + 1 :]
+                if rest[:1] in (["-h"], ["--help"]):  # help only: no word before it can take it as a
+                    return None  # value, and no ``--`` makes it an operand (spec claude-subcommand-help)
+                return subcommand_reason(subcommand, rest)
         index += 1
     after = words[index + 1 : index + 2] if index < len(words) else []
     if subcommand is None and after and after[0] in SUBCOMMANDS:  # ``claude -- update`` (T06 review)

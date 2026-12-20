@@ -52,6 +52,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **`claude update --help` no longer asks (F-85).** Help on a subcommand that changes Claude Code
+  (`install`, `update`, `upgrade`, `purge`, `import`, `setup-token`, `ultrareview`) asked like the
+  command itself, though the docs said it stayed silent. It is silent when `-h` or `--help` is
+  the first word after the subcommand. A word before it, or `--` before the subcommand, keeps
+  the ask.
 - **A read agent no longer asks on `gcloud` commands written the way Google's skills write
   them (F-82).** Every skill in `google/skills` prefixes `gcloud` with
   `CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0 (skill:…)"`, which gcloud only adds to

@@ -263,7 +263,10 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
   alias `i`, `update`, `init`, `eval --trust-plugin`, `prune`, `configure --values-stdin`, any
   `disable`, a marketplace removed or refreshed, and `tag --push` ask.
 - **A nested session the gate may not govern asks.** Claude Code's options are read from the
-  binary's own table (2.1.311, hidden options included):
+  binary's own table (2.1.311 and 2.1.331, hidden options included). Since 2.1.352 the binary no
+  longer shows that table, so the gate follows what `claude --help` and `claude agents --help`
+  document, compared on the CI pin by `scripts/claude-options.py`; an option it does not know
+  asks:
   - the options that switch the hooks off ask, wherever they sit: `--bare`, `--safe-mode`,
     `--restricted`, and `--setting-sources` without both `user` and `project`;
   - so do settings, a permission answerer or code from outside the session
@@ -345,6 +348,11 @@ both runtimes:
 - **Claude Code 2.1.331.** `--managed-settings-in-initialize`, `--initialize-fields` and
   `--routine` ask wherever they sit, value slots included. `--trusted-folder`, the gateway
   options, `--web` and `--discard` ask with their own reasons. `--max-cost` stays silent.
+- **Claude Code 2.1.352.** `claude accept-program` followed by any word asks: it lets Claude
+  Code run a copy of `git`, `gh` or `bwrap` that it set aside because a command may have put it
+  there, and Claude Code says to run it in your own terminal. Alone, it lists and stays silent.
+  `--allow-account-switch` asks with its own reason: it continues another account's session
+  under the current sign-in.
 - **Within the hook's time limit.** A command over 32768 characters is refused without being
   read. Under Claude Code, the hook refuses once 7 s pass since its process began, below its
   10 s timeout, past which Claude Code runs the call with no decision. Both say to split the

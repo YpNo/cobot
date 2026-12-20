@@ -47,6 +47,9 @@ jobs:
         run: |
           claude plugin validate plugins/cobot --strict
           claude plugin validate . --strict
+      # fails when the pinned Claude Code documents an option or subcommand the gate's table lacks
+      - name: Compare the gate's claude options with the pinned binary
+        run: python3 scripts/claude-options.py
       - name: Test with coverage
         run: pytest --cov=plugins/cobot/bin --cov-report=term-missing --cov-fail-under=85
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0

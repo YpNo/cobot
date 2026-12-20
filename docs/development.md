@@ -103,9 +103,12 @@ scripts/spikes/smoke-agy.sh` for agy. Their results go into [harnesses.md](harne
 ## CI/CD
 
 `ci.yml` runs on every pull request and every push to `main`: ruff, shellcheck, the plugin contract check,
-plugin and marketplace validation, pytest with the 85 % coverage gate, markdownlint and zizmor,
+plugin and marketplace validation, the `claude` option comparison, pytest with the 85 % coverage gate, markdownlint and zizmor,
 with one aggregator check (`ci-ok`). The eval job runs only on manual dispatch with the `evals`
-input:
+input. Moving the Claude Code pin (three `npm install` lines) fails the comparison when the
+new version documents an option or a subcommand the gate's table lacks;
+`python3 scripts/claude-options.py` prints each one, and the fix goes in
+`plugins/cobot/bin/_cobot_nested.py` with a spec, since a new subcommand may need an ask.
 
 ```bash
 gh workflow run ci.yml --repo YpNo/cobot --ref main -f evals=true

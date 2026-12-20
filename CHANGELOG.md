@@ -32,8 +32,14 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - **CI installs Claude Code 2.1.352** in all three places (was 2.1.331). The plugin and the
-  marketplace validate on it. The gate's table of `claude` options was last compared at 2.1.331:
-  an option it does not know asks, so a newer one costs a question, not a hole (F-84).
+  marketplace validate on it.
+- **The gate's table of `claude` options follows 2.1.352 (F-84).**
+  `claude accept-program <path>` was silent; it now asks. It lets Claude Code run a copy of
+  `git`, `gh` or `bwrap` that it set aside because a command may have put it there, which Claude
+  Code leaves to your own terminal. `--allow-account-switch` still asks, with a reason that says
+  what it does. `scripts/claude-options.py` compares the table with the help of the pinned
+  binary, and CI runs it, so the next pin fails until the table follows. Options that 2.1.352
+  hides can no longer be read from the binary; one the gate does not know asks.
 - **The lead records in `.agent/CONTEXT.md`.** `lang-fallback` and `lang-terraform` told whoever
   read them to record a command there, while every builder is told never to edit `.agent/`. Both
   now say the lead records it from the builder's report. No gate row: see

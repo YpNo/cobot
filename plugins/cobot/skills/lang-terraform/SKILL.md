@@ -27,7 +27,8 @@ decision; re-check any line the brief flags stale (versions after 30 days, idiom
 
 **Binary.** `.opentofu-version`, `*.tofu` files, `tofu` in CI or the Makefile, or a lock file whose
 provider sources read `registry.opentofu.org/...` → `tofu`. Otherwise `terraform`. Never mix the two
-on one state. Below, `tf` means whichever was detected; record it in `.agent/CONTEXT.md`.
+on one state. Below, `tf` means whichever was detected; the lead records it in
+`.agent/CONTEXT.md` (a builder names it in its report).
 
 | Step | Command | Note |
 |---|---|---|

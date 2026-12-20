@@ -95,6 +95,11 @@ a builder reports what the spec gets wrong under `Open:`. Three limits:
   sees it in `git status`. Deleting the spec or restoring it from git is not stopped either.
 - Claude Code only, as for the commit rows.
 
+`.agent/CONTEXT.md` is the lead's too, by prompt and not by a gate row. The lead writes it in
+onboard, spec, build and wrap. Every builder's prompt says never to edit `.agent/`, and the two
+language skills that say to record a command there (`lang-fallback`, `lang-terraform`) say the
+lead records it from the builder's report.
+
 The other verbs that make a commit ask for everyone, the lead included: `git revert`,
 `git cherry-pick` and `git am`. The commit allow line does not cover them. `git merge` and
 `git pull` stay silent. `git rebase --exec <command>` (and `-x`) runs the command it is given

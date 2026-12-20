@@ -23,9 +23,21 @@ All notable changes to this project are documented here. The format follows
   `expert-kubernetes`. They name it now, and `scripts/check-plugin.py` fails on a reference its
   `SKILL.md` does not name. A reference over 100 lines with two sections or more also opens with
   a `Contents:` line the check reads back; ten references gained one.
+- **`expert-ui` points at two outside tools when the owner has them.** With the
+  `modern-web-guidance` skill installed, the expert asks it which platform feature to use before
+  a library or a polyfill. With Chrome DevTools MCP registered, its audit step also reads the
+  accessibility tree and runs Lighthouse in a real browser; the gate asks before each of those
+  calls. Neither is installed or fetched by cobot.
 
 ### Changed
 
+- **CI installs Claude Code 2.1.352** in all three places (was 2.1.331). The plugin and the
+  marketplace validate on it. The gate's table of `claude` options was last compared at 2.1.331:
+  an option it does not know asks, so a newer one costs a question, not a hole (F-84).
+- **The lead records in `.agent/CONTEXT.md`.** `lang-fallback` and `lang-terraform` told whoever
+  read them to record a command there, while every builder is told never to edit `.agent/`. Both
+  now say the lead records it from the builder's report. No gate row: see
+  `docs/configuration.md`.
 - **A builder can no longer edit the spec it is judged by (F-83).** Its prompt already said so;
   twelve default rows now refuse `Edit` and `Write` under `.agent/specs/` for the six builders
   (`MultiEdit` and `NotebookEdit` follow). The lead still edits specs, and a builder still

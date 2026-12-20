@@ -37,7 +37,9 @@ The repository is the authority, not this file and not model memory. Versions an
 
 ## Record in `.agent/CONTEXT.md`
 
-Under the verified-commands heading, one line per command, with the proof:
+The file is the lead's: the lead records, and a builder never edits `.agent/`, so as a builder
+put the same line in your report. Under the verified-commands heading, one line per command,
+with the proof:
 `- test: make test  [verified 2026-11-06 · exp: exit 0, 42 tests]`.
 Keys: `format`, `lint`, `test-focused`, `test-all`, `build`, `typecheck` (omit what does not
 exist; never invent a key). Facts about the repository that took more than one lookup (an

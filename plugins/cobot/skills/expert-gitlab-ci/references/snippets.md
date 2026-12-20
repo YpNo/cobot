@@ -4,6 +4,9 @@ Copy, then replace the commands with CONTEXT.md's verified table and the digest 
 `versions.md` younger than 30 days. Semantics verified 2026-11-08 on docs.gitlab.com (see
 `versions.md`).
 
+Contents: `.gitlab-ci.yml` — merge requests, default branch, tags, weekly · OIDC to a cloud (no
+stored key) · Weekly schedule
+
 ## `.gitlab-ci.yml` — merge requests, default branch, tags, weekly
 
 ```yaml

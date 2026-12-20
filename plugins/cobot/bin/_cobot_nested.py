@@ -7,6 +7,10 @@ The table is the binary's own option list (Claude Code 2.1.311: the commander sp
 value shape as commander reads it: none; required (the next word, even one starting with a
 dash); optional (the next word only when it is not an option); variadic (words up to the next
 option). An option the table lacks asks (Q1): a new release may add one that switches hooks off.
+
+Since 2.1.352 the binary holds no readable option list, so the table follows what its help
+documents (spec claude-options-352): ``scripts/claude-options.py`` compares the two on the CI pin,
+and a hidden option a later release adds asks as unknown.
 """
 
 from __future__ import annotations
@@ -30,7 +34,8 @@ _LONG_BY_SHAPE = {
         "--status --strict-mcp-config --strict --text --tmux --trust-plugin --trust-workspace "
         "--values-stdin --verbose --xaa --yes --bg --background --help --version "
         # 2.1.331 (spec gate-f63-f65, story 7; the ci-claude-pin diff)
-        "--discard --gateway-json --managed-settings-in-initialize --organization-gateway --web"
+        "--discard --gateway-json --managed-settings-in-initialize --organization-gateway --web "
+        "--allow-account-switch"  # 2.1.352 (spec claude-options-352)
     ),
     REQUIRED: (
         "--ablation --accept-command --advisor --agent-color --agent-id --agent-name --agent --agents "
@@ -88,7 +93,8 @@ SHORT_OPTIONS = {
 # Claude Code's subcommands; ``agents`` dispatches sessions with its own options, read the same way
 SUBCOMMANDS = frozenset(
     "agents attach auth auto-mode doctor gateway import install logs mcp plugin plugins purge "
-    "respawn rm setup-token stop kill ultrareview update upgrade help".split()
+    "respawn rm setup-token stop kill ultrareview update upgrade help "
+    "accept-program".split()  # 2.1.352
 )
 SESSION_SUBCOMMANDS = frozenset({"agents"})
 DISCARDING_RM = frozenset({"--discard-unpushed", "--force-remove-worktree"})  # ``claude rm --help``
@@ -134,6 +140,7 @@ ELSEWHERE = frozenset(
 )
 GATEWAYS = frozenset({"--organization-gateway", "--gateway-json"})  # 2.1.331 (Q7), the F-66 class
 DISCARDING = frozenset({"--discard"})  # 2.1.331 (Q7), the F-69 class
+ACCOUNT_SWITCH = frozenset({"--allow-account-switch"})  # 2.1.352: Claude Code refuses without it
 NAMES = frozenset({"claude", "claude-code"})
 Folders = list[str] | tuple[str, ...] | None  # where a segment may run; None when unknown
 
@@ -166,7 +173,10 @@ def nested_reason(argv: list[str], folders: Folders = HERE) -> str | None:
         if subcommand is None:  # the first word that is not an option or an option's value
             subcommand = word if word in SUBCOMMANDS else ""
             if subcommand and subcommand not in SESSION_SUBCOMMANDS:
-                return subcommand_reason(subcommand, words[index + 1 :])
+                rest = words[index + 1 :]
+                if rest[:1] in (["-h"], ["--help"]):  # help only: no word before it can take it as a
+                    return None  # value, and no ``--`` makes it an operand (spec claude-subcommand-help)
+                return subcommand_reason(subcommand, rest)
         index += 1
     after = words[index + 1 : index + 2] if index < len(words) else []
     if subcommand is None and after and after[0] in SUBCOMMANDS:  # ``claude -- update`` (T06 review)
@@ -186,6 +196,8 @@ def subcommand_reason(subcommand: str, rest: list[str]) -> str | None:
     verb = next((word for word in rest if not word.startswith("-")), None)
     if {"-h", "--help"} & set(rest):  # help only (T07 review)
         return None
+    if subcommand == "accept-program" and rest:  # alone, it lists what Claude Code set aside
+        return "claude accept-program lets Claude Code run a program it set aside: for your own terminal"
     if subcommand == "auto-mode" and verb == "reset":
         return "claude auto-mode reset resets the auto mode classifier's configuration"
     if subcommand == "auth" and verb in ("login", "logout"):  # T07, F-69
@@ -256,6 +268,8 @@ def option_reason(name: str, values: list[str], folders: Folders = HERE) -> str 
         return f"claude {name} sends the session's prompts and transcript through a gateway"
     if name in DISCARDING:
         return f"claude {name} may drop work: unpushed commits or a worktree"
+    if name in ACCOUNT_SWITCH:
+        return f"claude {name} continues another account's session under the current sign-in"
     return None
 
 

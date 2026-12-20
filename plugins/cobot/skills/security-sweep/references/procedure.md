@@ -5,6 +5,9 @@ those, in this order, and no other. Read-only: change nothing, commit nothing, r
 Enumerate before judging, anchor every finding to a file and line, and end each step `done` or
 `failed: <reason>`.
 
+Contents: Trust-boundary inventory · Packs · Scanners · History · Accepted risks · Checking ·
+Ranking · The unit's report · The checking pass
+
 ## Trust-boundary inventory
 
 Inventory, not findings. Within your unit's paths: the shape (`service`, `library`, `cli`,

@@ -82,6 +82,20 @@ pre-1.0 packages exactly and re-read the protocol version: v1.0 still takes brea
 Before choosing it, compare MCP Apps (HTML in a sandboxed iframe), AG-UI (a transport A2UI can
 ride on) and AI SDK generative UI (tool results mapped to your own React components).
 
+## Outside help
+
+Two tools the owner may have installed; neither replaces the non-negotiables above. Facts and
+versions: `references/web.md`.
+
+- **Which platform feature, and where it runs.** With the `modern-web-guidance` skill present,
+  ask it before reaching for a library or a polyfill (popover, anchor positioning, view
+  transitions, container queries). Absent: answer from the references and say it is not
+  installed; installing it is the owner's call.
+- **The built screen in a browser.** With Chrome DevTools MCP registered by the owner
+  (`mcp__*chrome-devtools*` tools present), step 5 also reads the accessibility tree
+  (`take_snapshot`), runs `lighthouse_audit` and walks the focus order with `press_key`. The
+  gate asks before each of these calls: the browser acts with the owner's sign-ins.
+
 ## Device profiles
 
 | profile | input | rules that change |
@@ -104,7 +118,7 @@ ride on) and AI SDK generative UI (tool results mapped to your own React compone
    system, never pasted as is (`references/stitch.md`). Without Stitch: lay the screen out in
    text (regions in reading order, states, focus order) and build from the component system.
 5. **Audit** every screen with the ui consult (`/cobot:consult ui`) before calling it done; findings carry
-   the criterion number.
+   the criterion number. With Chrome DevTools MCP, add the browser checks (Outside help).
 
 ## Pitfalls
 

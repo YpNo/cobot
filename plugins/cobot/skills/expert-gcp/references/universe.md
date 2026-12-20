@@ -17,6 +17,11 @@ prefix** (a project-ID and service-agent qualifier). Neither is derivable from t
 shared stem is a coincidence. Configure both, never compute one from the other, and test with a
 pair that shares no stem (`example-apis.test` with `zzz`) so an accidental derivation fails.
 
+Contents: Rule 1 — endpoints belong to whoever is the client · Rule 2 — never hardcode a
+service-agent email · Rule 3 — prefixed project IDs break identifier parsing · Rule 4 — what does
+not change (do not "fix" these) · Rule 5 — some services do not exist in a universe · Audit greps ·
+Provider and gcloud
+
 ## Rule 1 — endpoints belong to whoever is the client
 
 Terraform module: the caller sets `universe_domain` on `google` and `google-beta`; the module

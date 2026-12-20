@@ -3,6 +3,10 @@
 Dated lines live in `versions.md`. The root namespace is `istio-system` unless the installation
 set another.
 
+Contents: Mesh-wide STRICT, with a dated per-namespace exception · Allow nothing, then allow by
+principal · Require a JWT · Ambient namespace with a waypoint · Sidecar namespace on a revision ·
+Telemetry defaults · Egress: registry only plus one external host · Checks that go with every change
+
 ## Mesh-wide STRICT, with a dated per-namespace exception
 
 ```yaml

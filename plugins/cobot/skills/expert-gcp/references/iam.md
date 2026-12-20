@@ -2,6 +2,10 @@
 
 Dated lines live in `versions.md`; this file is the snippets and tables the expert copies.
 
+Contents: Roles: what to grant instead of a basic role · Workload Identity Federation for GitHub
+Actions (Terraform) · Workload Identity Federation for GitLab CI · Workload Identity Federation for
+GKE · Service agents through the provider · Deny and organisation policies worth setting once
+
 ## Roles: what to grant instead of a basic role
 
 | Need | Grant | Not |

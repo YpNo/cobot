@@ -18,9 +18,32 @@ All notable changes to this project are documented here. The format follows
   policy's whole `ingress` (which denies everything) sits beside the three real findings; the
   case fails when the sweep reports it as AX-NET-01. A local run on `claude-sonnet-5-5` scored
   7 of 7 and listed the patch under "Not findings".
+- **Lines an expert learned are now read.** `cobot-memory learn --promote` appends to
+  `references/learned.md`, and no `SKILL.md` named that file in `expert-gcp`, `expert-gha` and
+  `expert-kubernetes`. They name it now, and `scripts/check-plugin.py` fails on a reference its
+  `SKILL.md` does not name. A reference over 100 lines with two sections or more also opens with
+  a `Contents:` line the check reads back; ten references gained one.
+- **`expert-ui` points at two outside tools when the owner has them.** With the
+  `modern-web-guidance` skill installed, the expert asks it which platform feature to use before
+  a library or a polyfill. With Chrome DevTools MCP registered, its audit step also reads the
+  accessibility tree and runs Lighthouse in a real browser; the gate asks before each of those
+  calls. Neither is installed or fetched by cobot.
 
 ### Changed
 
+- **CI installs Claude Code 2.1.352** in all three places (was 2.1.331). The plugin and the
+  marketplace validate on it.
+- **The gate's table of `claude` options follows 2.1.352 (F-84).**
+  `claude accept-program <path>` was silent; it now asks. It lets Claude Code run a copy of
+  `git`, `gh` or `bwrap` that it set aside because a command may have put it there, which Claude
+  Code leaves to your own terminal. `--allow-account-switch` still asks, with a reason that says
+  what it does. `scripts/claude-options.py` compares the table with the help of the pinned
+  binary, and CI runs it, so the next pin fails until the table follows. Options that 2.1.352
+  hides can no longer be read from the binary; one the gate does not know asks.
+- **The lead records in `.agent/CONTEXT.md`.** `lang-fallback` and `lang-terraform` told whoever
+  read them to record a command there, while every builder is told never to edit `.agent/`. Both
+  now say the lead records it from the builder's report. No gate row: see
+  `docs/configuration.md`.
 - **A builder can no longer edit the spec it is judged by (F-83).** Its prompt already said so;
   twelve default rows now refuse `Edit` and `Write` under `.agent/specs/` for the six builders
   (`MultiEdit` and `NotebookEdit` follow). The lead still edits specs, and a builder still
@@ -29,6 +52,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **`claude update --help` no longer asks (F-85).** Help on a subcommand that changes Claude Code
+  (`install`, `update`, `upgrade`, `purge`, `import`, `setup-token`, `ultrareview`) asked like the
+  command itself, though the docs said it stayed silent. It is silent when `-h` or `--help` is
+  the first word after the subcommand. A word before it, or `--` before the subcommand, keeps
+  the ask.
 - **A read agent no longer asks on `gcloud` commands written the way Google's skills write
   them (F-82).** Every skill in `google/skills` prefixes `gcloud` with
   `CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0 (skill:…)"`, which gcloud only adds to

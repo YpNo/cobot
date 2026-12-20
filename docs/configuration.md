@@ -95,6 +95,11 @@ a builder reports what the spec gets wrong under `Open:`. Three limits:
   sees it in `git status`. Deleting the spec or restoring it from git is not stopped either.
 - Claude Code only, as for the commit rows.
 
+`.agent/CONTEXT.md` is the lead's too, by prompt and not by a gate row. The lead writes it in
+onboard, spec, build and wrap. Every builder's prompt says never to edit `.agent/`, and the two
+language skills that say to record a command there (`lang-fallback`, `lang-terraform`) say the
+lead records it from the builder's report.
+
 The other verbs that make a commit ask for everyone, the lead included: `git revert`,
 `git cherry-pick` and `git am`. The commit allow line does not cover them. `git merge` and
 `git pull` stay silent. `git rebase --exec <command>` (and `-x`) runs the command it is given
@@ -258,7 +263,10 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
   alias `i`, `update`, `init`, `eval --trust-plugin`, `prune`, `configure --values-stdin`, any
   `disable`, a marketplace removed or refreshed, and `tag --push` ask.
 - **A nested session the gate may not govern asks.** Claude Code's options are read from the
-  binary's own table (2.1.311, hidden options included):
+  binary's own table (2.1.311 and 2.1.331, hidden options included). Since 2.1.352 the binary no
+  longer shows that table, so the gate follows what `claude --help` and `claude agents --help`
+  document, compared on the CI pin by `scripts/claude-options.py`; an option it does not know
+  asks:
   - the options that switch the hooks off ask, wherever they sit: `--bare`, `--safe-mode`,
     `--restricted`, and `--setting-sources` without both `user` and `project`;
   - so do settings, a permission answerer or code from outside the session
@@ -280,7 +288,9 @@ Claude Code started from Bash (.agent/specs/gate-f58.md), in both runtimes:
   ending in `@anthropic-ai/claude-code/cli.js` is read as `claude`.
 - **Claude Code changing itself.** `claude install`, `update`, `upgrade`, `purge`, `import`,
   `auto-mode reset` and `setup-token` ask, and so do `claude auth login`, `auth logout`, and `rm`
-  with `--discard-unpushed` or `--force-remove-worktree`. Their `--help` stays silent.
+  with `--discard-unpushed` or `--force-remove-worktree`. Help stays silent: `-h` or `--help` as the
+  first word after the subcommand (`claude update --help`), and anywhere after `auth`, `rm` and
+  `auto-mode`.
 - **Where Claude Code's traffic goes.** Setting an API endpoint asks:
   - `ANTHROPIC_BASE_URL`, and the Bedrock, Bedrock Mantle, Vertex, Foundry, AWS and Google Cloud
     `_BASE_URL` variants;
@@ -340,6 +350,11 @@ both runtimes:
 - **Claude Code 2.1.331.** `--managed-settings-in-initialize`, `--initialize-fields` and
   `--routine` ask wherever they sit, value slots included. `--trusted-folder`, the gateway
   options, `--web` and `--discard` ask with their own reasons. `--max-cost` stays silent.
+- **Claude Code 2.1.352.** `claude accept-program` followed by any word asks: it lets Claude
+  Code run a copy of `git`, `gh` or `bwrap` that it set aside because a command may have put it
+  there, and Claude Code says to run it in your own terminal. Alone, it lists and stays silent.
+  `--allow-account-switch` asks with its own reason: it continues another account's session
+  under the current sign-in.
 - **Within the hook's time limit.** A command over 32768 characters is refused without being
   read. Under Claude Code, the hook refuses once 7 s pass since its process began, below its
   10 s timeout, past which Claude Code runs the call with no decision. Both say to split the

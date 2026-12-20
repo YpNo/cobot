@@ -38,3 +38,8 @@ days, idiom after 90 (`cobot-memory knowledge --stale expert-ui`).
 - [verified 2026-11-08 · src: https://practicaltypography.com/line-length.html] Butterick: 45–90 characters per line; body text 15–25 px on the web.
 - [verified 2026-11-08 · src: https://developer.apple.com/design/human-interface-guidelines/accessibility] Apple HIG: default control 44×44 pt (iOS, iPadOS, watchOS), platform minimum 28×28 pt; default type 17 pt, minimum 11 pt.
 - [verified 2026-11-08 · src: https://developer.android.com/guide/topics/ui/accessibility/apps] Android: touch targets ≥ 48×48 dp (8 dp apart per Google accessibility help); 8 dp layout grid, 4 dp for icons and type.
+
+## Outside help, installed by the owner
+
+- [verified 2026-12-20 · src: https://github.com/GoogleChrome/modern-web-guidance] Modern Web Guidance (Apache-2.0; npm `modern-web-guidance` 1.0.5 is latest; stewarded by the Chrome, Edge, Firefox and MDN teams) ships a `modern-web-guidance` skill whose CLI returns short guides on recent platform features with their browser support: `search "<task>"`, `retrieve <id>`, `legacy-scan <dir>`; Node.js 22 or later.
+- [verified 2026-12-20 · src: https://github.com/ChromeDevTools/chrome-devtools-mcp/tree/main/skills] Chrome DevTools MCP 1.17.0 (2026-12-17, BSD-3-Clause) ships skills beside its server, `a11y-debugging` and `debug-optimize-lcp` among them. Page tools take a `pageId` from `list_pages` or `new_page`; `take_snapshot` returns the accessibility tree, `lighthouse_audit` a scored report with the failing elements.

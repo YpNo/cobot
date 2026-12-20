@@ -317,3 +317,70 @@ def test_check_policyDefaultRulesMissingOrRulesDslUnderRulesDir_fails(contract, 
     (plugin / "rules" / "default.rules").write_text("never Bash(rm -rf /)\n")
     problems = contract.check(plugin)
     assert any("rules/default.rules" in p and "prompt rule" in p for p in problems)
+
+
+def reference(folder: Path, name: str, text: str) -> None:
+    (folder / "references").mkdir(exist_ok=True)
+    (folder / "references" / name).write_text(text)
+
+
+def long_reference(
+    contents: str = "", sections: tuple[str, ...] = ("Roles: what to grant", "Federation")
+) -> str:
+    body = "".join(f"## {title}\n\n" + "line\n" * 60 + "\n" for title in sections)
+    return f"# Title\n\nIntro.\n\n{contents}{body}"
+
+
+def test_check_referenceItsSkillDoesNotName_fails(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", "named\n")
+    reference(folder, "learned.md", "never read\n")
+    problems = contract.check(plugin)
+    assert any("learned.md" in p and "SKILL.md does not name it" in p for p in problems)
+    assert not any("a.md" in p for p in problems)
+
+
+def test_check_longReferenceWithoutContents_fails(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", long_reference())
+    assert any("a.md" in p and "Contents:" in p for p in contract.check(plugin))
+
+
+def test_check_longReferenceWithItsSectionsInOrder_passes(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", long_reference("Contents: Roles · Federation\n\n"))
+    assert contract.check(plugin) == []
+
+
+def test_check_contentsWrappedOverTwoLines_passes(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", long_reference("Contents: Roles: what to grant ·\nFederation\n\n"))
+    assert contract.check(plugin) == []
+
+
+@pytest.mark.parametrize(
+    "contents", ["Contents: Roles\n\n", "Contents: Federation · Roles\n\n", "Contents: Roles · Other\n\n"]
+)
+def test_check_contentsThatDoNotMatchTheSections_fails(contract, plugin, contents):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", long_reference(contents))
+    assert any("a.md" in p and "Contents:" in p for p in contract.check(plugin))
+
+
+def test_check_shortReference_needsNoContents(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", "# Title\n\n## One\n\nx\n\n## Two\n\ny\n")
+    assert contract.check(plugin) == []
+
+
+def test_check_longReferenceWithOneSection_needsNoContents(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    reference(folder, "a.md", long_reference(sections=("Only",)) + "line\n" * 60)
+    assert contract.check(plugin) == []
+
+
+def test_check_headingInsideACodeFence_isNotASection(contract, plugin):
+    folder = skill(plugin, "ship", "s", body="Read `references/a.md`.\n")
+    fenced = "# Title\n\n## Only\n\n```yaml\n## a comment\n```\n\n" + "line\n" * 120
+    reference(folder, "a.md", fenced)
+    assert contract.check(plugin) == []

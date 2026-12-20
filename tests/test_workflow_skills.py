@@ -94,3 +94,20 @@ def test_skills_neverTellTheLeadToPassAnAgyModel():
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
         body = skill.read_text(encoding="utf-8")
         assert 'Model="pro"' not in body and "pass `Model`" not in body, skill.parent.name
+
+
+def test_langSkills_sayTheLeadRecordsInContext():
+    # every builder is told never to edit .agent/, and a builder reads these two skills
+    for builder in sorted((PLUGIN / "agent-defs").glob("*builder.md")):
+        assert "edit `.agent/`" in builder.read_text(encoding="utf-8"), builder.stem
+    for skill in ("lang-fallback", "lang-terraform"):
+        assert "the lead records" in text(skill), skill
+
+
+def test_expertUi_namesOutsideHelpAsTheOwnersInstall():
+    ui = text("expert-ui")
+    assert "`modern-web-guidance` skill" in ui and "mcp__*chrome-devtools*" in ui
+    assert "@latest" not in ui  # installing is the owner's call, never a moving tag run by an agent
+    web = (SKILLS / "expert-ui" / "references" / "web.md").read_text(encoding="utf-8")
+    for source in ("GoogleChrome/modern-web-guidance", "ChromeDevTools/chrome-devtools-mcp"):
+        assert source in web, source

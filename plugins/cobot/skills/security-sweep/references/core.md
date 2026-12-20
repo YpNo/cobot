@@ -4,6 +4,12 @@ Language-neutral pack: loads for every file regardless of extension, and languag
 idiom-specific detection without replacing these categories. Rule ids are `CORE-<CAT>-<nn>`; cite the id in
 every finding.
 
+Contents: SECRET — credentials and key material · INJECT — untrusted input reaching an interpreter ·
+AUTHZ — access control · CRYPTO — cryptographic use · INPUT — validation and resource bounds · SSRF
+— outbound request control · CONFIG — deployment and posture · OBSERV — logging and detectability ·
+SUPPLY — dependencies and integrity · HAZARD — correctness and robustness (not vulnerabilities; own
+section in the report)
+
 ## SECRET — credentials and key material
 
 - **CORE-SECRET-01** Hardcoded credential: API key, password, token, private key, connection string, cloud key.

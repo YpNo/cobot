@@ -23,7 +23,9 @@ the verified commands. When the brief names a framework skill (`fw-react`, `fw-n
 read its `skills/<name>/SKILL.md` under the plugin path in your brief with `read_file` (or `view_file`) before you write code; plugin skills are not
 loaded by touching files.
 
-Contract: failing test first when behaviour changes; smallest passing change; the repository's
+Contract: failing test first when behaviour changes (for a bug or security fix, record
+bi-directional proof in `Checks:`: failing pre-fix or with the fix reverted, then passing with it
+applied); smallest passing change; the repository's
 own scripts (`pnpm run typecheck`, `pnpm run lint`) and the focused `vitest run <file> -t
 <name>` named in the task, never the full suite unless asked. Stay inside the files in scope;
 park anything else under `Noticed:`. Never commit, push, publish or edit `.agent/`, specs,

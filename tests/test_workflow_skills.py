@@ -111,3 +111,21 @@ def test_expertUi_namesOutsideHelpAsTheOwnersInstall():
     web = (SKILLS / "expert-ui" / "references" / "web.md").read_text(encoding="utf-8")
     for source in ("GoogleChrome/modern-web-guidance", "ChromeDevTools/chrome-devtools-mcp"):
         assert source in web, source
+
+
+def test_buildersAndBuild_requireBidirectionalProofForFixes():
+    for folder in ("agent-defs", "claude-agents", "agents"):
+        for builder in sorted((PLUGIN / folder).glob("*builder.md")):
+            body = builder.read_text(encoding="utf-8")
+            assert "bi-directional proof" in body, f"{folder}/{builder.name}"
+            assert "reverted" in body, f"{folder}/{builder.name}"
+    build = text("build")
+    assert "bi-directional proof" in build and "vacuous" in build
+    wrap = text("wrap")
+    assert "bi-directional proof" in wrap and "vacuous-pass" in wrap
+
+
+def test_debug_checksPriorDebugRecordsAndKnowledgeBeforeProbing():
+    debug = text("debug")
+    assert "debug/*.md" in debug and "knowledge/*.md" in debug
+    assert debug.index("debug/*.md") < debug.index("4. **Probe.**")

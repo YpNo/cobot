@@ -31,6 +31,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Bi-directional proof for bug/security fixes and prior-incident lookup in `/cobot:debug`.**
+  All six builders (`agent-defs/*builder.md`, synced to `claude-agents/` and `agents/`) and
+  `/cobot:build` now require bi-directional proof in `Checks:` on bug and security fixes (a
+  failing run before the fix or with only the fix reverted, then a passing run with it applied)
+  to prevent vacuous passes; `/cobot:wrap` flags missing reverse proof as a vacuous-pass risk.
+  `/cobot:debug` step 3 now greps `<cobot-memory path>/debug/*.md` and `knowledge/*.md` for the
+  symptom or error class before spawning probes so recurring incidents reuse past root causes.
 - **CI installs Claude Code 2.1.352** in all three places (was 2.1.331). The plugin and the
   marketplace validate on it.
 - **The gate's table of `claude` options follows 2.1.352 (F-84).**

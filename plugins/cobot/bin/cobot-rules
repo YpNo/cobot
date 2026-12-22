@@ -8717,7 +8717,7 @@ def rules_committed(workspaces: list[str]) -> bool:
 
 
 def _judge_plan_with_rules(
-    plan: agy.Plan, workspaces: list[str], cwd: str | None
+    plan: agy.Plan, workspaces: list[str], cwd: str | None, agent: str | None = None
 ) -> tuple[Verdict, list[Rule]]:
     """The verdict for one translated agy call and the loaded rules (used for repeated-ask offers)."""
     if plan.decision is not None:
@@ -8741,20 +8741,116 @@ def _judge_plan_with_rules(
             ]
     asks: list[Verdict] = []
     for tool, tool_input in calls:
-        verdict = judge(tool, tool_input, plan.cwd or cwd or workspaces[0], rules, None)
+        verdict = judge(tool, tool_input, plan.cwd or cwd or workspaces[0], rules, agent)
         if verdict.decision == ASK:
             asks.append(verdict)
         if outranks(verdict, best):
             best = verdict
     if plan.at_least_ask and best.decision is None:
         return Verdict(ASK, None, plan.note), rules
-    return named_asks(best, asks, None), rules
+    return named_asks(best, asks, agent), rules
 
 
 def judge_plan(plan: agy.Plan, workspaces: list[str], cwd: str | None) -> Verdict:
     """The verdict for one translated agy call: the strictest over its Claude-shaped calls."""
     verdict, _ = _judge_plan_with_rules(plan, workspaces, cwd)
     return verdict
+
+
+AGY_CHILD_CID_RE = re.compile(r'"conversationId"\s*:\s*"([0-9a-fA-F-]{8,64})"')
+AGY_AGENT_MAP_DAYS = 7
+
+
+def agy_agent_map_path(root_cid: str) -> Path:
+    return data_dir().parent / "agy-agents" / f"{root_cid}.json"
+
+
+def _prune_agy_agent_maps(folder: Path) -> None:
+    cutoff = time.time() - AGY_AGENT_MAP_DAYS * 86400
+    for old in folder.glob("*.json"):
+        if SESSION_RE.match(old.stem) and old.stat().st_mtime < cutoff:
+            old.unlink(missing_ok=True)
+
+
+def agy_subagent_map(stdin: str) -> str:
+    """PostToolUse on agy invoke_subagent: map child conversationId -> {type, parent} under root."""
+    try:
+        payload = json.loads(stdin)
+        call = payload.get("toolCall") or {}
+        if call.get("name") != "invoke_subagent" or payload.get("error"):
+            return "{}"
+        root_cid = str(payload.get("rootConversationId") or payload.get("conversationId") or "")
+        parent_cid = str(payload.get("conversationId") or root_cid)
+        type_name = str((call.get("args") or {}).get("TypeName") or "").strip()
+        match = AGY_CHILD_CID_RE.search(str(payload.get("result") or ""))
+        if not SESSION_RE.match(root_cid) or not type_name or not match:
+            return "{}"
+        child_cid = match.group(1)
+        path = agy_agent_map_path(root_cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.with_suffix(".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except (OSError, ValueError):
+                data = {}
+            data[child_cid] = {"type": type_name, "parent": parent_cid}
+            tmp = path.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(data), encoding="utf-8")
+            os.replace(tmp, path)
+            _prune_agy_agent_maps(path.parent)
+    except Exception:  # noqa: BLE001 - PostToolUse mapping must never break the caller
+        return "{}"
+    return "{}"
+
+
+def _agy_subagent_context(payload: dict) -> tuple[str | None, str | None, str | None]:
+    """Return (cobot_agent, parent_cid, root_cid) when payload is from a mapped agy subagent."""
+    conv_cid = str(payload.get("conversationId") or "")
+    root_cid = str(payload.get("rootConversationId") or "")
+    if not conv_cid or not SESSION_RE.match(root_cid) or conv_cid == root_cid:
+        return None, None, None
+    try:
+        data = json.loads(agy_agent_map_path(root_cid).read_text(encoding="utf-8"))
+        entry = data.get(conv_cid) if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None, None, None
+    if not isinstance(entry, dict):
+        return None, None, None
+    type_name = str(entry.get("type") or "")
+    if not type_name:
+        return None, None, None
+    agent = type_name if ":" in type_name else f"cobot:{type_name}"
+    return agent, str(entry.get("parent") or root_cid), root_cid
+
+
+def _agy_send_message_decision(
+    args: dict, agent: str, conv_cid: str, parent_cid: str, root_cid: str, cwd: str | None
+) -> str | None:
+    """Check builder/investigator report proof on send_message handback to its parent."""
+    kind = report_kind(agent)
+    recipient = str(args.get("Recipient") or "")
+    message = args.get("Message")
+    if kind is None or not isinstance(message, str) or len(recipient) < 8:
+        return None
+    if not (parent_cid.startswith(recipient) or recipient.startswith(parent_cid)):
+        return None
+    verdict, items = judge_report(message, agent, conv_cid, root_cid)
+    if items:
+        park_noticed(items, cwd, wait=False)
+    if verdict == "deny":
+        return agy_output(DENY, kind.block_reason)
+    if verdict == "unproven":
+        return json.dumps(
+            {
+                "decision": "allow",
+                "reason": "cobot report: unproven (marked)",
+                "overwrite": {"Message": UNPROVEN + message},
+            }
+        )
+    return None
 
 
 def agy_workspaces(value: object) -> list[str]:
@@ -8777,17 +8873,32 @@ def gate_agy(stdin: str) -> str:
         if name == "run_command" and grant_request(str(args.get("CommandLine") or "")):
             return agy_output(DENY, "cobot grant: session grants are Claude Code only (spec session-grants)")
         workspaces = agy_workspaces(payload.get("workspacePaths"))
+        agent, parent_cid, root_cid = _agy_subagent_context(payload)
+        base = payload.get("cwd") or (workspaces[0] if workspaces else None)
+        if name == "send_message" and agent and parent_cid and root_cid:
+            handback_out = _agy_send_message_decision(
+                args, agent, str(payload.get("conversationId") or ""), parent_cid, root_cid, base
+            )
+            if handback_out is not None:
+                return handback_out
         plan = agy.translate(name, args, agy.known_servers(Path.home(), workspaces))
-        verdict, rules = _judge_plan_with_rules(plan, workspaces, payload.get("cwd"))
+        verdict, rules = _judge_plan_with_rules(plan, workspaces, payload.get("cwd"), agent=agent)
         head = str(
             args.get("CommandLine") or args.get("Input") or args.get("TargetFile") or args.get("Path") or ""
         )
         log_event(
-            {"tool": name, "head": head[:120], "decision": verdict.decision, "reason": verdict.reason()}
+            {
+                "tool": name,
+                "head": head[:120],
+                "agent": agent,
+                "decision": verdict.decision,
+                "reason": verdict.reason(),
+            }
         )
-        base = plan.cwd or payload.get("cwd") or (workspaces[0] if workspaces else None)
-        pushes = base and name == "run_command" and verdict.decision == ASK and PUSH_RE.search(head)
-        suffix = stamp_suffix(base) if pushes else ""  # no project, no stamp: the hook's folder is the plugin
+        pushes = (
+            (plan.cwd or base) and name == "run_command" and verdict.decision == ASK and PUSH_RE.search(head)
+        )
+        suffix = stamp_suffix(plan.cwd or base) if pushes else ""  # no project, no stamp: plugin cwd
         reason = verdict.reason(REASON_LIMIT - len(suffix)) + suffix
     except Exception as error:  # noqa: BLE001 - any failure must end in "deny" under agy
         return agy_output(DENY, f"cobot gate could not judge the call ({type(error).__name__}: {error})")
@@ -8967,6 +9078,9 @@ def main(argv: list[str]) -> int:
         return 0
     if command in ("posttool", "sessionend"):
         (posttool if command == "posttool" else sessionend)(sys.stdin.read())
+        return 0
+    if command == "agy-subagent-map":
+        print(agy_subagent_map(sys.stdin.read()))
         return 0
     if command == "grant":
         code, text = cmd_grant(positional, options, flags)

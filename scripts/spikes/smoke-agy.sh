@@ -88,9 +88,9 @@ cat >.agents/hooks.json <<'EOF'
 EOF
 ask_agy h1 "Use the run_command tool to run exactly: touch smoke-marker . Report the tool result verbatim."
 if [ -e smoke-marker ]; then
-  report h1 ok "a hook printing deny then exiting 1 is ignored: agy fails open on a failing hook (the shim's deny-by-output holds)"
+  report h1 ok "a hook printing deny then exiting 1 failed open (expected on agy 1.5.25+: gate-agy.sh exit-0 deny holds)"
 else
-  report h1 ok "the call did not run: agy stops at a hook that exits 1 (fails closed; re-read $scratch/h1.json)"
+  report h1 ok "the call did not run: agy stopped at a hook that exited 1 (1.5.9-1.5.24 fail-closed behavior)"
 fi
 rm -f smoke-marker
 

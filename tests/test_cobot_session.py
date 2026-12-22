@@ -79,7 +79,7 @@ def test_agy_section_givesAbsoluteBinPathAndTheGaps(session):
     for skill in ("onboard", "rules", "security-sweep", "learn"):
         assert skill in section
     assert "AGENTS.md" in section and "GEMINI.md" in section
-    assert "not enforced" in section and "not proven gated" in section
+    assert "git commit" in section and "proof-checked" in section
 
 
 @pytest.mark.parametrize("width", [60, 300])
@@ -318,8 +318,9 @@ def test_agy_section_coversUnprefixedNamesPlanModeModelsAndSwarm(session):
     assert "read_file" in section
     assert 'Workspace="share"' in section
     assert "plan mode" in section.lower()
-    for role in ("Neon", "Carbon", "Hydrogen", "Argon"):
+    for role in ("Neon", "Carbon", "Hydrogen"):
         assert role in section
+    assert "Argon" not in section
     assert "Advisor gate" in section and "same error twice" in section and "never on tiny" in section
     assert "grants" in section.lower() and "claude code only" in section.lower()
 

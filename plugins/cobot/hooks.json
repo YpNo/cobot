@@ -18,6 +18,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^invoke_subagent$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/posttool-agy.sh",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

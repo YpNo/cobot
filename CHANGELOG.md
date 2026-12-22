@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Antigravity `1.6.1` parity: subagent identity, agent-scoped rules, and `send_message` report
+  proof (`cobot-agy-report-2.md`, `.agent/specs/agy-161-parity.md`).**
+  - Added `PostToolUse` (`^invoke_subagent$` → `hooks/posttool-agy.sh` → `cobot-rules
+    agy-subagent-map`) to record `child_conversationId -> {type, parent}` under `rootConversationId`
+    (`$XDG_DATA_HOME/cobot/agy-agents/<root>.json`), enabling `@builder` `git commit` refusal,
+    `@builder` `.agent/specs/` edit/write lock (F-83), and `@reader` read list + F-82
+    `CLOUDSDK_METRICS_REQUEST_ATTRIBUTION` enforcement under `agy`.
+  - Added automated builder/investigator report proof & `Noticed:` parking on `agy` `send_message`
+    handbacks to the parent (`deny` once on missing proof, then `allow` with `overwrite.Message`
+    prefixed `UNPROVEN:`).
+  - Updated `docs/reference/antigravity-mechanics.md`, `docs/harnesses.md` (`1.6.1`),
+    `.agent/CONTEXT.md`, `scripts/spikes/smoke-agy.sh` (`h1` fail-open since `1.5.25`),
+    `_cobot_agy.py` (`learner` `/swarm` model off Argon → `gemini-4-hydrogen-high`), and
+    `cobot-session` `agy_section()`.
+
 - **The docs say what each Claude Code mode keeps of the gate.** Under auto mode the gate's
   questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
   personal account a mod that approves tool calls can overrule the gate; the host's sandbox

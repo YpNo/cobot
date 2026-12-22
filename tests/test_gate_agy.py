@@ -488,6 +488,10 @@ def test_rootHooksJson_routesEveryToolThroughTheShim():
     assert entry["matcher"] == ".*"
     (hook,) = entry["hooks"]
     assert hook == {"type": "command", "command": "sh ./hooks/gate-agy.sh", "timeout": 10}
+    (post_entry,) = group["PostToolUse"]
+    assert post_entry["matcher"] == "^invoke_subagent$"
+    (post_hook,) = post_entry["hooks"]
+    assert post_hook == {"type": "command", "command": "sh ./hooks/posttool-agy.sh", "timeout": 10}
 
 
 # ---------------------------------------------------------------- workspacePaths shape (wrap review)
@@ -870,7 +874,7 @@ def test_swarmGemini4Models_routesNeonBuildersCarbonAdvisorsHydrogenReads():
     assert models["consultant"] == "gemini-4-hydrogen-medium"
     assert models["investigator"] == "gemini-4-hydrogen-medium"
     assert models["builder"] == "gemini-4-hydrogen-medium"
-    assert models["learner"] == "gemini-4-argon-high"
+    assert models["learner"] == "gemini-4-hydrogen-high"
 
 
 def test_updateSteps_allowedAndListedInAgyTools(rules, workspace):
@@ -1055,3 +1059,150 @@ def test_mcpResourceTools_governedByServerRules(rules, workspace, tool):
     (workspace / ".agent" / "cobot.rules").write_text("never mcp__secret_srv__*\nask mcp__gated_srv__*\n")
     assert decide(rules, tool, {"ServerName": "secret_srv"}, [workspace]) == "deny"
     assert decide(rules, tool, {"ServerName": "gated_srv"}, [workspace]) == "force_ask"
+
+
+# ---------------------------------------------- agy 1.6.1 subagent identity & report proof
+
+
+def _subagent_posttool_payload(root_cid, parent_cid, child_cid, type_name, error=""):
+    result = (
+        "Created the following subagent:\n"
+        + json.dumps({"conversationId": child_cid, "workspaceUris": []})
+        + "\nThe subagent will send you a message."
+    )
+    return json.dumps(
+        {
+            "hookEventName": "PostToolUse",
+            "conversationId": parent_cid,
+            "rootConversationId": root_cid,
+            "error": error,
+            "toolCall": {"id": "c1", "name": "invoke_subagent", "args": {"TypeName": type_name}},
+            "result": result,
+        }
+    )
+
+
+def _child_payload(name, args, workspaces, conv_id, root_cid, cwd=None):
+    body = json.loads(payload(name, args, workspaces, cwd=cwd or workspaces[0]))
+    body["conversationId"] = conv_id
+    body["rootConversationId"] = root_cid
+    return json.dumps(body)
+
+
+def test_agySubagentMap_recordsChildType_andEnforcesBuilderCommitAndSpecLock(
+    rules, workspace, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    builder_cid = "feab20a2-2222-4222-8222-222222222222"
+    self_cid = "aaaaaaaa-3333-4333-8333-333333333333"
+    mapped = _subagent_posttool_payload(root_cid, root_cid, builder_cid, "builder")
+    assert rules.agy_subagent_map(mapped) == "{}"
+    spec_file = str(workspace / ".agent" / "specs" / "demo.md")
+    commit = {"CommandLine": "git commit -m x"}
+    # mapped builder: commit and spec edits are denied
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], builder_cid, root_cid))["decision"]
+        == "deny"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], builder_cid, root_cid))[
+            "decision"
+        ]
+        == "deny"
+    )
+    assert (
+        answer(rules, _child_payload("write_file", {"Path": spec_file}, [workspace], builder_cid, root_cid))[
+            "decision"
+        ]
+        == "deny"
+    )
+    # main thread: commit force_asks, spec edit allowed
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], root_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], root_cid, root_cid))[
+            "decision"
+        ]
+        == "allow"
+    )
+    # unmapped self subagent: commit stays force_ask, spec edit allowed
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], self_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], self_cid, root_cid))[
+            "decision"
+        ]
+        == "allow"
+    )
+
+
+def test_agySubagentMap_ignoresFailedOrTraversalPayloads(rules, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    child_cid = "feab20a2-2222-4222-8222-222222222222"
+    failed = _subagent_posttool_payload(root_cid, root_cid, child_cid, "builder", error="failed")
+    assert rules.agy_subagent_map(failed) == "{}"
+    traversal = _subagent_posttool_payload("../escape", root_cid, child_cid, "builder")
+    assert rules.agy_subagent_map(traversal) == "{}"
+    assert not (tmp_path / "data" / "cobot" / "agy-agents").exists()
+
+
+def test_agyReader_enforcesReadListAndAttributionPrefix(rules, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    reader_cid = "cccccccc-4444-4444-8444-444444444444"
+    rules.agy_subagent_map(_subagent_posttool_payload(root_cid, root_cid, reader_cid, "consultant"))
+    ok_git = {"CommandLine": "git status"}
+    assert (
+        answer(rules, _child_payload("run_command", ok_git, [workspace], reader_cid, root_cid))["decision"]
+        == "allow"
+    )
+    gcloud = {"CommandLine": 'CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0" gcloud projects list'}
+    assert (
+        answer(rules, _child_payload("run_command", gcloud, [workspace], reader_cid, root_cid))["decision"]
+        == "allow"
+    )
+    blocked = {"CommandLine": "python3 -c 'print(1)'"}
+    assert (
+        answer(rules, _child_payload("run_command", blocked, [workspace], reader_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+
+
+def test_agySendMessage_builderReportProof_deniesOnceThenMarksUnprovenAndParksNoticed(
+    rules, workspace, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    builder_cid = "feab20a2-2222-4222-8222-222222222222"
+    peer_cid = "dddddddd-5555-4555-8555-555555555555"
+    rules.agy_subagent_map(_subagent_posttool_payload(root_cid, root_cid, builder_cid, "builder"))
+    # empty or peer Recipient is not a parent handback -> plain allow
+    empty_args = {"Recipient": "", "Message": "no proof"}
+    empty_out = answer(rules, _child_payload("send_message", empty_args, [workspace], builder_cid, root_cid))
+    assert empty_out["decision"] == "allow" and "overwrite" not in empty_out
+    peer_args = {"Recipient": peer_cid, "Message": "no proof"}
+    peer_out = answer(rules, _child_payload("send_message", peer_args, [workspace], builder_cid, root_cid))
+    assert peer_out["decision"] == "allow" and "overwrite" not in peer_out
+    # first handback without Checks proof -> deny
+    bad_args = {"Recipient": root_cid, "Message": "Done editing."}
+    first = answer(rules, _child_payload("send_message", bad_args, [workspace], builder_cid, root_cid))
+    assert first["decision"] == "deny"
+    # second handback without Checks proof -> allow with overwrite UNPROVEN:
+    noticed_args = {"Recipient": root_cid, "Message": "Done editing.\nNoticed: - stale doc"}
+    second = answer(rules, _child_payload("send_message", noticed_args, [workspace], builder_cid, root_cid))
+    assert second["decision"] == "allow"
+    assert second["overwrite"]["Message"].startswith("UNPROVEN: Done editing.")
+    # proven handback -> allow without overwrite
+    proven_msg = (
+        "Files: `a.py`\nChecks: `pytest -q` -> exit 0 (3 passed)\n"
+        "Deps added: none\nOpen: none\nNoticed: - none"
+    )
+    ok_args = {"Recipient": root_cid, "Message": proven_msg}
+    third = answer(rules, _child_payload("send_message", ok_args, [workspace], builder_cid, root_cid))
+    assert third["decision"] == "allow" and "overwrite" not in third

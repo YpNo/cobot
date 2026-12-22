@@ -90,7 +90,7 @@ SWARM_GEMINI4_MODELS: dict[str, str] = {
     "consultant": "gemini-4-hydrogen-medium",
     "go-builder": "gemini-4-neon-high",
     "investigator": "gemini-4-hydrogen-medium",
-    "learner": "gemini-4-argon-high",
+    "learner": "gemini-4-hydrogen-high",
     "python-builder": "gemini-4-neon-high",
     "rust-builder": "gemini-4-neon-high",
     "terraform-builder": "gemini-4-neon-high",

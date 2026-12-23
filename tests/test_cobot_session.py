@@ -79,7 +79,9 @@ def test_agy_section_givesAbsoluteBinPathAndTheGaps(session):
     for skill in ("onboard", "rules", "security-sweep", "learn"):
         assert skill in section
     assert "AGENTS.md" in section and "GEMINI.md" in section
-    assert "not enforced" in section and "not proven gated" in section
+    assert "git commit" in section and "`.agent/specs/`" in section
+    # the gate's answer for a mapped child is unit-tested; no live agy run has shown it yet
+    assert "not yet run live" in section and "blocked" not in section
 
 
 @pytest.mark.parametrize("width", [60, 300])
@@ -318,10 +320,17 @@ def test_agy_section_coversUnprefixedNamesPlanModeModelsAndSwarm(session):
     assert "read_file" in section
     assert 'Workspace="share"' in section
     assert "plan mode" in section.lower()
-    for role in ("Neon", "Carbon", "Hydrogen", "Argon"):
-        assert role in section
+    assert "`/swarm`: leave `model` off" in section and 'swarm(action="models")' in section
+    assert "Argon" not in section
     assert "Advisor gate" in section and "same error twice" in section and "never on tiny" in section
     assert "grants" in section.lower() and "claude code only" in section.lower()
+
+
+@pytest.mark.parametrize("name", ["Neon", "Carbon", "Hydrogen", "Argon", "Helium", "gemini-"])
+def test_agy_section_namesNoModelFamilyOrId(session, name):
+    # agy's catalogue moves between releases (Argon then Neon, Hydrogen then Helium): a name
+    # written here goes stale, and agy lists the live ones itself
+    assert name not in session.agy_section()
 
 
 def test_session_reportsActiveModelOverridesInBothRuntimes(session, project, tmp_path, monkeypatch):

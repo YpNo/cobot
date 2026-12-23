@@ -32,7 +32,8 @@ REWRITES = (
     ),
     (
         re.compile(r"a report without this shape is sent back by the hook\."),
-        "no hook checks this shape under Antigravity: the orchestrator does.",
+        "a report without this shape is sent back once by the gate; to ask your parent a question "
+        "mid-task, send `Checks: none — blocked: <question>`.",
     ),
 )
 

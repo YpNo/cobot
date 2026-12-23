@@ -28,6 +28,7 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 | `~/.config/cobot/trusted` | `<root commit> <name>` per line | absent | repositories trusted by root commit (no remote, or a fork with foreign remotes) |
 | `~/.config/cobot/grants/<session>.json` (or `~/.claude/cobot/grants/<session>.json`) | JSON, written by cobot's gate and hooks only | absent | the session's grants (`kind`, `target`, `granted`, `expires`), pending requests, and the commands run under a grant (at most 200, 200 characters each); Edit, Write and shell writes to it are denied; removed at SessionEnd, files older than a week pruned (Claude Code only) |
 | `~/.config/cobot/machine.md` | Markdown, one `## <host>` or `## <host>/<container>` section | absent | the owner's answers only: `route:` (install route) and `declined:` (helpers not to advise), written by `cobot-env prefer` and `decline`; lines you add are kept; nothing detected is stored |
+| `~/.local/share/cobot/agy-agents/<root>.json` (under `$XDG_DATA_HOME` when set) | JSON, written by cobot's `agy` `PostToolUse` hook | absent | maps each `invoke_subagent` child `conversationId` to `{"type": TypeName, "parent": parent_cid}` under `rootConversationId`, so the gate applies the agent-scoped rows to that child and checks a builder's `send_message` report. Session state, like `asks/` beside it: not sealed, and pruned after a week. A child the map lacks is judged by the plain rules |
 | `~/.config/cobot/models.json`, `.agent/models.json` | JSON `{"agy": {...}, "claude": {...}}` | absent | per-agent model overrides (`.agent/models.json` only in trusted repos < owner `models.json` < `--models` < `COBOT_AGENT_MODELS`). Antigravity: applied when the bundle is installed (`./install.sh --agy`, `scripts/package-plugin.py`), never from `.agent/models.json`; the session brief names an override the installed agents lack. Claude Code: the agent files keep their model and the brief asks the lead to pass each override as `model` on the Agent call, which is requested, not enforced, and cannot carry `inherit`. Claude Code names: `sonnet`, `opus`, `haiku`, `fable` or `inherit`; a full model id is refused, because an Agent call takes an alias only. When `~/.claude/cobot` or `~/.claude/cobot.rules` exists, that folder is the owner folder and `~/.config/cobot` is not read: the session brief says so when both exist |
 | `COBOT_AGENT_MODELS` | `agent=tier,...` or global `tier` | unset | model override, e.g. `consultant=pro,builder=pro` or `pro`: read by `./install.sh --agy` under Antigravity, and at session start under Claude Code (`challenger=fable`) |
 | `.agent/CONTEXT.md` `runs:` | header field | `host` | where commands run locally (`podman · builds: distrobox enter dev --`), asked by onboard step 3b or a new project's first spec; verified commands stay bare and CI runs them bare |
@@ -80,7 +81,11 @@ refuse `git commit` by agent name, `never Bash(git commit*) @<agent>`: the six b
 `@reader`, which covers the consultant, the learner, the auditor and the investigator. A `never` wins
 over any allow, so a builder still reports its change and the lead commits it. An agent cobot
 does not ship (`general-purpose`, one of your own) follows the plain row, and so your allow line.
-Under Antigravity the payload names no agent, and these rows do not apply there.
+Under Antigravity, `PostToolUse` on `invoke_subagent` maps each child `conversationId` to its
+`TypeName` under `rootConversationId`, so these rows apply to mapped cobot subagents there too.
+A child the map lacks still follows the plain rules: `self`, a `run_workflow` worker, a child
+started through the `Subagents` array form, or one whose entry is gone. This is unit-tested and
+has not run live under agy yet (`docs/harnesses.md`).
 
 A builder cannot edit the spec it is judged by. Twelve default rows refuse the edit tools under
 `.agent/specs/` by agent name, `never Edit(.agent/specs/*) @<builder>` and the same for `Write`,
@@ -93,7 +98,7 @@ a builder reports what the spec gets wrong under `Open:`. Three limits:
 - It is not a complete lock. A script that writes the file is refused for everyone, but a
   builder that copies or moves another file over the spec (`cp`, `mv`) is not stopped; the lead
   sees it in `git status`. Deleting the spec or restoring it from git is not stopped either.
-- Claude Code only, as for the commit rows.
+- Applies under Claude Code and to mapped `invoke_subagent` builders under Antigravity.
 
 `.agent/CONTEXT.md` is the lead's too, by prompt and not by a gate row. The lead writes it in
 onboard, spec, build and wrap. Every builder's prompt says never to edit `.agent/`, and the two

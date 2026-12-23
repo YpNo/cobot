@@ -133,12 +133,15 @@ def test_agents_preloadedSkill_becomesAnExplicitRead(sync):
     assert "skills:" not in body.split("---")[1]  # agy's own preload is not relied on
 
 
-def test_agents_reportHookSentence_saysNoHookChecksIt(sync):
+def test_agents_reportHookSentence_saysTheGateChecksIt_andHowToAsk(sync):
     body = sync.render(
         claude("builder", "Read", body="a report without this shape is sent back by the hook.\n"), "b"
     )
-    assert "sent back by the hook" not in body
-    assert "no hook checks this shape under Antigravity" in body
+    assert "sent back by the hook" not in body and "no hook checks this shape" not in body
+    # the gate checks a mapped builder's send_message (spec agy-161-parity); a question sent the
+    # same way would spend the one refusal, so it travels as a report that passes
+    assert "sent back once by the gate" in body
+    assert "`Checks: none — blocked: <question>`" in body
 
 
 def test_agents_everyBodyRewriteStillMatchesAClaudeAgent(sync):

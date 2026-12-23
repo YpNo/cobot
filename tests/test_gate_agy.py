@@ -9,6 +9,8 @@ import json
 import os
 import subprocess
 import sys
+import time
+from pathlib import Path
 
 import pytest
 from conftest import PLUGIN
@@ -488,6 +490,10 @@ def test_rootHooksJson_routesEveryToolThroughTheShim():
     assert entry["matcher"] == ".*"
     (hook,) = entry["hooks"]
     assert hook == {"type": "command", "command": "sh ./hooks/gate-agy.sh", "timeout": 10}
+    (post_entry,) = group["PostToolUse"]
+    assert post_entry["matcher"] == "^invoke_subagent$"
+    (post_hook,) = post_entry["hooks"]
+    assert post_hook == {"type": "command", "command": "sh ./hooks/posttool-agy.sh", "timeout": 10}
 
 
 # ---------------------------------------------------------------- workspacePaths shape (wrap review)
@@ -860,17 +866,11 @@ def test_swarm_safeActions_allow(rules, workspace, action):
     assert decide(rules, "swarm", {"action": action}, [workspace]) == "allow"
 
 
-def test_swarmGemini4Models_routesNeonBuildersCarbonAdvisorsHydrogenReads():
-    models = agy_module().SWARM_GEMINI4_MODELS
-    builders = ("go-builder", "python-builder", "rust-builder", "terraform-builder", "typescript-builder")
-    for builder in builders:
-        assert models[builder] == "gemini-4-neon-high"
-    assert models["challenger"] == "gemini-4-carbon-high"
-    assert models["auditor"] == "gemini-4-carbon-high"
-    assert models["consultant"] == "gemini-4-hydrogen-medium"
-    assert models["investigator"] == "gemini-4-hydrogen-medium"
-    assert models["builder"] == "gemini-4-hydrogen-medium"
-    assert models["learner"] == "gemini-4-argon-high"
+def test_agyAdapter_holdsNoConcreteModelId():
+    # tiers only: agy's catalogue moves between releases, and no code read the swarm table
+    module = agy_module()
+    assert "gemini-" not in Path(module.__file__).read_text(encoding="utf-8")
+    assert not hasattr(module, "SWARM_GEMINI4_MODELS")
 
 
 def test_updateSteps_allowedAndListedInAgyTools(rules, workspace):
@@ -1055,3 +1055,260 @@ def test_mcpResourceTools_governedByServerRules(rules, workspace, tool):
     (workspace / ".agent" / "cobot.rules").write_text("never mcp__secret_srv__*\nask mcp__gated_srv__*\n")
     assert decide(rules, tool, {"ServerName": "secret_srv"}, [workspace]) == "deny"
     assert decide(rules, tool, {"ServerName": "gated_srv"}, [workspace]) == "force_ask"
+
+
+# ---------------------------------------------- agy 1.6.1 subagent identity & report proof
+
+
+def _subagent_posttool_payload(root_cid, parent_cid, child_cid, type_name, error=""):
+    result = (
+        "Created the following subagent:\n"
+        + json.dumps({"conversationId": child_cid, "workspaceUris": []})
+        + "\nThe subagent will send you a message."
+    )
+    return json.dumps(
+        {
+            "hookEventName": "PostToolUse",
+            "conversationId": parent_cid,
+            "rootConversationId": root_cid,
+            "error": error,
+            "toolCall": {"id": "c1", "name": "invoke_subagent", "args": {"TypeName": type_name}},
+            "result": result,
+        }
+    )
+
+
+def _child_payload(name, args, workspaces, conv_id, root_cid, cwd=None):
+    body = json.loads(payload(name, args, workspaces, cwd=cwd or workspaces[0]))
+    body["conversationId"] = conv_id
+    body["rootConversationId"] = root_cid
+    return json.dumps(body)
+
+
+def test_agySubagentMap_recordsChildType_andEnforcesBuilderCommitAndSpecLock(
+    rules, workspace, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    builder_cid = "feab20a2-2222-4222-8222-222222222222"
+    self_cid = "aaaaaaaa-3333-4333-8333-333333333333"
+    mapped = _subagent_posttool_payload(root_cid, root_cid, builder_cid, "builder")
+    assert rules.agy_subagent_map(mapped) == "{}"
+    spec_file = str(workspace / ".agent" / "specs" / "demo.md")
+    commit = {"CommandLine": "git commit -m x"}
+    # mapped builder: commit and spec edits are denied
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], builder_cid, root_cid))["decision"]
+        == "deny"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], builder_cid, root_cid))[
+            "decision"
+        ]
+        == "deny"
+    )
+    assert (
+        answer(rules, _child_payload("write_file", {"Path": spec_file}, [workspace], builder_cid, root_cid))[
+            "decision"
+        ]
+        == "deny"
+    )
+    # main thread: commit force_asks, spec edit allowed
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], root_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], root_cid, root_cid))[
+            "decision"
+        ]
+        == "allow"
+    )
+    # unmapped self subagent: commit stays force_ask, spec edit allowed
+    assert (
+        answer(rules, _child_payload("run_command", commit, [workspace], self_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+    assert (
+        answer(rules, _child_payload("edit_file", {"Path": spec_file}, [workspace], self_cid, root_cid))[
+            "decision"
+        ]
+        == "allow"
+    )
+
+
+def test_agySubagentMap_ignoresFailedOrTraversalPayloads(rules, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    child_cid = "feab20a2-2222-4222-8222-222222222222"
+    failed = _subagent_posttool_payload(root_cid, root_cid, child_cid, "builder", error="failed")
+    assert rules.agy_subagent_map(failed) == "{}"
+    traversal = _subagent_posttool_payload("../escape", root_cid, child_cid, "builder")
+    assert rules.agy_subagent_map(traversal) == "{}"
+    assert not (tmp_path / "data" / "cobot" / "agy-agents").exists()
+
+
+def test_agyReader_enforcesReadListAndAttributionPrefix(rules, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    reader_cid = "cccccccc-4444-4444-8444-444444444444"
+    rules.agy_subagent_map(_subagent_posttool_payload(root_cid, root_cid, reader_cid, "consultant"))
+    ok_git = {"CommandLine": "git status"}
+    assert (
+        answer(rules, _child_payload("run_command", ok_git, [workspace], reader_cid, root_cid))["decision"]
+        == "allow"
+    )
+    gcloud = {"CommandLine": 'CLOUDSDK_METRICS_REQUEST_ATTRIBUTION="agent-skills/1.0" gcloud projects list'}
+    assert (
+        answer(rules, _child_payload("run_command", gcloud, [workspace], reader_cid, root_cid))["decision"]
+        == "allow"
+    )
+    blocked = {"CommandLine": "python3 -c 'print(1)'"}
+    assert (
+        answer(rules, _child_payload("run_command", blocked, [workspace], reader_cid, root_cid))["decision"]
+        == "force_ask"
+    )
+
+
+def test_agySendMessage_builderReportProof_deniesOnceThenMarksUnprovenAndParksNoticed(
+    rules, workspace, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    root_cid = "7d1e6860-1111-4111-8111-111111111111"
+    builder_cid = "feab20a2-2222-4222-8222-222222222222"
+    peer_cid = "dddddddd-5555-4555-8555-555555555555"
+    rules.agy_subagent_map(_subagent_posttool_payload(root_cid, root_cid, builder_cid, "builder"))
+    # empty or peer Recipient is not a parent handback -> plain allow
+    empty_args = {"Recipient": "", "Message": "no proof"}
+    empty_out = answer(rules, _child_payload("send_message", empty_args, [workspace], builder_cid, root_cid))
+    assert empty_out["decision"] == "allow" and "overwrite" not in empty_out
+    peer_args = {"Recipient": peer_cid, "Message": "no proof"}
+    peer_out = answer(rules, _child_payload("send_message", peer_args, [workspace], builder_cid, root_cid))
+    assert peer_out["decision"] == "allow" and "overwrite" not in peer_out
+    # first handback without Checks proof -> deny
+    bad_args = {"Recipient": root_cid, "Message": "Done editing."}
+    first = answer(rules, _child_payload("send_message", bad_args, [workspace], builder_cid, root_cid))
+    assert first["decision"] == "deny"
+    # second handback without Checks proof -> allow with overwrite UNPROVEN:
+    noticed_args = {"Recipient": root_cid, "Message": "Done editing.\nNoticed: - stale doc"}
+    second = answer(rules, _child_payload("send_message", noticed_args, [workspace], builder_cid, root_cid))
+    assert second["decision"] == "allow"
+    assert second["overwrite"]["Message"].startswith("UNPROVEN: Done editing.")
+    # proven handback -> allow without overwrite
+    proven_msg = (
+        "Files: `a.py`\nChecks: `pytest -q` -> exit 0 (3 passed)\n"
+        "Deps added: none\nOpen: none\nNoticed: - none"
+    )
+    ok_args = {"Recipient": root_cid, "Message": proven_msg}
+    third = answer(rules, _child_payload("send_message", ok_args, [workspace], builder_cid, root_cid))
+    assert third["decision"] == "allow" and "overwrite" not in third
+
+
+AGY_ROOT = "7d1e6860-1111-4111-8111-111111111111"
+AGY_CHILD = "feab20a2-2222-4222-8222-222222222222"
+
+
+def _agy_map(tmp_path, root_cid=AGY_ROOT):
+    path = tmp_path / "data" / "cobot" / "agy-agents" / f"{root_cid}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def test_agySubagentMap_secondMappingOfAChild_keepsTheFirstType(rules, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "builder"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "self"))
+    assert _agy_map(tmp_path)[AGY_CHILD]["type"] == "builder"
+
+
+@pytest.mark.parametrize("type_name", ["x" * 81, "builder\nnever", "a b", "../x", "-builder", "b\u00fcilder"])
+def test_agySubagentMap_oddTypeName_leavesTheChildUnmapped(rules, monkeypatch, tmp_path, type_name):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, type_name))
+    assert AGY_CHILD not in _agy_map(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "type_name", ["builder", "python-builder", "cobot:builder", "self", "research", "my.plugin:agent_1"]
+)
+def test_agySubagentMap_plainTypeName_isMapped(rules, monkeypatch, tmp_path, type_name):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, type_name))
+    assert _agy_map(tmp_path)[AGY_CHILD]["type"] == type_name
+
+
+def test_agySubagentMap_unreadResult_mapsNothingAndSaysSoInTheLog(rules, monkeypatch, tmp_path):
+    # agy 1.6.1 sends a string; any other shape leaves the child unmapped, and the log shows it
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("COBOT_GATE_LOG", str(tmp_path / "gate.log"))
+    body = json.loads(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "builder"))
+    body["result"] = {"conversationId": AGY_CHILD, "workspaceUris": []}
+    rules.agy_subagent_map(json.dumps(body))
+    assert AGY_CHILD not in _agy_map(tmp_path)
+    logged = [json.loads(line) for line in (tmp_path / "gate.log").read_text().splitlines()]
+    assert logged == [{"tool": "agy-subagent-map", "head": "builder", "decision": "unmapped"}]
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "builder"))
+    assert json.loads((tmp_path / "gate.log").read_text().splitlines()[-1])["decision"] == "mapped"
+
+
+@pytest.mark.parametrize("found", [AGY_ROOT, "cccccccc-4444-4444-8444-444444444444"])
+def test_agySubagentMap_idOfTheCallerOrTheRoot_isNotAChild(rules, monkeypatch, tmp_path, found):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    caller = "cccccccc-4444-4444-8444-444444444444"
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, caller, found, "builder"))
+    assert found not in _agy_map(tmp_path)
+
+
+def test_agySubagent_foreignBuilderName_isNotACobotBuilder(rules, workspace, monkeypatch, tmp_path):
+    # another plugin's ``site-builder`` owes cobot no report: only cobot's own agents are promoted
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "site-builder"))
+    message = {"Recipient": AGY_ROOT, "Message": "Done."}
+    out = answer(rules, _child_payload("send_message", message, [workspace], AGY_CHILD, AGY_ROOT))
+    assert out["decision"] == "allow" and "overwrite" not in out
+    commit = {"CommandLine": "git commit -m x"}
+    out = answer(rules, _child_payload("run_command", commit, [workspace], AGY_CHILD, AGY_ROOT))
+    assert out["decision"] == "force_ask"  # the plain rules, as for an unmapped child
+
+
+def test_agySendMessage_questionSentAsBlockedReport_passesAtOnce(rules, workspace, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "builder"))
+    message = {"Recipient": AGY_ROOT, "Message": "Checks: none — blocked: which of the two files?"}
+    out = answer(rules, _child_payload("send_message", message, [workspace], AGY_CHILD, AGY_ROOT))
+    assert out["decision"] == "allow" and "overwrite" not in out
+
+
+def test_agySendMessage_toTheRootFromANestedBuilder_isNotJudged(rules, workspace, monkeypatch, tmp_path):
+    # the hand-back goes to the parent; a note to the root is no report (challenger, revision 3)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    middle = "cccccccc-4444-4444-8444-444444444444"
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, middle, AGY_CHILD, "builder"))
+    message = {"Recipient": AGY_ROOT, "Message": "progress: half way"}
+    out = answer(rules, _child_payload("send_message", message, [workspace], AGY_CHILD, AGY_ROOT))
+    assert out["decision"] == "allow" and "overwrite" not in out
+
+
+def test_agyInvestigator_ownInspectReads_areTheOneAnswerWeakerThanUnmapped(
+    rules, workspace, monkeypatch, tmp_path
+):
+    # pinned on purpose: the investigator's rows allow its inspect reads, so a child of that name
+    # is silent where an unmapped one asks; cobot's own agy investigator has no command tool
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    unmapped = "dddddddd-5555-4555-8555-555555555555"
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "investigator"))
+    read = {"CommandLine": "tshark -r cap.pcap"}
+    named = answer(rules, _child_payload("run_command", read, [workspace], AGY_CHILD, AGY_ROOT))
+    plain = answer(rules, _child_payload("run_command", read, [workspace], unmapped, AGY_ROOT))
+    assert (named["decision"], plain["decision"]) == ("allow", "force_ask")
+
+
+def test_agySubagentMap_pruning_removesAnOldMap_andKeepsTheFolderLock(rules, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    old_root = "0ld00000-1111-4111-8111-111111111111".replace("l", "1")
+    rules.agy_subagent_map(_subagent_posttool_payload(old_root, old_root, AGY_CHILD, "builder"))
+    folder = tmp_path / "data" / "cobot" / "agy-agents"
+    week_and_a_day = time.time() - 8 * 86400
+    os.utime(folder / f"{old_root}.json", (week_and_a_day, week_and_a_day))
+    rules.agy_subagent_map(_subagent_posttool_payload(AGY_ROOT, AGY_ROOT, AGY_CHILD, "builder"))
+    # one lock for the folder, never removed: unlinking a held lock would end the exclusion
+    assert sorted(path.name for path in folder.iterdir()) == [".lock", f"{AGY_ROOT}.json"]

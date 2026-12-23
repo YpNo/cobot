@@ -38,7 +38,7 @@ Report, under 500 words:
 - `Checks:` every command you ran as proof, one line each as `` - `<command>` → exit <n> `` with
   the last lines of output indented below it. A task with nothing to run (docs only, or the
   gate denied the command) reports the single line `Checks: none — <reason>`. A check you did
-  not run is not listed as passing; no hook checks this shape under Antigravity: the orchestrator does.
+  not run is not listed as passing; a report without this shape is sent back once by the gate; to ask your parent a question mid-task, send `Checks: none — blocked: <question>`.
 - `Deps added:` every new dependency, or `none`. Add only what the task names (decision 22).
 - `Open:` what is incomplete or uncertain.
 - `Noticed:` observations outside the task, for the findings file.

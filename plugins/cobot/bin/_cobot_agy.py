@@ -83,19 +83,6 @@ DEFAULT_AGENT_TIERS: dict[str, str] = {
     "typescript-builder": "inherit",
 }
 TIER_BY_AGENT: dict[str, str] = DEFAULT_AGENT_TIERS
-SWARM_GEMINI4_MODELS: dict[str, str] = {
-    "auditor": "gemini-4-carbon-high",
-    "builder": "gemini-4-hydrogen-medium",
-    "challenger": "gemini-4-carbon-high",
-    "consultant": "gemini-4-hydrogen-medium",
-    "go-builder": "gemini-4-neon-high",
-    "investigator": "gemini-4-hydrogen-medium",
-    "learner": "gemini-4-argon-high",
-    "python-builder": "gemini-4-neon-high",
-    "rust-builder": "gemini-4-neon-high",
-    "terraform-builder": "gemini-4-neon-high",
-    "typescript-builder": "gemini-4-neon-high",
-}
 AGENT_TIERS = frozenset({"inherit", "flash", "pro"})  # flash_lite exists; cobot uses none of it
 
 AGENT_FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n", re.S)

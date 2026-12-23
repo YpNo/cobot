@@ -57,6 +57,7 @@ STRIPPED_PATHS: dict[str, tuple[str, ...]] = {
         "agent-defs",
         "hooks.json",
         "hooks/gate-agy.sh",
+        "hooks/posttool-agy.sh",
         "hooks/session-agy.sh",
         "evals",
         "evals-blocked",

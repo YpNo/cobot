@@ -129,3 +129,9 @@ def test_debug_checksPriorDebugRecordsAndKnowledgeBeforeProbing():
     debug = text("debug")
     assert "debug/*.md" in debug and "knowledge/*.md" in debug
     assert debug.index("debug/*.md") < debug.index("4. **Probe.**")
+
+
+def test_debug_pastRecordsRankAHypothesis_andUntrustedMemoryIsNotRead():
+    step = text("debug").split("3. **Hypotheses.**")[1].split("4. **Probe.**")[0]
+    assert "Untrusted memory: skip this read" in step
+    assert "ranks a hypothesis" in step and "settles none" in step

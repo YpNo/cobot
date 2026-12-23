@@ -8759,6 +8759,9 @@ def judge_plan(plan: agy.Plan, workspaces: list[str], cwd: str | None) -> Verdic
 
 AGY_CHILD_CID_RE = re.compile(r'"conversationId"\s*:\s*"([0-9a-fA-F-]{8,64})"')
 AGY_AGENT_MAP_DAYS = 7
+# an agent type as agy and cobot write one (``builder``, ``cobot:builder``); anything else is not
+# stored, and its child stays unmapped
+AGY_TYPE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}\Z")
 
 
 def agy_agent_map_path(root_cid: str) -> Path:
@@ -8772,23 +8775,39 @@ def _prune_agy_agent_maps(folder: Path) -> None:
             old.unlink(missing_ok=True)
 
 
+def _agy_child_of(payload: dict) -> tuple[str, str, str, str] | None:
+    """(root, caller, child, type) from one PostToolUse payload on invoke_subagent, or None when
+    it names no child: a failed call, a type that is not a plain name, a result the pattern does
+    not read (agy 1.6.1 sends a string), or an id that is the caller's own or the root's."""
+    call = payload.get("toolCall") or {}
+    root_cid = str(payload.get("rootConversationId") or payload.get("conversationId") or "")
+    parent_cid = str(payload.get("conversationId") or root_cid)
+    type_name = str((call.get("args") or {}).get("TypeName") or "").strip()
+    match = AGY_CHILD_CID_RE.search(str(payload.get("result") or ""))
+    if payload.get("error") or not SESSION_RE.match(root_cid) or not AGY_TYPE_RE.match(type_name):
+        return None
+    if not match or match.group(1) in (root_cid, parent_cid):
+        return None
+    return root_cid, parent_cid, match.group(1), type_name
+
+
 def agy_subagent_map(stdin: str) -> str:
-    """PostToolUse on agy invoke_subagent: map child conversationId -> {type, parent} under root."""
+    """PostToolUse on agy invoke_subagent: map child conversationId -> {type, parent} under root.
+    One lock for the folder, held across the write and the pruning and never removed."""
     try:
         payload = json.loads(stdin)
         call = payload.get("toolCall") or {}
-        if call.get("name") != "invoke_subagent" or payload.get("error"):
+        if call.get("name") != "invoke_subagent":
             return "{}"
-        root_cid = str(payload.get("rootConversationId") or payload.get("conversationId") or "")
-        parent_cid = str(payload.get("conversationId") or root_cid)
-        type_name = str((call.get("args") or {}).get("TypeName") or "").strip()
-        match = AGY_CHILD_CID_RE.search(str(payload.get("result") or ""))
-        if not SESSION_RE.match(root_cid) or not type_name or not match:
+        found = _agy_child_of(payload)
+        head = str((call.get("args") or {}).get("TypeName") or "")[:80]
+        log_event({"tool": "agy-subagent-map", "head": head, "decision": "mapped" if found else "unmapped"})
+        if found is None:
             return "{}"
-        child_cid = match.group(1)
+        root_cid, parent_cid, child_cid, type_name = found
         path = agy_agent_map_path(root_cid)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.with_suffix(".lock").open("a") as lock:
+        with (path.parent / ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -8796,7 +8815,8 @@ def agy_subagent_map(stdin: str) -> str:
                     data = {}
             except (OSError, ValueError):
                 data = {}
-            data[child_cid] = {"type": type_name, "parent": parent_cid}
+            # the first mapping wins: a later call naming the same child cannot change its type
+            data.setdefault(child_cid, {"type": type_name, "parent": parent_cid})
             tmp = path.with_suffix(f".{os.getpid()}.tmp")
             tmp.write_text(json.dumps(data), encoding="utf-8")
             os.replace(tmp, path)
@@ -8822,7 +8842,9 @@ def _agy_subagent_context(payload: dict) -> tuple[str | None, str | None, str | 
     type_name = str(entry.get("type") or "")
     if not type_name:
         return None, None, None
-    agent = type_name if ":" in type_name else f"cobot:{type_name}"
+    # only cobot's own agents take the plugin's prefix: another plugin's ``site-builder`` keeps
+    # its bare name, which an owner's ``@site-builder`` row still matches and no report check does
+    agent = f"cobot:{type_name}" if type_name in agy.DEFAULT_AGENT_TIERS else type_name
     return agent, str(entry.get("parent") or root_cid), root_cid
 
 

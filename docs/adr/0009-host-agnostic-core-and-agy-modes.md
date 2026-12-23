@@ -106,3 +106,16 @@ of ADR-0007 exposed four structural gaps:
   no longer calls `with_offer`: agy's payload names no agent, so the offered
   `allow Bash(git commit*)` would have made a commit silent for every subagent, which is what
   `force_ask` on `git commit` is there to prevent.
+
+## Amendment 2026-12-23 (agy 1.6.1, spec `agy-161-parity`)
+
+- **`/swarm` names no model.** Point 3 mapped swarm roles to four Gemini 4 families. The
+  catalogue moved within a month (Argon gone from the 1.6.1 guide, Helium announced beside
+  Hydrogen), and no code read the table that held the IDs. The brief now says to leave `model`
+  off on `swarm add`, so a worker inherits the session's model, and to take any other from
+  `swarm(action="models")`, as agy's own swarm skill does. The tiers in `agents/*.md` are
+  unchanged: `inherit` and `flash` follow the catalogue by themselves (decision 48).
+- **The gate names a subagent itself.** The agent-scoped rows and the builder report check, Claude
+  Code only until now, apply to an `invoke_subagent` child the gate could name from agy's
+  `PostToolUse` payload; any other child keeps the plain rules. Unit-tested, not yet run live
+  (decision 49).

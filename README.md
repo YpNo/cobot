@@ -201,20 +201,25 @@ Language skills, experts and builders load on their own when your files need the
 
 The gate, the session brief, the skills and the eleven agents come along. What agy cannot carry:
 
-- **Builder proof and notices are asked for, not enforced.** No agy hook sees a subagent's report
-  (`PostToolUse` sees no tool output, no `SubagentHandback`): read the commands and exit codes
-  yourself before trusting a task, and pass any `Noticed:` items to `cobot-memory noticed add`.
-- **Builders are not fully proven gated.** The gate judged a subagent's calls in the smoke run;
-  a cobot builder itself and calls inside `run_workflow` have not run there yet. Review a
+- **Builder proof, notices and the per-agent rules are not proven live.** From agy 1.5.22 the
+  gate learns which agent a subagent is when `invoke_subagent` starts it: a builder is then
+  refused `git commit` and edits under `.agent/specs/`, and its report is checked when it hands
+  back (refused once without proof, then let through marked `UNPROVEN:`, its `Noticed:` items
+  parked). This is unit-tested and has not run under a live agy yet. Until
+  `scripts/spikes/smoke-agy.sh` shows it, read the commands and exit codes yourself before
+  trusting a task.
+- **Some subagents are judged as the main thread.** A `self` subagent, a `run_workflow` worker
+  and any child the gate could not name follow the plain rules, with no per-agent row. Review a
   builder's diff before anything outward.
-- **The read-only agents read files only.** agy's hooks don't say which agent is calling, so the
-  consultant, the learner, the auditor and the investigator get no command tool there: no
+- **The read-only agents read files only.** The consultant, the learner, the auditor and the
+  investigator get no command tool under agy: no
   `git log` or `gh api` reads, and `/cobot:debug`'s lead runs the read commands itself. A debug
   record's secret check holds at `cobot-memory debug check`, not at write time.
 - **`/onboard`, `/rules` and `/security-sweep` can be started by the model.** agy has no
   owner-only skills; the brief tells the model to wait for you to type them.
 - **The gate fails closed by its answer.** It prints a deny on every failure it can see,
-  whatever agy does with a failing hook. A machine without `sh` would still fail open.
+  whatever agy does with a failing hook. A machine without `sh` would still fail open, and since
+  agy 1.5.25 so does a hook that cannot start or runs past its 10 seconds.
 - **A repository's own agy hooks run beside the gate.** The brief warns when a workspace holds
   hooks or plugins: read them before you let the session run.
 - **The gate respects `agy` execution modes.** Commands that run the repository's own tasks

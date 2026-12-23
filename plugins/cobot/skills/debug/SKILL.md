@@ -41,8 +41,9 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
    When it cannot be reproduced safely or at all, state the waiver and why in one line.
 3. **Hypotheses.** Before ranking hypotheses, check `<cobot-memory path>/debug/*.md` and
    `<cobot-memory path>/knowledge/*.md` for the symptom or error class (read-only grep) so
-   recurring incidents reuse past root causes instead of re-probing from scratch. Then list two to
-   five hypotheses, ranked by the evidence, each one sentence with a falsifiable
+   recurring incidents reuse past root causes instead of re-probing from scratch. A past record
+   ranks a hypothesis and settles none: its cause is probed again here. Untrusted memory: skip this read.
+   Then list two to five hypotheses, ranked by the evidence, each one sentence with a falsifiable
    prediction and a domain from `references/routing.md`: the routing names the expert skill and
    the reads that settle it. `git bisect` checks out commits: use `git log -S` over a range
    instead. `terraform plan` locks state and runs providers: print it for the owner.

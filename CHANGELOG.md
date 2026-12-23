@@ -9,7 +9,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Antigravity `1.6.1` parity: subagent identity, agent-scoped rules, and `send_message` report
-  proof (`cobot-agy-report-2.md`, `.agent/specs/agy-161-parity.md`).**
+  proof (`docs/design-inputs/antigravity-1.6.1.md`, `.agent/specs/agy-161-parity.md`).** Unit-tested;
+  not yet run under a live agy, and the brief and the README say so.
   - Added `PostToolUse` (`^invoke_subagent$` → `hooks/posttool-agy.sh` → `cobot-rules
     agy-subagent-map`) to record `child_conversationId -> {type, parent}` under `rootConversationId`
     (`$XDG_DATA_HOME/cobot/agy-agents/<root>.json`), enabling `@builder` `git commit` refusal,
@@ -19,9 +20,15 @@ All notable changes to this project are documented here. The format follows
     handbacks to the parent (`deny` once on missing proof, then `allow` with `overwrite.Message`
     prefixed `UNPROVEN:`).
   - Updated `docs/reference/antigravity-mechanics.md`, `docs/harnesses.md` (`1.6.1`),
-    `.agent/CONTEXT.md`, `scripts/spikes/smoke-agy.sh` (`h1` fail-open since `1.5.25`),
-    `_cobot_agy.py` (`learner` `/swarm` model off Argon → `gemini-4-hydrogen-high`), and
+    `.agent/CONTEXT.md`, `scripts/spikes/smoke-agy.sh` (`h1` fail-open since `1.5.25`; new
+    `i1` and `i2` for the identity map and the report check, for the owner's terminal), and
     `cobot-session` `agy_section()`.
+  - The map keeps a child's first type, stores a `TypeName` only when it is a plain name, and
+    gives the `cobot:` prefix to cobot's eleven agents only, so another plugin's `site-builder`
+    owes no report. A builder asks its parent a question with `Checks: none — blocked:
+    <question>`. The map lives with the other session state in
+    `~/.local/share/cobot/`, which the gate does not seal: a child it lacks is judged by the
+    plain rules, as before.
 
 - **The docs say what each Claude Code mode keeps of the gate.** Under auto mode the gate's
   questions still reach you. A cloud session or Projects thread runs without the plugin, and on a
@@ -46,6 +53,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Under Antigravity, the brief no longer names a model for `/swarm`.** It listed four Gemini 4
+  families, and agy's catalogue moved within a month: Argon has left the 1.6.1 guide and Helium
+  is announced beside Hydrogen. The lead is now told to leave `model` off on `swarm add`, so a
+  worker inherits the session's model, and to take any other from `swarm(action="models")`. The
+  table of model IDs in `_cobot_agy.py` is removed; only a test read it. Agent tiers are
+  unchanged (decision 48).
 - **Bi-directional proof for bug/security fixes and prior-incident lookup in `/cobot:debug`.**
   All six builders (`agent-defs/*builder.md`, synced to `claude-agents/` and `agents/`) and
   `/cobot:build` now require bi-directional proof in `Checks:` on bug and security fixes (a
@@ -74,6 +87,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **The docs no longer say agy blocks a call when a hook fails.** Since agy 1.5.25 a hook that
+  cannot start or times out lets the call run again. The gate's shim already answers every
+  failure it sees with a deny at exit 0, which is what agy now asks of a safety gate; nothing in
+  the gate changes. agy's changelog also says versions before 1.5.27 did not honour every hook
+  decision: the minimum cobot names (1.5.11) is open as F-87 until the smoke runs on a current
+  agy.
 - **`claude update --help` no longer asks (F-85).** Help on a subcommand that changes Claude Code
   (`install`, `update`, `upgrade`, `purge`, `import`, `setup-token`, `ultrareview`) asked like the
   command itself, though the docs said it stayed silent. It is silent when `-h` or `--help` is

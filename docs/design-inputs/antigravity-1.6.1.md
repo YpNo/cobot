@@ -38,7 +38,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
 
 ```json
 {
-  "artifactDirectoryPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/7d1e6860...",
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/7d1e6860...",
   "conversationId": "7d1e6860",
   "cwd": "/tmp/agy-161-probe.kRMpoA/work",
   "hookEventName": "PreToolUse",
@@ -55,7 +55,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
     "id": "call_1411721081722297654",
     "name": "invoke_subagent"
   },
-  "transcriptPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/7d1e6860.../.system_generated/logs/transcript_full.jsonl",
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/7d1e6860.../.system_generated/logs/transcript_full.jsonl",
   "workspacePaths": ["/tmp/agy-161-probe.kRMpoA/work"]
 }
 ```
@@ -64,14 +64,14 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
 
 ```json
 {
-  "artifactDirectoryPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/7d1e6860...",
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/7d1e6860...",
   "conversationId": "7d1e6860",
   "cwd": "/tmp/agy-161-probe.kRMpoA/work",
   "error": "",
   "hookEventName": "PostToolUse",
   "lastUserInput": "Use invoke_subagent with TypeName builder to run `echo probe-q1` with run_command and change hello to world in note.txt using edit_file.",
   "modelName": "gemini-4-hydrogen-medium",
-  "result": "Created the following subagent:\n{\n  \"conversationId\": \"feab20a2...\",\n  \"logAbsoluteUri\": \"file:///Users/michaellopez/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///tmp/agy-161-probe.kRMpoA/work\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+  "result": "Created the following subagent:\n{\n  \"conversationId\": \"feab20a2...\",\n  \"logAbsoluteUri\": \"file://~/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///tmp/agy-161-probe.kRMpoA/work\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
   "rootConversationId": "7d1e6860",
   "stepIdx": 4,
   "toolCall": {
@@ -83,7 +83,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
     "id": "call_1411721081722297654",
     "name": "invoke_subagent"
   },
-  "transcriptPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/7d1e6860.../.system_generated/logs/transcript_full.jsonl",
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/7d1e6860.../.system_generated/logs/transcript_full.jsonl",
   "workspacePaths": ["/tmp/agy-161-probe.kRMpoA/work"]
 }
 ```
@@ -94,7 +94,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
 
 ```json
 {
-  "artifactDirectoryPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/feab20a2...",
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/feab20a2...",
   "conversationId": "feab20a2",
   "cwd": "/tmp/agy-161-probe.kRMpoA/work",
   "hookEventName": "PreToolUse",
@@ -111,7 +111,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
     "id": "call_7468829744952293234",
     "name": "run_command"
   },
-  "transcriptPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript_full.jsonl",
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript_full.jsonl",
   "workspacePaths": ["/tmp/agy-161-probe.kRMpoA/work"]
 }
 ```
@@ -125,7 +125,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
 
 ```json
 {
-  "artifactDirectoryPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/feab20a2...",
+  "artifactDirectoryPath": "~/.gemini/antigravity-cli/brain/feab20a2...",
   "conversationId": "feab20a2",
   "cwd": "/tmp/agy-161-probe.kRMpoA/work",
   "hookEventName": "PreToolUse",
@@ -142,7 +142,7 @@ All three `PreToolUse` (and paired `PostToolUse`) payloads were captured live in
     "id": "call_7468829744952291971",
     "name": "edit_file"
   },
-  "transcriptPath": "/Users/michaellopez/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript_full.jsonl",
+  "transcriptPath": "~/.gemini/antigravity-cli/brain/feab20a2.../.system_generated/logs/transcript_full.jsonl",
   "workspacePaths": ["/tmp/agy-161-probe.kRMpoA/work"]
 }
 ```

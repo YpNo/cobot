@@ -2,7 +2,8 @@
 
 What cobot relies on under the Antigravity CLI (`agy`), each with its source. Re-read when agy's
 version moves; the design input (`docs/design-inputs/antigravity-0.3.0.md`) keeps the 1.5.3
-facts and the owner's session report. Sources:
+facts and the owner's session report, and `docs/design-inputs/antigravity-1.6.1.md` the report
+of 2026-12-21 (one run per fact, in an Antigravity session). Sources:
 - **docs**: the built-in docs under `~/.gemini/antigravity-cli/builtin/skills/` (`hooks.md`,
   `run-workflow/SKILL.md`);
 - **live**: antigravity.google/docs/hooks and /permissions;
@@ -37,6 +38,10 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   (`off`, `auto`, `eager`, `sandbox`). `agy models` (1.6.1) lists Gemini 4 `Neon`, `Carbon`,
   `Hydrogen`, `Argon`, `3.6/3.7/3.8 Flash`, `3.1 Pro`, and `Orchestrator` (though `antigravity_guide`
   omits Argon and `native_swarm` defaults `/swarm` workers to inheriting the session model).
+  The catalogue moves between releases (Helium is documented at antigravity.google beside
+  Hydrogen, and not offered on Vertex `locations/eu`), so cobot names no concrete ID and no
+  family: the brief says to leave `model` off on `swarm add` and to take any other from
+  `swarm(action="models")` (decision 48).
 - Skills: the Claude Code format; Claude-only keys pass; each skill is also a `/name` command;
   a body over 24 000 bytes is a problem (probe; EGM). Skill text is not expanded:
   `${CLAUDE_PLUGIN_ROOT}` stays literal.
@@ -62,8 +67,23 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
 - Common stdin: `conversationId`, `rootConversationId` (since `1.5.22`, verified `1.6.1` on both
   `PreToolUse` and `PostToolUse`; `conversationId == rootConversationId` for the main thread,
   `!=` for subagents), `workspacePaths`, `transcriptPath`, `artifactDirectoryPath`, `modelName`,
-  `lastUserInput`, `hookEventName`, `cwd` (1.5.4+). `PostToolUse` on `invoke_subagent` maps
-  `child_conversationId -> TypeName` for agent-scoped rules.
+  `lastUserInput`, `hookEventName`, `cwd` (1.5.4+); no agent name on any event.
+- cobot's own answer to that (spec `agy-161-parity`): its `PostToolUse` hook on
+  `invoke_subagent` writes `child conversationId -> {type, parent}` to
+  `$XDG_DATA_HOME/cobot/agy-agents/<root>.json`, and the gate reads it to apply the
+  agent-scoped rows to that child and to check a builder's `send_message` report. The first
+  mapping of a child wins, a `TypeName` that is not a plain name is not stored, and only cobot's
+  eleven agent names take the `cobot:` prefix the rows are written for. A map is pruned a week
+  after its root last started a child, so a conversation resumed later has unnamed children. One
+  name is weaker mapped than unmapped: an `investigator` is silent on its own inspect reads
+  (`tshark -r`, `binwalk`), and cobot's agy investigator has no command tool. A child the
+  map lacks is judged by the plain rules, as every child was before: `self`, a `run_workflow`
+  worker, the `Subagents` array form (no top-level `TypeName`; agy 1.6.1 offered the flat form
+  only), or a child whose entry was removed, since the folder holds session state and is not
+  sealed. *smoke* `i1` and `i2`: unit-tested, not yet run live. A `PostToolUse` hook has been
+  seen firing from a workspace `hooks.json` only, never yet from an installed plugin's, and what
+  a non-interactive child does after its first report is refused (send it again, or stop) is
+  not known.
 - `PreToolUse` stdin adds `toolCall {id, name, args}`; the answer is `decision`: `allow` defers
   to the next hook or the default policy, `auto_approve` widens, `ask` respects a cached grant,
   `force_ask` does not (and since `1.5.23`/`1.5.28` no longer offers "Always Allow", applies to
@@ -72,7 +92,17 @@ Facts still to prove live are marked *smoke*: `scripts/spikes/smoke-agy.sh` fill
   `1.5.20` deny behavior was a bug; organization-required hooks still fail closed).
 - A hook that exits non-zero, times out, or prints invalid JSON: since `1.5.25` (changelog &
   `hooks.md`), user and workspace `PreToolUse` hooks **fail open**; safety gates must exit `0`
-  with `{"decision": "deny"}` (cobot's `gate-agy.sh` already does this).
+  with `{"decision": "deny"}` (cobot's `gate-agy.sh` already does this). On 1.5.3 a failing
+  hook let the call run; 1.5.9 to 1.5.24 blocked it (smoke `h1`). Two cases the shim cannot
+  answer therefore let the call run again: a hook that never starts (no `sh`, the file gone),
+  and a shim slower than the 10 s in `hooks.json` (its own deadline for the gate is 8 s).
+- Older versions honour fewer hook decisions (changelog; F-87). Before 1.5.24 the non-strict
+  modes (`default`, `accept-edits`, `auto`) bypassed a `force_ask` hook on file reads and
+  writes. Before 1.5.27 a hook's `ask`, `force_ask`, `deny_unless_prior_grant` or `deny` on a
+  tool "without static permission resources" was silently allowed; the changelog does not say
+  which tools. cobot's live runs on 1.5.9 to 1.5.22 saw the gate's answer hold on
+  `run_command`, `invoke_subagent` and `run_workflow`, and on no file tool
+  (`docs/harnesses.md`).
 - Hook groups from every source merge by **name**: a workspace `.agents/hooks.json` group named
   like the plugin's with `"enabled": false` switches the plugin's group off (smoke `h2`).
   Workspace hooks ran before the plugin's (`h1`). cobot's answer: `install.sh --agy` names the

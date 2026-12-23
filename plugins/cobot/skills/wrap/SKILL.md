@@ -27,7 +27,9 @@ argument-hint: [spec slug]
    no valid `gcp-mcp:` line asks expert-gcp's opt-in first, before the fan-out.
    Propose `/cobot:security-sweep` (the owner types it), the whole-tree pass, before a release or handover, not at
    every wrap; a finding the owner accepts becomes a row in `.agent/accepted-risks.md`
-   (`why · by · expires`, at most 90 days). Fold what is cheap and safe; everything else is journaled
+   (`why · by · expires`, at most 90 days). On a bug or security fix, flag any new regression test
+   that lacks bi-directional proof (a recorded failing run without the fix) as a vacuous-pass risk.
+   Fold what is cheap and safe; everything else is journaled
    under `Open` with the finding text, or becomes a findings row.
 4. **Findings triage.** First the parked notices: `cobot-memory noticed list` shows the
    builders' `Noticed:` items the report hook kept. Each becomes `cobot-memory findings add`, or

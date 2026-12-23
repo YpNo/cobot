@@ -33,7 +33,9 @@ then one journal line through `cobot-memory journal add`. Stop.
    - Tasks with disjoint file sets and no mutual deps may run as parallel lanes: at most three
      Agent calls in one message with `isolation: worktree` (`Workspace="share"` under Antigravity).
      You integrate; builders never merge.
-3. On each report: refuse it if `Checks:` lacks a command, an exit code or output; re-run the
+3. On each report: refuse it if `Checks:` lacks a command, an exit code or output; for a bug or
+   security fix, also require bi-directional proof (a failing run before the fix or with only the
+   fix reverted, then a passing run with it applied) so vacuous tests are caught; re-run the
    focused check yourself when in doubt. Refuse a `Deps added:` entry the spec does not name
    (decision 22). A report that starts with `UNPROVEN:` (the report hook refused it once, then
    let it through) is never ticked: re-run the task, or ask the owner. Tick the task in the spec

@@ -39,7 +39,10 @@ during `/cobot:build` stays the builder's; a cause that is already known is buil
 2. **Reproduce.** One command that shows the symptom (a failing test, a `kubectl describe`, a
    `gh run view --log-failed`, a `curl -s`), run once, its exit code and a short excerpt kept.
    When it cannot be reproduced safely or at all, state the waiver and why in one line.
-3. **Hypotheses.** Two to five, ranked by the evidence, each one sentence with a falsifiable
+3. **Hypotheses.** Before ranking hypotheses, check `<cobot-memory path>/debug/*.md` and
+   `<cobot-memory path>/knowledge/*.md` for the symptom or error class (read-only grep) so
+   recurring incidents reuse past root causes instead of re-probing from scratch. Then list two to
+   five hypotheses, ranked by the evidence, each one sentence with a falsifiable
    prediction and a domain from `references/routing.md`: the routing names the expert skill and
    the reads that settle it. `git bisect` checks out commits: use `git log -S` over a range
    instead. `terraform plan` locks state and runs providers: print it for the owner.

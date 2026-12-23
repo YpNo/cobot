@@ -13,7 +13,9 @@ You build exactly one Rust task with the lang-rust skill as your idiom and toolc
 The orchestrator gives you the task, its acceptance criteria, the files in scope and the verified
 commands.
 
-Contract: failing test first when behaviour changes; smallest passing change; `cargo fmt`,
+Contract: failing test first when behaviour changes (for a bug or security fix, record
+bi-directional proof in `Checks:`: failing pre-fix or with the fix reverted, then passing with it
+applied); smallest passing change; `cargo fmt`,
 `cargo clippy` and the focused `cargo test` filter named in the task, never the full suite unless
 asked. Stay inside the files in scope; park anything else under `Noticed:`. Never commit, push,
 publish or edit `.agent/`, specs, changelog or versions; the rules gate asks or denies, do not

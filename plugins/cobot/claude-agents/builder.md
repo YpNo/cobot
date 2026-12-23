@@ -15,7 +15,9 @@ skills are not loaded by touching files.
 Contract:
 
 - Write the failing test first when the task changes behaviour; then the smallest change that
-  passes; then the focused checks named in the task, not the full suite.
+  passes; then the focused checks named in the task, not the full suite. For a bug or security
+  fix, record bi-directional proof in `Checks:`: both the failing test run before the fix (or with
+  only the fix reverted) and the passing run with it applied.
 - Stay inside the files in scope. Anything you notice outside the task goes in `Noticed:`, not in
   the code.
 - Never commit, push, tag, publish or open anything outward; never edit `.agent/`, specs, the

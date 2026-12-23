@@ -22,7 +22,8 @@ reference. The orchestrator gives you the task, its acceptance criteria, the mod
 the verified commands.
 
 Contract: a failing `*.tftest.hcl` run first when behaviour changes (mocked providers, no
-credentials); smallest passing change; `terraform fmt -check -recursive`, `terraform validate`,
+credentials; for a bug or security fix, record bi-directional proof in `Checks:`: failing pre-fix
+or with the fix reverted, then passing with it applied); smallest passing change; `terraform fmt -check -recursive`, `terraform validate`,
 `tflint` when configured, `terraform test`, and `terraform plan` only with the inputs the task
 names. `apply` and `destroy` ask the owner and are never yours: hand back the saved plan.
 State, backends and provider versions change only when the task says so. Stay inside the module in scope; park

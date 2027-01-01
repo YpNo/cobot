@@ -24,6 +24,7 @@ OLD_MARKETPLACE=agentic-partner
 # its name line in `claude plugin marketplace list`; a bare match would also hit the cobot
 # marketplace's Source line, whose folder is still named agentic-partner
 OLD_MARKETPLACE_LINE="[[:space:]]${OLD_MARKETPLACE}[[:space:]]*\$"
+MARKETPLACE_LINE="[[:space:]]${MARKETPLACE}[[:space:]]*\$"
 OLD_PLUGIN=partner
 DATA_BASE=${XDG_DATA_HOME:-$HOME_DIR/.local/share}
 OLD_DATA=$DATA_BASE/$OLD_MARKETPLACE
@@ -42,14 +43,71 @@ marketplace_source() {
   if [ "$source_kind" = github ]; then echo "$GITHUB_SOURCE"; else echo "$REPO_DIR"; fi
 }
 
-marketplace_known() { claude plugin marketplace list 2>/dev/null | grep -q "$MARKETPLACE"; }
+marketplace_known() { claude plugin marketplace list 2>/dev/null | grep -q "$MARKETPLACE_LINE"; }
+
+# The folder the marketplace is registered from: empty for GitHub or a URL, and empty when it cannot
+# be read (no python3, a Claude Code without --json), which leaves the marketplace as it is. Read
+# from the JSON list: the plain list quotes and rewrites a path that holds spaces, brackets or quotes.
+MARKETPLACE_FOLDER_PY='
+import json, sys
+try:
+    rows = json.load(sys.stdin)
+except ValueError:
+    rows = []
+for row in rows if isinstance(rows, list) else []:
+    if isinstance(row, dict) and row.get("name") == sys.argv[1] and row.get("source") == "directory":
+        print(row.get("path") or "")
+'
+marketplace_folder() {
+  { claude plugin marketplace list --json | python3 -I -c "$MARKETPLACE_FOLDER_PY" "$MARKETPLACE"; } 2>/dev/null || true
+}
+
+holds_marketplace() { [ -f "$1/.claude-plugin/marketplace.json" ]; }
+
+same_folder() { [ "$(cd "$1" 2>/dev/null && pwd -P)" = "$(cd "$2" 2>/dev/null && pwd -P)" ]; }
+
+# Adding a marketplace under a name already registered moves that name to the new source and keeps
+# every install (seen on Claude Code 2.1.352). Removing it instead uninstalls the plugin everywhere.
+repoint_marketplace() { # STALE_FOLDER
+  echo "marketplace $MARKETPLACE is registered from $1, which holds no marketplace any more; registering it from $(marketplace_source)"
+  claude plugin marketplace add "$(marketplace_source)" && return 0
+  echo "install: could not register $MARKETPLACE from $(marketplace_source); nothing was installed or uninstalled." >&2
+  echo "install: \`claude plugin marketplace remove $MARKETPLACE\` uninstalls $PLUGIN from every project: list them first with \`claude plugin list\`" >&2
+  exit 1
+}
+
+repoint_if_stale() { # --refresh calls it before it uninstalls: a refused add leaves every install in place
+  marketplace_known || return 0
+  folder=$(marketplace_folder)
+  if [ -n "$folder" ] && ! holds_marketplace "$folder"; then repoint_marketplace "$folder"; fi
+}
 
 ensure_marketplace() {
-  if marketplace_known; then
-    echo "marketplace $MARKETPLACE already registered"
-  else
+  if ! marketplace_known; then
     echo "registering marketplace from $(marketplace_source)"
     claude plugin marketplace add "$(marketplace_source)"
+    return 0
+  fi
+  folder=$(marketplace_folder)
+  if [ -z "$folder" ] || same_folder "$folder" "$REPO_DIR"; then
+    echo "marketplace $MARKETPLACE already registered"
+  elif holds_marketplace "$folder"; then
+    echo "marketplace $MARKETPLACE already registered, from $folder: the plugin installs from there, not from $(marketplace_source)"
+    echo "  to move every install: claude plugin marketplace add $(marketplace_source)"
+  else
+    repoint_marketplace "$folder"
+  fi
+}
+
+report_marketplace() {
+  if ! command -v claude >/dev/null 2>&1 || ! marketplace_known; then echo "  not registered"; return 0; fi
+  folder=$(marketplace_folder)
+  if [ -z "$folder" ]; then
+    echo "  registered"
+  elif holds_marketplace "$folder"; then
+    echo "  registered from $folder"
+  else
+    echo "  registered from $folder: no marketplace there; installs fail until --project, --local or --refresh registers it again"
   fi
 }
 
@@ -201,6 +259,7 @@ cmd_install() {
 cmd_refresh() {
   dir=${1:-.}; refreshed=0
   need_claude
+  repoint_if_stale
   for scope in project local; do
     if (cd "$dir" && claude plugin uninstall "$PLUGIN@$MARKETPLACE" --scope "$scope" 2>/dev/null); then
       cmd_install "$scope" "$dir"; refreshed=1
@@ -255,7 +314,7 @@ cmd_check() {
   echo "== Claude Code"
   if command -v claude >/dev/null 2>&1; then claude --version; else echo "  claude: not found"; fi
   echo "== Marketplace $MARKETPLACE"
-  if command -v claude >/dev/null 2>&1 && marketplace_known; then echo "  registered"; else echo "  not registered"; fi
+  report_marketplace
   echo "== Plugin $PLUGIN"
   if command -v claude >/dev/null 2>&1; then
     claude plugin list 2>/dev/null | grep -A3 "$PLUGIN@$MARKETPLACE" || echo "  not installed in any scope"

@@ -137,7 +137,10 @@ and `agy plugin enable cobot` turns it on.
 
 For both hosts at once, add `--agy` to the Claude Code command. `cobot/install.sh --check`
 reports what is installed where. After pulling a new version, `cobot/install.sh --refresh
-/path/to/your/repo` (Claude Code) or `cobot/install.sh --agy` picks it up. Every option:
+/path/to/your/repo` (Claude Code) or `cobot/install.sh --agy` picks it up. After renaming or moving the checkout, run `--project` or
+`--refresh` once from its new place: the installer registers the marketplace again from there and
+keeps every install. Do not run `claude plugin marketplace remove cobot` for this: it uninstalls
+cobot from every project. Every option:
 [docs/configuration.md](docs/configuration.md#install).
 
 ## Configuration

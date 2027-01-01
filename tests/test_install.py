@@ -276,6 +276,169 @@ def test_install_project_cobotFolderNamedAgenticPartner_removesNothing(home, tmp
     assert "removed marketplace" not in result.stdout
 
 
+def registered_from(folder=None, add: str = "") -> str:
+    """The fake claude with the cobot marketplace listed from FOLDER (GitHub when None), in both forms."""
+    row = {"name": "cobot", "source": "directory", "path": str(folder)} if folder else GITHUB_ROW
+    shown = f"Folder ({folder})" if folder else "GitHub (YpNo/cobot)"
+    listing = (
+        f"if [ \"${{4:-}}\" = --json ]; then echo '[{json.dumps(row)}]'; "
+        f'else echo "Configured marketplaces:"; echo "  \u276f cobot"; echo "    Source: {shown}"; fi ;;'
+    )
+    assert FAKE_CLAUDE.count(TEXT_LISTING) == 1
+    fake = FAKE_CLAUDE.replace(TEXT_LISTING, listing)
+    return fake.replace('"plugin install "*)', f'{add}\n  "plugin install "*)') if add else fake
+
+
+TEXT_LISTING = 'echo "Configured marketplaces:"; echo "  cobot" ;;'
+GITHUB_ROW = {"name": "cobot", "source": "github", "repo": "YpNo/cobot"}
+
+
+def checkout_at(folder):
+    """A folder Claude Code can read a marketplace from."""
+    (folder / ".claude-plugin").mkdir(parents=True)
+    (folder / ".claude-plugin" / "marketplace.json").write_text('{"name": "cobot", "plugins": []}')
+    return folder
+
+
+ADD_REFUSED = '"plugin marketplace add") echo "already exists" >&2; exit 1 ;;'
+
+
+def test_install_project_marketplaceFolderGone_registersItFromThisCheckout(home, tmp_path):
+    # the checkout was renamed: the name is still listed, and every install fails with "not found"
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away")
+    result = run_migrating(["--project", str(target)], home, fake=fake)
+    out = result.stdout
+    assert result.returncode == 0
+    assert f"registered from {tmp_path / 'renamed-away'}, which holds no marketplace any more" in out
+    added = f"fake claude: plugin marketplace add {INSTALL.parent}"
+    assert added in out and out.index(added) < out.index("installed cobot@cobot --scope project")
+    assert "marketplace remove" not in out  # removing uninstalls the plugin from every project
+
+
+def test_install_project_marketplaceFolderGone_addRefused_stopsAndSaysWhatRemovingCosts(home, tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away", add=ADD_REFUSED)
+    result = run_migrating(["--project", str(target)], home, fake=fake)
+    assert result.returncode == 1
+    assert "installed cobot@cobot" not in result.stdout
+    assert "uninstalls cobot from every project" in result.stderr
+
+
+def test_install_project_marketplaceFromAnotherFolder_saysWhereThePluginComesFrom(home, tmp_path):
+    # run from a worktree or a second clone: the install reads the registered folder, not this one
+    other = checkout_at(
+        tmp_path / "New Folder (2)" / "other-checkout"
+    )  # the whole path is read, brackets too
+    target = tmp_path / "proj"
+    target.mkdir()
+    result = run_migrating(["--project", str(target)], home, fake=registered_from(other))
+    assert result.returncode == 0
+    assert f"already registered, from {other}" in result.stdout
+    assert f"not from {INSTALL.parent}" in result.stdout
+    # the hint names the command; nothing runs it
+    assert "fake claude: plugin marketplace add" not in result.stdout
+
+
+@pytest.mark.parametrize("folder", [INSTALL.parent, None])
+def test_install_project_marketplaceFromThisCheckoutOrGitHub_isLeftAsItIs(home, tmp_path, folder):
+    target = tmp_path / "proj"
+    target.mkdir()
+    result = run_migrating(["--project", str(target)], home, fake=registered_from(folder))
+    assert result.returncode == 0
+    assert "marketplace cobot already registered\n" in result.stdout
+    assert "marketplace add" not in result.stdout
+
+
+def test_install_project_marketplaceFolderRecreatedEmpty_registersItFromThisCheckout(home, tmp_path):
+    # an editor or a session recreated the old folder: it exists and holds no marketplace
+    (tmp_path / "renamed-away" / ".vscode").mkdir(parents=True)
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away")
+    result = run_migrating(["--project", str(target)], home, fake=fake)
+    assert result.returncode == 0
+    assert f"fake claude: plugin marketplace add {INSTALL.parent}" in result.stdout
+
+
+def test_install_project_marketplaceFromALinkToThisCheckout_isLeftAsItIs(home, tmp_path):
+    link = tmp_path / "link"
+    link.symlink_to(INSTALL.parent, target_is_directory=True)
+    target = tmp_path / "proj"
+    target.mkdir()
+    result = run_migrating(["--project", str(target)], home, fake=registered_from(f"{link}/"))
+    assert "marketplace cobot already registered\n" in result.stdout
+    assert "marketplace add" not in result.stdout
+
+
+def test_install_project_onlyAnotherMarketplaceWithCobotInItsPath_registersCobot(home, tmp_path):
+    fake = FAKE_CLAUDE.replace(
+        'echo "  cobot" ;;', 'echo "  \u276f other"; echo "    Source: Folder (/x/cobot-old)" ;;'
+    )
+    target = tmp_path / "proj"
+    target.mkdir()
+    result = run_migrating(["--project", str(target)], home, fake=fake)
+    assert f"registering marketplace from {INSTALL.parent}" in result.stdout
+    assert "already registered" not in result.stdout
+
+
+@pytest.mark.parametrize("lost", ["python3", "json"])
+def test_install_project_folderCannotBeRead_leavesTheMarketplaceAsItIs(home, tmp_path, lost):
+    # no python3, or a Claude Code whose list has no --json: never a guess from the printed path,
+    # which Claude Code quotes and rewrites when it holds spaces, brackets or quotes
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away")
+    if lost == "json":
+        assert 'if [ "${4:-}" = --json ]' in fake
+        fake = fake.replace('if [ "${4:-}" = --json ]', "if false")
+    else:
+        hermetic_bin(home, fake_claude=True)
+        (home / "bin" / "python3").unlink()
+    result = run_migrating(["--project", str(target)], home, fake=fake)
+    assert result.returncode == 0
+    assert "marketplace cobot already registered\n" in result.stdout
+    assert "fake claude: plugin marketplace add" not in result.stdout
+
+
+def test_install_refresh_marketplaceFolderGone_registersItBeforeUninstalling(home, tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away")
+    out = run_migrating(["--refresh", str(target)], home, fake=fake).stdout
+    added = f"fake claude: plugin marketplace add {INSTALL.parent}"
+    assert out.index(added) < out.index("uninstalled cobot@cobot --scope project")
+    assert "installed cobot@cobot --scope project" in out
+
+
+def test_install_refresh_marketplaceFolderGone_addRefused_uninstallsNothing(home, tmp_path):
+    target = tmp_path / "proj"
+    target.mkdir()
+    fake = registered_from(tmp_path / "renamed-away", add=ADD_REFUSED)
+    result = run_migrating(["--refresh", str(target)], home, fake=fake)
+    assert result.returncode == 1
+    assert "uninstalled" not in result.stdout
+    assert "nothing was installed or uninstalled" in result.stderr
+
+
+@pytest.mark.parametrize("recreated", [False, True])
+def test_install_check_marketplaceFolderHoldsNoMarketplace_saysSo(home, tmp_path, recreated):
+    if recreated:
+        (tmp_path / "renamed-away").mkdir()
+    fake = registered_from(tmp_path / "renamed-away")
+    result = run_migrating(["--check"], home, fake=fake)
+    assert result.returncode == 0
+    assert f"registered from {tmp_path / 'renamed-away'}: no marketplace there" in result.stdout
+
+
+def test_install_check_marketplaceFolderPresent_namesIt(home, tmp_path):
+    other = checkout_at(tmp_path / "other")
+    result = run_migrating(["--check"], home, fake=registered_from(other))
+    assert f"  registered from {other}\n" in result.stdout
+
+
 def test_install_refresh_keepsOldMarketplaceWhileInstallsRemain(home, old_state):
     result = run_migrating(["--refresh", str(old_state["repo"])], home, fake=FAKE_CLAUDE_OLD_REMAINS)
     assert "marketplace agentic-partner kept: 1 install(s)" in result.stdout

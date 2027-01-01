@@ -87,6 +87,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **`install.sh` no longer fails after the checkout is renamed or moved.** Claude Code kept the
+  `cobot` marketplace registered from the old folder, the installer saw the name and printed
+  "already registered", and every install then failed with `Plugin "cobot" not found in marketplace
+  "cobot"`. The installer now reads the folder the marketplace is registered from. A folder that holds
+  no marketplace any more is registered again from this checkout, which keeps every install
+  (removing the marketplace would uninstall cobot from every project); `--refresh` does it before
+  it uninstalls, so a refused registration leaves every install in place. Another checkout is
+  named, with the command that moves every install here. `--check` prints the folder and says
+  when no marketplace is there. The folder is read from `claude plugin marketplace list --json`,
+  because the plain list quotes and rewrites a path that holds spaces or brackets; without
+  `python3` or that option the marketplace is left as it is, as before. The marketplace is also matched on its name line now, so
+  another marketplace whose path holds `cobot` no longer reads as registered.
 - **The docs no longer say agy blocks a call when a hook fails.** Since agy 1.5.25 a hook that
   cannot start or times out lets the call run again. The gate's shim already answers every
   failure it sees with a deny at exit 0, which is what agy now asks of a safety gate; nothing in

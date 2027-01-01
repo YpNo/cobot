@@ -9,11 +9,11 @@ it. Nothing here touches `~/.claude/CLAUDE.md`, `~/.claude/agents`, `~/.claude/s
 
 | Command | Effect |
 |---|---|
-| `./install.sh --project [DIR]` | registers the marketplace (this checkout by default, or GitHub with `--source github`) and installs the plugin at project scope in `DIR` |
+| `./install.sh --project [DIR]` | registers the marketplace (this checkout by default, or GitHub with `--source github`) and installs the plugin at project scope in `DIR`. A marketplace already registered is kept; one registered from a folder that holds no marketplace any more (a checkout renamed or moved) is registered again from this checkout, which keeps every install, and `--refresh` does that before it uninstalls; one registered from another folder is named, because the plugin installs from there |
 | `./install.sh --local [DIR]` | the same at local scope, for a repository you do not own: never committed |
 | `./install.sh --refresh [DIR]` | uninstalls and reinstalls at the scope found there: the plugin cache only refreshes on a version change, so after editing a checkout this is how a dogfood repository picks it up |
 | `./install.sh --dev` | prints a session-only alias using `claude --plugin-dir`; writes nothing |
-| `./install.sh --check` | reports Claude Code, the marketplace, installed scopes, the legacy scaffold, name overlaps and, when `agy` is on PATH, agy's version and whether cobot is installed there |
+| `./install.sh --check` | reports Claude Code, the marketplace and the folder it is registered from (and says so when that folder holds no marketplace any more), installed scopes, the legacy scaffold, name overlaps and, when `agy` is on PATH, agy's version and whether cobot is installed there |
 | `./install.sh --uninstall [SCOPE]` | reverses an install (`project`, `local` or `user`) |
 | `./install.sh --user` | user scope, reserved for the switch ([03-switch-plan.md](03-switch-plan.md)) |
 | `./install.sh --agy` | Antigravity: uses `scripts/package-plugin.py --host agy` to stage a pure agy bundle (no Claude-only manifests/agents/hooks, `policy/default.rules` outside `rules/`) with randomized hook group `cobot-<16 random hex>` and the owner's `models.json` and `COBOT_AGENT_MODELS` overrides written into the agents, then `agy plugin validate --strict` and `agy plugin install` at user scope. Same command refreshes, and works beside `--project`, `--local`, `--user` or `--refresh` |
